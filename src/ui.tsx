@@ -1,0 +1,245 @@
+// Base UI primitives with our classes on, so screens share one look (styles in styles.css).
+import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Menu } from "@base-ui/react/menu";
+import { Dialog } from "@base-ui/react/dialog";
+import { Switch } from "@base-ui/react/switch";
+import { Tabs } from "@base-ui/react/tabs";
+
+/** A "⋯" button opening a menu of `Item`s, `Sub`s and `Sep`s. */
+export function More({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger className="icon" aria-label={label}>
+        ⋯
+      </Menu.Trigger>
+      <Popup align="end">{children}</Popup>
+    </Menu.Root>
+  );
+}
+
+function Popup({ align, side, children }: { align?: "start" | "end"; side?: "right"; children: ReactNode }) {
+  return (
+    <Menu.Portal>
+      <Menu.Positioner className="menu-pos" align={align} side={side} sideOffset={4}>
+        <Menu.Popup className="menu">{children}</Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  );
+}
+
+export function Item(props: { onClick: () => void; danger?: boolean; disabled?: boolean; title?: string; children: ReactNode }) {
+  return (
+    <Menu.Item className={props.danger ? "menu-item danger" : "menu-item"} onClick={props.onClick} disabled={props.disabled} title={props.title}>
+      {props.children}
+    </Menu.Item>
+  );
+}
+
+export const Sep = () => <Menu.Separator className="menu-sep" />;
+
+/** A submenu of radio items: one `value` picked out of `options`. */
+export function Sub<V>(props: {
+  label: string;
+  value: V;
+  options: { value: V; label: ReactNode; disabled?: boolean }[];
+  onPick: (v: V) => void;
+}) {
+  return (
+    <Menu.SubmenuRoot>
+      <Menu.SubmenuTrigger className="menu-item">
+        {props.label}
+        <span aria-hidden className="menu-caret">
+          ›
+        </span>
+      </Menu.SubmenuTrigger>
+      <Popup side="right">
+        <Radios {...props} />
+      </Popup>
+    </Menu.SubmenuRoot>
+  );
+}
+
+function Radios<V>({ value, options, onPick }: { value: V; options: { value: V; label: ReactNode; disabled?: boolean }[]; onPick: (v: V) => void }) {
+  return (
+    <Menu.RadioGroup value={value} onValueChange={(v) => v !== value && onPick(v as V)}>
+      {options.map((o, i) => (
+        <Menu.RadioItem key={i} value={o.value} disabled={o.disabled} className="menu-item" closeOnClick>
+          <span className="menu-check">
+            <Menu.RadioItemIndicator>✓</Menu.RadioItemIndicator>
+          </span>
+          {o.label}
+        </Menu.RadioItem>
+      ))}
+    </Menu.RadioGroup>
+  );
+}
+
+/** A modal with a title; closed by Escape, the backdrop or `onClose`. `error`: why the last change was refused. */
+export function Modal(props: { open: boolean; onClose: () => void; title: string; error?: string | null; children: ReactNode }) {
+  const { open, onClose, title, children } = props;
+  return (
+    <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="backdrop" />
+        <Dialog.Popup className="dialog">
+          <Dialog.Title>{title}</Dialog.Title>
+          {props.error && <p role="alert">{props.error}</p>}
+          {children}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/** A switch with a visible `label`; `name` is its full accessible name when the label alone is ambiguous. */
+export function Toggle(props: { on: boolean; onChange: (on: boolean) => void; label: string; name?: string; title?: string }) {
+  return (
+    <label className="switch-wrap" title={props.title}>
+      <span className="muted small" aria-hidden={!!props.name}>
+        {props.label}
+      </span>
+      <Switch.Root className="switch" checked={props.on} onCheckedChange={props.onChange} aria-label={props.name ?? props.label}>
+        <Switch.Thumb className="thumb" />
+      </Switch.Root>
+    </label>
+  );
+}
+
+/** Segmented tabs; each panel is mounted only while shown. */
+export function Seg<V extends string>(props: { label: string; value: V; onChange: (v: V) => void; tabs: [V, string, ReactNode][] }) {
+  return (
+    <Tabs.Root value={props.value} onValueChange={(v) => props.onChange(v as V)} className="stack-s">
+      <Tabs.List className="seg-tabs" aria-label={props.label}>
+        {props.tabs.map(([v, text]) => (
+          <Tabs.Tab key={v} value={v}>
+            {text}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      {props.tabs.map(([v, , panel]) => (
+        <Tabs.Panel key={v} value={v}>
+          {panel}
+        </Tabs.Panel>
+      ))}
+    </Tabs.Root>
+  );
+}
+
+/** A settings row: label and hint on the left, control on the right. */
+export function Field({ label, hint, note, htmlFor, children }: { label: string; hint?: ReactNode; note?: ReactNode; htmlFor?: string; children: ReactNode }) {
+  return (
+    <div className="field">
+      <div>
+        {htmlFor ? (
+          <label className="field-label" htmlFor={htmlFor}>
+            {label}
+          </label>
+        ) : (
+          <div className="field-label">{label}</div>
+        )}
+        {(hint || note) && (
+          <div className="muted small">
+            {hint}
+            {note}
+          </div>
+        )}
+      </div>
+      <div className="field-control">{children}</div>
+    </div>
+  );
+}
+
+/** The top bar's slot for the page's Project switcher. */
+export const TopSlot = createContext<HTMLElement | null>(null);
+
+/** The Project switcher, drawn in the top bar. `[` and `]` stay with the page. */
+export function ProjectSwitch<V>(props: { title?: string; value: V; options: { value: V; label: string; count?: number }[]; onPick: (v: V) => void }) {
+  const slot = useContext(TopSlot);
+  if (!slot || !props.options.length) return null;
+  const current = props.options.find((o) => o.value === props.value) ?? props.options[0];
+  return createPortal(
+    <Menu.Root>
+      <Menu.Trigger className="switcher" aria-label={`Project: ${current.label}`} title={props.title}>
+        {current.label} <span aria-hidden>▾</span>
+      </Menu.Trigger>
+      <Popup align="start">
+        <Radios
+          value={current.value}
+          onPick={props.onPick}
+          options={props.options.map((o) => ({
+            value: o.value,
+            label: (
+              <>
+                <span className="grow">{o.label}</span>
+                {!!o.count && (
+                  <span className="count" title="Needs my review">
+                    {o.count}
+                  </span>
+                )}
+              </>
+            ),
+          }))}
+        />
+      </Popup>
+    </Menu.Root>,
+    slot,
+  );
+}
+
+/**
+ * A drag handle on a sidebar's inner edge. It sits directly in the grid and sets the grid's
+ * `--{name}` width (which the grid's columns read), remembered per name in this browser.
+ */
+export function Resizer({ name, edge, min = 160, max = 800 }: { name: string; edge: "left" | "right"; min?: number; max?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const grid = () => ref.current?.parentElement;
+  const width = () => parseFloat(getComputedStyle(grid()!).getPropertyValue(`--${name}`)) || min;
+  const set = (w: number) => {
+    const px = `${Math.round(Math.max(min, Math.min(max, w)))}px`;
+    grid()?.style.setProperty(`--${name}`, px);
+    try {
+      localStorage.setItem(`width:${name}`, px);
+    } catch {}
+  };
+  useEffect(() => {
+    try {
+      const px = localStorage.getItem(`width:${name}`);
+      if (px) grid()?.style.setProperty(`--${name}`, px);
+    } catch {}
+  }, [name]);
+  // A left-edge sidebar grows dragging right; a right-edge one dragging left.
+  const sign = edge === "left" ? 1 : -1;
+  const down = (e: PointerEvent) => {
+    const x0 = e.clientX;
+    const w0 = width();
+    const move = (m: globalThis.PointerEvent) => set(w0 + sign * (m.clientX - x0));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("resizing");
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    document.body.classList.add("resizing");
+    e.preventDefault();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    set(width() + sign * (e.key === "ArrowRight" ? 16 : -16));
+    e.preventDefault();
+  };
+  return (
+    <div
+      ref={ref}
+      className="resizer"
+      style={{ [edge]: `calc(var(--${name}) - 3px)` }}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize sidebar"
+      tabIndex={0}
+      onPointerDown={down}
+      onKeyDown={key}
+    />
+  );
+}

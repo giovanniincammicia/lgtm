@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-14T00:00:00Z",
+  "title": "Design System: lgtm",
+  "extensions": {
+    "colorMeta": {
+      "surface": { "role": "neutral", "displayName": "Desk White" },
+      "pane": { "role": "neutral", "displayName": "Pane Grey" },
+      "raise": { "role": "neutral", "displayName": "Raised Grey" },
+      "hover": { "role": "neutral", "displayName": "Hover Grey" },
+      "line": { "role": "neutral", "displayName": "Hairline" },
+      "line-strong": { "role": "neutral", "displayName": "Strong Hairline" },
+      "ink": { "role": "neutral", "displayName": "Ink", "tonalRamp": ["#0f1115", "#1c2129", "#363c49", "#5d6675", "#8a92a3", "#c6ccd5", "#e9ecf1", "#f4f5f8"] },
+      "muted": { "role": "neutral", "displayName": "Slate" },
+      "accent": { "role": "primary", "displayName": "Review Blue", "tonalRamp": ["oklch(25% 0.08 260)", "oklch(35% 0.12 260)", "oklch(45% 0.16 260)", "oklch(55% 0.17 260)", "oklch(65% 0.15 260)", "oklch(75% 0.11 260)", "oklch(85% 0.06 260)", "oklch(95% 0.02 260)"] },
+      "accent-soft": { "role": "primary", "displayName": "Blue Wash" },
+      "on-accent": { "role": "neutral", "displayName": "On Accent" },
+      "improvement": { "role": "secondary", "displayName": "Improvement Violet", "tonalRamp": ["oklch(25% 0.09 285)", "oklch(35% 0.13 285)", "oklch(45% 0.17 285)", "oklch(53% 0.19 285)", "oklch(63% 0.16 285)", "oklch(74% 0.11 285)", "oklch(85% 0.06 285)", "oklch(95% 0.02 285)"] },
+      "red": { "role": "status", "displayName": "Signal Red" },
+      "amber": { "role": "status", "displayName": "Caution Amber" },
+      "amber-soft": { "role": "status", "displayName": "Amber Wash" },
+      "green": { "role": "status", "displayName": "Pass Green" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "PR workspace, chat and Settings page titles." },
+      "title": { "displayName": "Title", "purpose": "Section explanations and long-form Review prose." },
+      "body": { "displayName": "Body", "purpose": "Default UI text, Finding cards, lists." },
+      "label": { "displayName": "Label", "purpose": "Lane headings, emphasised metadata." },
+      "overline": { "displayName": "Overline", "purpose": "Uppercase muted chapter headings inside a Section." },
+      "caption": { "displayName": "Caption", "purpose": "Severity badges, size chips, timestamps." },
+      "mono": { "displayName": "Mono", "purpose": "Code, repo names, refs, paths, keys." }
+    },
+    "shadows": [
+      { "name": "float", "value": "0 8px 24px rgb(20 25 35 / 0.12), 0 1px 3px rgb(20 25 35 / 0.08)", "purpose": "Menus, popovers, dialogs. Dark: 0 8px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3)." },
+      { "name": "segment-lift", "value": "0 1px 2px rgb(0 0 0 / 0.12)", "purpose": "Active segment of a segmented tab control." },
+      { "name": "focus-ring", "value": "0 0 0 1px var(--accent)", "purpose": "Keyboard-focused card, with an accent border." }
+    ],
+    "motion": [
+      { "name": "fade", "value": "120ms ease-out", "purpose": "Opacity transitions on menus, popovers and toasts; 0ms under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "narrow", "value": "40rem" },
+      { "name": "medium", "value": "48rem" },
+      { "name": "wide", "value": "56rem" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default neutral action.",
+      "html": "<button class=\"ds-btn\">Re-run</button>",
+      "css": ".ds-btn { height: 32px; padding: 0 12px; border: 0; border-radius: var(--r1); background: var(--raise); color: var(--fg); font: 500 var(--t-m)/1.5 var(--font); cursor: pointer; } .ds-btn:hover { background: var(--hover); } .ds-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action that moves the task forward, e.g. Post.",
+      "html": "<button class=\"ds-btn-primary\">Post review</button>",
+      "css": ".ds-btn-primary { height: 32px; padding: 0 12px; border: 0; border-radius: var(--r1); background: var(--accent); color: var(--on-accent); font: 600 var(--t-m)/1.5 var(--font); cursor: pointer; } .ds-btn-primary:hover { filter: brightness(1.08); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive action in a dialog or Settings.",
+      "html": "<button class=\"ds-btn-danger\">Delete Project</button>",
+      "css": ".ds-btn-danger { height: 32px; padding: 0 12px; border: 0; border-radius: var(--r1); background: var(--red); color: #fff; font: 500 var(--t-m)/1.5 var(--font); cursor: pointer; } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text field, e.g. the Inbox filter.",
+      "html": "<input class=\"ds-input\" placeholder=\"Filter by title, repo, author, #number\">",
+      "css": ".ds-input { height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r1); background: var(--bg); color: var(--fg); font: var(--t-m)/1.5 var(--font); } .ds-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }"
+    },
+    {
+      "name": "Segmented Tabs",
+      "kind": "nav",
+      "description": "Switches between sibling views in Settings and dialogs.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-btn\" data-active>Review</button><button class=\"ds-seg-btn\">Chat</button></div>",
+      "css": ".ds-seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--raise); border-radius: var(--r1); } .ds-seg-btn { height: 28px; padding: 0 12px; border: 0; border-radius: var(--r1); background: transparent; color: var(--muted); font: 500 var(--t-m)/1.5 var(--font); cursor: pointer; } .ds-seg-btn[data-active] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); } .ds-seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }"
+    },
+    {
+      "name": "Issue Chip",
+      "kind": "chip",
+      "description": "Linked Issue; click opens a peek.",
+      "html": "<button class=\"ds-chip\">#42 Lanes ignore label case</button>",
+      "css": ".ds-chip { max-width: 28rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--raise); color: var(--fg); font: var(--t-s)/1.5 var(--font); cursor: pointer; } .ds-chip:hover { background: var(--hover); } .ds-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }"
+    },
+    {
+      "name": "PR Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A PR or Issue on a board lane.",
+      "html": "<div class=\"ds-lane\"><h3 class=\"ds-lane-h\">To review</h3><div class=\"ds-card\" tabindex=\"0\"><div class=\"ds-card-title\">Record manual lane moves as out of scope</div><div class=\"ds-card-meta\">lgtm · #50 · 2h ago</div></div></div>",
+      "css": ".ds-lane { background: var(--pane); border-radius: var(--r2); padding: 12px; width: 18rem; } .ds-lane-h { margin: 0 0 12px; font: 600 var(--t-s)/1.5 var(--font); color: var(--fg); } .ds-card { display: grid; gap: 4px; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r2); font: var(--t-m)/1.5 var(--font); color: var(--fg); } .ds-card:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .ds-card-title { font-weight: 500; } .ds-card-meta { color: var(--muted); font-size: var(--t-s); }"
+    },
+    {
+      "name": "Finding Card",
+      "kind": "custom",
+      "refersTo": "finding-card",
+      "description": "Signature unit of a Review; left stripe encodes kind (amber problem, violet improvement).",
+      "html": "<div class=\"ds-fcard ds-problem\" tabindex=\"0\"><div class=\"ds-fhead\"><span class=\"ds-ftitle\">Lane order ignores label case</span><span class=\"ds-sev ds-must\">must fix</span></div><div class=\"ds-fmeta\">src/board.ts · correctness</div></div>",
+      "css": ".ds-fcard { padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--imp); border-radius: var(--r1); background: var(--raise); color: var(--fg); font: var(--t-m)/1.5 var(--font); } .ds-fcard.ds-problem { border-left-color: var(--amber); } .ds-fcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } .ds-fhead { display: flex; align-items: baseline; gap: 8px; } .ds-ftitle { font-weight: 600; } .ds-sev { padding: 1px 5px; border-radius: var(--r1); font-size: var(--t-xs); font-weight: 700; white-space: nowrap; color: var(--on-chip); } .ds-must { background: var(--red); } .ds-fmeta { color: var(--muted); font-size: var(--t-s); font-family: var(--mono); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Reviewer's Desk",
+    "overview": "A calm, well-lit workbench. The surfaces are quiet cool greys stepped in small tonal moves, everything the reviewer needs sits within reach, and colour appears only where it carries meaning: one blue for action and focus, and a small set of status hues for severity, CI and Impact. The desk recedes so the PR, its Review and its Findings read clearly.\n\nDensity is moderate and even: 4px spacing steps, 32px controls, 14.5px body text in a high-legibility face. Light and dark themes follow the OS and are tuned as equals, not one derived from the other. Motion is a 120ms fade at most and drops to zero under reduced motion.\n\nlgtm rejects three looks outright: a GitHub clone (it is a companion to GitHub, not a copy of it), flashy AI-product styling (no gradients, glows, sparkles or \"magic\" cues for AI output), and the heavy dashboard (no KPI card grids, decorative stats or big charts).",
+    "keyCharacteristics": [
+      "Tonal layering over shadows; shadows only for things that float.",
+      "One accent colour; status colours mean status and nothing else.",
+      "Legibility first: Atkinson Hyperlegible Next and Mono throughout.",
+      "Quiet resting states, unmistakable focus.",
+      "Light and dark as first-class equals."
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "Blue is the only colour that means \"act here\" or \"you are here\". Never introduce a second action colour.", "section": "colors" },
+      { "name": "The Status Means Status Rule", "body": "Red, amber and green are reserved for severity, CI, Impact and Stale. Never use them for decoration, category coding or emphasis.", "section": "colors" },
+      { "name": "The Legibility Floor Rule", "body": "Never set reading text below 12px or swap the Atkinson faces for a display or condensed face. Readability is a product requirement, not a style.", "section": "typography" },
+      { "name": "The Mono Means Machine Rule", "body": "Monospace is for things a machine reads back: code, repo names, refs, paths, commands, keys.", "section": "typography" },
+      { "name": "The Floats Only Rule", "body": "Only elements that sit above the page get a shadow. Cards, lanes and panes never do.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use the CSS custom properties (`--bg`, `--pane`, `--raise`, `--accent`, `--s1`…`--s7`, `--r1`, `--r2`) rather than literal values.",
+      "Do design every new surface in light and dark together.",
+      "Do give every interactive element the 2px accent focus outline; the app is driven by keyboard.",
+      "Do separate planes with tonal steps and 1px hairlines.",
+      "Do keep motion to the `--fade` (120ms ease-out) opacity transition, honouring reduced motion."
+    ],
+    "donts": [
+      "Don't imitate GitHub's own interface; lgtm sits beside GitHub, it isn't a copy of it.",
+      "Don't dress AI output in gradients, glows, sparkles or \"magic\" iconography; a Review is shown as plain, sober content.",
+      "Don't build dashboard furniture: KPI card grids, decorative stat tiles or big charts.",
+      "Don't add a second accent colour or use red/amber/green outside status meaning.",
+      "Don't put shadows on resting cards, lanes or panes.",
+      "Don't set reading text below 12px or replace the Atkinson faces."
+    ]
+  }
+}

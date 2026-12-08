@@ -1,0 +1,150 @@
+name: CI
+
+# A branch runs once (as its PR), and a newer push to a PR cancels the older run.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      # Builds dist/, which the Tauri crate embeds at compile time.
+      - run: pnpm build
+      # Every test binary runs, so one run shows all an OS's failures.
+      - run: cargo test --workspace --locked --no-fail-fast
+
+  installers:
+    # Builds every installer and checks each carries LICENSE, NOTICE and THIRD-PARTY-LICENSES (as .txt).
+    name: installers (${{ matrix.os }})
+    # Most of CI's minutes: only on main or by hand (Actions → CI → Run workflow), never on PRs.
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            args: ""
+          - os: macos-latest
+            args: --target universal-apple-darwin
+          - os: windows-latest
+            args: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev rpm
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+      # beforeBuildCommand runs `pnpm licenses:generate`, which needs cargo-about.
+      # tauri.bundle.conf.json adds its output to the installers; kept apart so cargo test works without it.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --config src-tauri/tauri.bundle.conf.json ${{ matrix.args }}
+
+      - name: Check the licence files are in every installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          has() { for f in LICENSE.txt NOTICE.txt THIRD-PARTY-LICENSES.txt; do grep -qE "(^|[/\\ ])$f\$" <<<"$2" || { echo "$1 is missing $f"; exit 1; }; done; echo "$1 ok"; }
+          shopt -s nullglob
+          for f in target/release/bundle/deb/*.deb; do has "$f" "$(dpkg-deb -c "$f")"; done
+          for f in target/release/bundle/rpm/*.rpm; do has "$f" "$(rpm -qlp "$f")"; done
+          for f in target/release/bundle/appimage/*.AppImage; do
+            (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$f" --appimage-extract >/dev/null)
+            has "$f" "$(find "$RUNNER_TEMP/squashfs-root")"
+          done
+          for f in target/universal-apple-darwin/release/bundle/dmg/*.dmg; do
+            hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" "$f" >/dev/null
+            has "$f" "$(find "$RUNNER_TEMP/dmg")"
+            hdiutil detach "$RUNNER_TEMP/dmg" >/dev/null
+          done
+          for f in target/release/bundle/nsis/*.exe; do has "$f" "$(7z l "$f")"; done
+
+      - name: Install the .deb and check the app launches
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./target/release/bundle/deb/*.deb xvfb
+          # Still running after 15s means it launched; timeout then exits 124.
+          status=0; xvfb-run timeout 15 lgtm || status=$?
+          test "$status" -eq 124
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: |
+            target/**/release/bundle/deb/*.deb
+            target/**/release/bundle/rpm/*.rpm
+            target/**/release/bundle/appimage/*.AppImage
+            target/**/release/bundle/dmg/*.dmg
+            target/**/release/bundle/nsis/*.exe
+
+  licenses:
+    # Fails on a GPL, unknown or otherwise disallowed licence, then builds THIRD-PARTY-LICENSES.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-about
+
+      - run: pnpm install --frozen-lockfile
+      - run: cargo deny --locked check licenses
+      - run: pnpm licenses:check
+      - run: pnpm build && pnpm licenses:generate

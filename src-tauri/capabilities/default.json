@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window may call the app's own commands and core events only: no shell, filesystem or SQL plugin.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

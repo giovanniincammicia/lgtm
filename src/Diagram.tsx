@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState } from "react";
+import { frameDoc } from "./diagramFrame";
+import next400 from "@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-400-normal.woff2?inline";
+import next400i from "@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-400-italic.woff2?inline";
+import next600 from "@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-600-normal.woff2?inline";
+import next700 from "@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-700-normal.woff2?inline";
+import mono400 from "@fontsource/atkinson-hyperlegible-mono/files/atkinson-hyperlegible-mono-latin-400-normal.woff2?inline";
+
+// The skin's faces as `data:` URLs: the frame loads nothing, so diagrams look the same on every OS.
+const face = (family: string, src: string, weight: number, style = "normal") =>
+  `@font-face{font-family:"${family}";src:url(${src}) format("woff2");font-weight:${weight};font-style:${style}}`;
+const FONTS = [
+  face("Atkinson Hyperlegible Next", next400, 400),
+  face("Atkinson Hyperlegible Next", next400i, 400, "italic"),
+  face("Atkinson Hyperlegible Next", next600, 600),
+  face("Atkinson Hyperlegible Next", next700, 700),
+  face("Atkinson Hyperlegible Mono", mono400, 400),
+].join("");
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+/** A Section diagram: sanitized HTML in a script-less sandboxed frame, or why there is none.
+ *  With `before`, "Compare with current" shows the pre-PR diagram beside it, fullscreen. */
+export function Diagram({ html, reason, before }: { html: string | null; reason: string | null; before: string | null }) {
+  const [zoom, setZoom] = useState(2);
+  const [source, setSource] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // Leaving fullscreen (Esc included) ends the comparison.
+  useEffect(() => {
+    const off = () => document.fullscreenElement || setCompare(false);
+    document.addEventListener("fullscreenchange", off);
+    return () => document.removeEventListener("fullscreenchange", off);
+  }, []);
+  if (html === null) {
+    return <div className="diagram none">No diagram{reason ? `: ${reason}` : ""}</div>;
+  }
+  const z = ZOOMS[zoom];
+  const frame = (body: string, title: string) => (
+    <iframe
+      sandbox=""
+      srcDoc={frameDoc(body, z, FONTS)}
+      title={title}
+      style={{ height: `${Math.round(640 * z)}px` }}
+    />
+  );
+  return (
+    <div className="diagram" ref={box}>
+      <div className="diagram-tools">
+        <button onClick={() => setZoom(zoom - 1)} disabled={zoom === 0} aria-label="Zoom out">
+          −
+        </button>
+        <span className="muted">{Math.round(z * 100)}%</span>
+        <button onClick={() => setZoom(zoom + 1)} disabled={zoom === ZOOMS.length - 1} aria-label="Zoom in">
+          +
+        </button>
+        <button
+          onClick={() => (document.fullscreenElement ? document.exitFullscreen() : box.current?.requestFullscreen())}
+        >
+          Fullscreen
+        </button>
+        {before !== null && (
+          <button
+            aria-pressed={compare}
+            onClick={() => {
+              if (compare) return document.exitFullscreen();
+              setCompare(true);
+              if (!document.fullscreenElement) box.current?.requestFullscreen();
+            }}
+          >
+            {compare ? "Stop comparing" : "Compare with current"}
+          </button>
+        )}
+        <button aria-pressed={source} onClick={() => setSource(!source)}>
+          {source ? "Hide source" : "Show source"}
+        </button>
+      </div>
+      {compare && before !== null ? (
+        <div className="diagram-compare">
+          <figure>
+            <figcaption className="muted">Current</figcaption>
+            {frame(before, "Section diagram before this PR")}
+          </figure>
+          <figure>
+            <figcaption className="muted">With this PR</figcaption>
+            {frame(html, "Section diagram")}
+          </figure>
+        </div>
+      ) : (
+        frame(html, "Section diagram")
+      )}
+      {source && (
+        <pre className="diagram-source">
+          <code>{html}</code>
+        </pre>
+      )}
+    </div>
+  );
+}

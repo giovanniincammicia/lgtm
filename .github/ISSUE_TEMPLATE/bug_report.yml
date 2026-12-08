@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in lgtm doesn't work as it should.
+labels: [needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      placeholder: e.g. Ubuntu 24.04, macOS 15 (Apple Silicon), Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: lgtm version
+      description: Settings → About.
+      placeholder: e.g. 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: What Settings → Doctor shows. Paste the text or attach a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Optional. The relevant lines from today's log file (the README lists the logs folder for each OS).
+      render: text

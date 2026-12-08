@@ -1,0 +1,1113 @@
+import { FormEvent, useCallback, useEffect, useState, type ReactNode } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
+import { ModelPicker, type ModelChoice } from "./RunPanel";
+import { Doctor } from "./Doctor";
+import { PromptsSection } from "./Prompts";
+import { RepoSetupNotice } from "./RepoSetup";
+import { Field, Item, Modal, More, Resizer, Seg, Sep, Sub, Toggle } from "./ui";
+
+type Account = { login: string; active: boolean; ok: boolean };
+type Project = { id: number; name: string; account: string; account_available: boolean };
+type Repo = {
+  id: number;
+  name: string;
+  project: number | null;
+  auto_review: boolean;
+  first_seen: string;
+  clone: string | null;
+  cached: boolean;
+};
+type PickerRepo = { name: string; project: number | null };
+type CloneProposal = { repo: string; path: string; tracked: boolean };
+
+const CATEGORIES = ["Repositories", "Review", "Assistant", "Integrations", "Doctor", "About"] as const;
+type Category = (typeof CATEGORIES)[number];
+
+// One category shown at a time, picked in the sidebar.
+export function Settings({ start, newProject }: { start?: Category; newProject?: string[] }) {
+  const [cat, setCat] = useState<Category>(start ?? "Repositories");
+  return (
+    <div className="settings">
+      <Resizer name="settings-side-w" edge="left" />
+      <nav className="side" aria-label="Settings categories">
+        {CATEGORIES.map((c) => (
+          <button key={c} className="side-item" aria-current={c === cat ? "page" : undefined} onClick={() => setCat(c)}>
+            {c}
+          </button>
+        ))}
+      </nav>
+      <div className="pane">
+        {cat === "Repositories" ? (
+          <Repositories newProject={newProject} />
+        ) : cat === "Review" ? (
+          <ReviewPane />
+        ) : cat === "Assistant" ? (
+          <AssistantPane />
+        ) : cat === "Integrations" ? (
+          <IntegrationsPane />
+        ) : cat === "Doctor" ? (
+          <Doctor />
+        ) : (
+          <AboutPane />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PaneHead({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="pane-head">
+      <div>
+        <h1>{title}</h1>
+        {sub && <p className="muted">{sub}</p>}
+      </div>
+      {children && <div className="row">{children}</div>}
+    </header>
+  );
+}
+
+const REPO = "https://github.com/giovanniincammicia/lgtm";
+
+// Third-party names stay in the bundled files the Licences button opens, never in this copy.
+function AboutPane() {
+  const [version, setVersion] = useState("");
+  const [note, setNote] = useState<NoteState>(null);
+  useEffect(() => {
+    getVersion().then(setVersion, () => {});
+  }, []);
+  return (
+    <section>
+      <PaneHead title="About" sub="Version, author and licences." />
+      <div className="fields">
+        <Field label="Version">
+          <span className="mono">{version}</span>
+        </Field>
+        <Field label="Made by">Giovanni Incammicia</Field>
+        <Field label="Source code" hint={REPO.replace("https://", "")}>
+          <button onClick={() => invoke("open_url", { url: REPO }).catch((e) => setNote(failed(e)))}>Open on GitHub</button>
+        </Field>
+        <Field label="Licence" hint="Apache-2.0" note={<Note note={note} />}>
+          <button onClick={() => invoke("open_licences").then(() => setNote(null), (e) => setNote(failed(e)))}>Licences</button>
+        </Field>
+      </div>
+    </section>
+  );
+}
+
+function ReviewPane() {
+  return (
+    <section>
+      <PaneHead title="Review" sub="How Runs go and which Findings show." />
+      <h2 className="sub">Runs</h2>
+      <div className="fields">
+        <ModelSetting
+          label="Model"
+          hint="What the Review button runs with unless another is picked there."
+          load={() => invoke<ModelChoice>("review_model")}
+          save={(c) => invoke("set_review_model", { model: c.model, effort: c.effort })}
+        />
+        <NumberSetting
+          id="large-diff-lines"
+          label="Large diff above"
+          hint="Counted after stripping lockfiles, generated and vendored files. Above it, the agent gets the list of Changes without the diff and fetches each Change as it needs it."
+          unit="lines"
+          min={1}
+          load={() => invoke<number>("large_diff_lines")}
+          save={(n) => invoke("set_large_diff_lines", { lines: n })}
+        />
+        <NumberSetting
+          id="run-timeout"
+          label="Stop a review after"
+          hint="A stuck Run is cut off and marked interrupted, so it never blocks the queue."
+          unit="min"
+          min={1}
+          max={240}
+          load={() => invoke<number>("run_timeout_minutes")}
+          save={(n) => invoke("set_run_timeout_minutes", { minutes: n })}
+        />
+        <NumberSetting
+          id="subscription-guard"
+          label="Pause auto-review above"
+          hint="Subscription logins only: share of the 5-hour window. Queued automatic reviews wait until it resets; reviews you start and chat always go through. API-key, Bedrock and Vertex logins never pause."
+          unit="%"
+          min={1}
+          max={100}
+          load={() => invoke<number>("subscription_guard")}
+          save={(n) => invoke("set_subscription_guard", { percent: n })}
+        />
+      </div>
+    </section>
+  );
+}
+
+function AssistantPane() {
+  return (
+    <section>
+      <PaneHead title="Assistant" sub="Chat defaults and the prompts the agent gets." />
+      <h2 className="sub">Chat</h2>
+      <div className="fields">
+        <ModelSetting
+          label="New Threads use"
+          hint="Each Thread can switch at any time."
+          load={() => invoke<ModelChoice>("chat_default")}
+          save={(c) => invoke("set_chat_default", { model: c.model, effort: c.effort })}
+        />
+      </div>
+      <PromptsSection />
+    </section>
+  );
+}
+
+function IntegrationsPane() {
+  return (
+    <section>
+      <PaneHead title="Integrations" sub="Your editor, triage sessions, the Issues board, the Inbox refresh and update checks." />
+      <div className="fields">
+        <EditorSetting />
+        <TriageSetting />
+        <AfterCreateSetting />
+        <NumberSetting
+          id="poll-minutes"
+          label="Refresh Inbox every"
+          hint="While the window is open."
+          unit="min"
+          min={1}
+          max={60}
+          load={() => invoke<{ poll_minutes: number }>("inbox").then((i) => i.poll_minutes)}
+          save={(n) => invoke("set_poll_minutes", { minutes: n })}
+        />
+        <UpdatesSetting />
+      </div>
+      <h2 className="sub">Issues board</h2>
+      <Lanes project={null} />
+    </section>
+  );
+}
+
+/**
+ * The Issues board's Lanes: the global list (project null) or a Project's own list, which it
+ * may switch off to use the global one. Every change is saved at once.
+ */
+function Lanes({ project }: { project: number | null }) {
+  // null: a Project using the global list; undefined: not loaded yet.
+  const [lanes, setLanes] = useState<string[] | null | undefined>(undefined);
+  const [note, setNote] = useState<NoteState>(null);
+  const load = useCallback(() => {
+    invoke<string[] | null>("lanes", { project }).then(setLanes, (e) => setNote(failed(e)));
+  }, [project]);
+  useEffect(load, [load]);
+  const save = async (next: string[] | null) => {
+    try {
+      await invoke("set_lanes", { project, lanes: next });
+      setLanes(next);
+      setNote(saved);
+    } catch (e) {
+      setNote(failed(e));
+      load();
+    }
+  };
+  if (lanes === undefined) return note ? <Note note={note} /> : null;
+  return (
+    <div className="stack-s">
+      <p className="muted small">
+        Each Lane is one GitHub label. An Issue sits in the first Lane whose label it carries; Triage takes the rest.
+        <Note note={note} />
+      </p>
+      {project !== null && (
+        <Toggle
+          label="Own Lanes for this Project"
+          on={lanes !== null}
+          // Switching a Project's own list on starts it from the global one.
+          onChange={(on) =>
+            on ? invoke<string[]>("lanes", { project: null }).then((g) => save(g ?? []), (e) => setNote(failed(e))) : save(null)
+          }
+        />
+      )}
+      {lanes !== null && <LaneList lanes={lanes} onChange={save} />}
+    </div>
+  );
+}
+
+// Triage first and fixed, then the labelled Lanes, each movable and removable.
+function LaneList({ lanes, onChange }: { lanes: string[]; onChange: (l: string[]) => void }) {
+  const [label, setLabel] = useState("");
+  const move = (i: number, by: number) => {
+    const l = [...lanes];
+    [l[i], l[i + by]] = [l[i + by], l[i]];
+    onChange(l);
+  };
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (!label.trim()) return;
+    onChange([...lanes, label.trim()]);
+    setLabel("");
+  };
+  return (
+    <>
+      <ul className="list">
+        <li className="list-row">
+          <span>Triage</span>
+          <span className="muted small">Issues no other Lane claims</span>
+        </li>
+        {lanes.map((l, i) => (
+          <li key={l} className="list-row">
+            <code>{l}</code>
+            <span className="grow" />
+            <span className="lane-moves">
+              <button className="icon" title="Move up" aria-label={`Move ${l} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                ↑
+              </button>
+              <button className="icon" title="Move down" aria-label={`Move ${l} down`} disabled={i === lanes.length - 1} onClick={() => move(i, 1)}>
+                ↓
+              </button>
+            </span>
+            <button className="ghost" aria-label={`Remove ${l}`} onClick={() => onChange(lanes.filter((_, j) => j !== i))}>
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form className="row" onSubmit={add}>
+        <input aria-label="Label for a new Lane" placeholder="label" value={label} onChange={(e) => setLabel(e.target.value)} spellCheck={false} />
+        <button disabled={!label.trim()}>Add Lane</button>
+      </form>
+    </>
+  );
+}
+
+// "Saved." or the refusal, under the hint.
+function Note({ note }: { note: NoteState }) {
+  if (!note) return null;
+  return note.ok ? (
+    <span role="status"> {note.text}</span>
+  ) : (
+    <span role="alert" className="error">
+      {" "}
+      {note.text}
+    </span>
+  );
+}
+type NoteState = { ok: boolean; text: string } | null;
+const saved = { ok: true, text: "Saved." };
+const failed = (e: unknown) => ({ ok: false, text: String(e) });
+
+// A number saved on Enter or when the field loses focus.
+function NumberSetting(props: {
+  id: string;
+  label: string;
+  hint: string;
+  unit: string;
+  min: number;
+  max?: number;
+  load: () => Promise<number>;
+  save: (n: number) => Promise<unknown>;
+}) {
+  const [value, setValue] = useState("");
+  const [stored, setStored] = useState("");
+  const [note, setNote] = useState<NoteState>(null);
+  useEffect(() => {
+    props.load().then(
+      (n) => {
+        setValue(String(n));
+        setStored(String(n));
+      },
+      (e) => setNote(failed(e)),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
+  }, []);
+  const save = () => {
+    if (value === stored) return;
+    props.save(Number(value)).then(() => {
+      setStored(value);
+      setNote(saved);
+    }, (e) => setNote(failed(e)));
+  };
+  return (
+    <Field
+      label={props.label}
+      htmlFor={props.id}
+      hint={props.hint}
+      note={<Note note={note} />}
+    >
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <input
+          id={props.id}
+          type="number"
+          className="narrow"
+          min={props.min}
+          max={props.max}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={save}
+        />
+        <span className="muted small">{props.unit}</span>
+      </form>
+    </Field>
+  );
+}
+
+function ModelSetting(props: {
+  label: string;
+  hint: string;
+  load: () => Promise<ModelChoice>;
+  save: (c: ModelChoice) => Promise<unknown>;
+}) {
+  const [choice, setChoice] = useState<ModelChoice | null>(null);
+  const [note, setNote] = useState<NoteState>(null);
+  useEffect(() => {
+    props.load().then(
+      (c) => {
+        setChoice(c);
+        if (c.warning) setNote({ ok: true, text: c.warning });
+      },
+      (e) => setNote(failed(e)),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
+  }, []);
+  const pick = (c: ModelChoice) => {
+    setChoice(c);
+    props.save(c).then(() => setNote(saved), (e) => setNote(failed(e)));
+  };
+  return (
+    <Field
+      label={props.label}
+      hint={props.hint}
+      note={<Note note={note} />}
+    >
+      <ModelPicker value={choice} onChange={pick} label={props.label} />
+    </Field>
+  );
+}
+
+// Where a Triage button opens the session; the terminal is also the fallback when the desktop link fails.
+function TriageSetting() {
+  const [target, setTarget] = useState("desktop");
+  const [note, setNote] = useState<NoteState>(null);
+  useEffect(() => {
+    invoke<string>("triage_target").then(setTarget, (e) => setNote(failed(e)));
+  }, []);
+  const change = (t: string) => {
+    setTarget(t);
+    invoke("set_triage_target", { target: t }).then(() => setNote(saved), (e) => setNote(failed(e)));
+  };
+  return (
+    <Field
+      label="Open triage in"
+      htmlFor="triage-target"
+      hint="The terminal is also the fallback when the desktop app can't be reached."
+      note={<Note note={note} />}
+    >
+      <select id="triage-target" value={target} onChange={(e) => change(e.target.value)}>
+        <option value="desktop">Claude desktop app</option>
+        <option value="terminal">Terminal</option>
+      </select>
+    </Field>
+  );
+}
+
+// What creating an Issue from a Finding does next; with "Do nothing", the Issue badge offers Triage.
+// Off, the app makes no update request at all.
+function UpdatesSetting() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [note, setNote] = useState<NoteState>(null);
+  useEffect(() => {
+    invoke<boolean>("check_updates").then(setOn, (e) => setNote(failed(e)));
+  }, []);
+  const change = (next: boolean) => {
+    setOn(next);
+    invoke("set_check_updates", { on: next }).then(() => setNote(saved), (e) => setNote(failed(e)));
+  };
+  return (
+    <Field label="Check for updates" hint="At launch. A newer version shows in the Inbox; nothing installs until you pick Update." note={<Note note={note} />}>
+      {on !== null && <Toggle label={on ? "On" : "Off"} name="Check for updates" on={on} onChange={change} />}
+    </Field>
+  );
+}
+
+function AfterCreateSetting() {
+  const [then, setThen] = useState("nothing");
+  const [note, setNote] = useState<NoteState>(null);
+  useEffect(() => {
+    invoke<string>("after_create_issue").then(setThen, (e) => setNote(failed(e)));
+  }, []);
+  const change = (t: string) => {
+    setThen(t);
+    invoke("set_after_create_issue", { then: t }).then(() => setNote(saved), (e) => setNote(failed(e)));
+  };
+  return (
+    <Field
+      label="After creating an Issue"
+      htmlFor="after-create-issue"
+      hint="From a Finding. With Do nothing, the Issue badge offers Triage while the Issue is untriaged."
+      note={<Note note={note} />}
+    >
+      <select id="after-create-issue" value={then} onChange={(e) => change(e.target.value)}>
+        <option value="nothing">Do nothing</option>
+        <option value="triage">Open triage on it</option>
+      </select>
+    </Field>
+  );
+}
+
+// The command "Open in editor" runs, from the repo's linked clone, without a shell.
+function EditorSetting() {
+  const [command, setCommand] = useState("");
+  const [stored, setStored] = useState("");
+  const [note, setNote] = useState<NoteState>(null);
+  useEffect(() => {
+    invoke<string | null>("editor_command").then((c) => {
+      setCommand(c ?? "");
+      setStored(c ?? "");
+    }, (e) => setNote(failed(e)));
+  }, []);
+  const save = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (command === stored) return;
+    invoke("set_editor_command", { command }).then(() => {
+      setStored(command);
+      setNote(saved);
+    }, (e) => setNote(failed(e)));
+  };
+  return (
+    <Field
+      label="Open in editor with"
+      htmlFor="editor-command"
+      hint="{file} becomes the file's full path in the repo's linked clone, {line} the line. Run without a shell, so {file} needs no quoting; wrap a program path that has spaces in double quotes."
+      note={<Note note={note} />}
+    >
+      <form onSubmit={save}>
+        <input
+          id="editor-command"
+          className="mono wide"
+          value={command}
+          onChange={(e) => setCommand(e.target.value)}
+          onBlur={() => save()}
+          placeholder="editor --goto {file}:{line}"
+          spellCheck={false}
+        />
+      </form>
+    </Field>
+  );
+}
+
+type Act = <T = void>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+type Dialog =
+  | { kind: "add"; tab: "folder" | "scan" }
+  | { kind: "roots" }
+  | { kind: "new-project"; tick?: string[] }
+  | { kind: "rename"; project: Project }
+  | { kind: "delete"; project: Project }
+  | { kind: "pick"; project: Project }
+  | { kind: "lanes"; project: Project }
+  | { kind: "link"; repo: Repo };
+
+// Projects and their repos in one list; the rarer actions sit behind "⋯" menus and dialogs.
+function Repositories({ newProject }: { newProject?: string[] }) {
+  const [accounts, setAccounts] = useState<Account[] | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [repos, setRepos] = useState<Repo[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(newProject ? { kind: "new-project", tick: newProject } : null);
+
+  const load = useCallback(() => {
+    Promise.all([invoke<Account[]>("accounts"), invoke<Project[]>("projects"), invoke<Repo[]>("repos")]).then(
+      ([a, p, r]) => {
+        setAccounts(a);
+        setProjects(p);
+        setRepos(r);
+        setError(null);
+      },
+      (e) => setError(String(e)),
+    );
+  }, []);
+  useEffect(load, [load]);
+
+  // Runs a change, then reloads; a refused change shows its reason and rejects, so a dialog stays open.
+  const act: Act = <T,>(cmd: string, args?: Record<string, unknown>) =>
+    invoke<T>(cmd, args).then(
+      (r) => {
+        load();
+        return r;
+      },
+      (e) => {
+        setError(String(e));
+        throw e;
+      },
+    );
+  const close = () => setDialog(null);
+  const open = (d: Dialog) => {
+    setError(null);
+    setDialog(d);
+  };
+  const clearCache = () =>
+    act("clear_cache").then(() => setStatus("Cache clones removed."), () => {});
+
+  const groups: { project: Project | null; repos: Repo[] }[] = [
+    ...projects.map((p) => ({ project: p, repos: repos.filter((r) => r.project === p.id) })),
+    { project: null, repos: repos.filter((r) => r.project === null) },
+  ].filter((g) => g.project || g.repos.length);
+
+  return (
+    <section>
+      <PaneHead
+        title="Repositories"
+        sub={
+          accounts?.length ? (
+            <>
+              Repos you track, by project. gh accounts:{" "}
+              {accounts.map((a) => (a.ok ? a.login : `${a.login} (token not working)`)).join(", ")}.
+            </>
+          ) : (
+            "Repos you track, by project. Accounts come from gh."
+          )
+        }
+      >
+        <More label="More repository actions">
+          <Item onClick={() => open({ kind: "roots" })}>Repos folders…</Item>
+          <Item onClick={() => open({ kind: "add", tab: "scan" })}>Find clones now</Item>
+          <Item onClick={() => open({ kind: "new-project" })} disabled={!accounts?.length}>
+            New Project…
+          </Item>
+          <Item onClick={load}>Reload accounts</Item>
+          <Sep />
+          <Item danger onClick={clearCache}>
+            Clear cache clones
+          </Item>
+        </More>
+        <button className="primary" onClick={() => open({ kind: "add", tab: "folder" })}>
+          Add repo
+        </button>
+      </PaneHead>
+      {error && <p role="alert">{error}</p>}
+      {status && (
+        <p role="status" className="muted">
+          {status}
+        </p>
+      )}
+      <RepoSetupNotice refresh={repos} onDone={load} />
+      {accounts === null && !error && <p className="muted">Reading accounts from gh…</p>}
+      {accounts?.length === 0 && (
+        <p>
+          gh is not logged in to any GitHub account. Run <code>gh auth login</code>, then Reload accounts.
+        </p>
+      )}
+      <div className="stack">
+        {groups.map(({ project: p, repos: rs }) => (
+          <section key={p?.id ?? "none"}>
+            <header className="group-head">
+              <h2>{p?.name ?? "No Project"}</h2>
+              {p && (
+                <span
+                  className={p.account_available ? "chip" : "chip warn"}
+                  title={p.account_available ? "gh account" : `gh is no longer logged in to ${p.account}. Run gh auth login, or change the account.`}
+                >
+                  {p.account}
+                  {!p.account_available && " · signed out"}
+                </span>
+              )}
+              <span className="grow" />
+              {p && (
+                <More label={`${p.name} actions`}>
+                  <Item onClick={() => open({ kind: "pick", project: p })} disabled={!p.account_available}>
+                    Add repos from GitHub…
+                  </Item>
+                  <Item onClick={() => open({ kind: "rename", project: p })}>Rename…</Item>
+                  <Item onClick={() => open({ kind: "lanes", project: p })}>Issues board Lanes…</Item>
+                  <Sub
+                    label="Change account"
+                    value={p.account}
+                    options={[
+                      // A logged-out account stays selected (and shown as such) until another is picked.
+                      ...(accounts?.some((a) => a.login === p.account) ? [] : [{ value: p.account, label: `${p.account} (signed out)`, disabled: true }]),
+                      ...(accounts ?? []).map((a) => ({ value: a.login, label: a.login })),
+                    ]}
+                    onPick={(account) => act("set_project_account", { id: p.id, account }).catch(() => {})}
+                  />
+                  <Sep />
+                  <Item danger onClick={() => open({ kind: "delete", project: p })}>
+                    Delete project
+                  </Item>
+                </More>
+              )}
+            </header>
+            <ul className="list">
+              {rs.map((r) => (
+                <RepoRow key={r.id} repo={r} projects={projects} act={act} onLink={() => open({ kind: "link", repo: r })} />
+              ))}
+              {!rs.length && <li className="list-row muted">No repos yet.</li>}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <AddRepoDialog
+        open={dialog?.kind === "add"}
+        tab={dialog?.kind === "add" ? dialog.tab : "folder"}
+        onTab={(tab) => setDialog({ kind: "add", tab })}
+        onClose={close}
+        onAdded={(name) => {
+          setStatus(`Added ${name}.`);
+          load();
+        }}
+      />
+      <ScanRootsDialog open={dialog?.kind === "roots"} onClose={close} onSaved={() => setDialog({ kind: "add", tab: "scan" })} />
+      <NewProjectDialog
+        open={dialog?.kind === "new-project"}
+        error={error}
+        accounts={accounts ?? []}
+        ungrouped={repos.filter((r) => r.project === null).map((r) => r.name)}
+        tick={dialog?.kind === "new-project" ? dialog.tick : undefined}
+        act={act}
+        onClose={close}
+      />
+      <TextDialog
+        error={error}
+        open={dialog?.kind === "rename"}
+        title="Rename project"
+        label="Name"
+        initial={dialog?.kind === "rename" ? dialog.project.name : ""}
+        submit="Rename"
+        onSubmit={(name) => dialog?.kind === "rename" && act("rename_project", { id: dialog.project.id, name }).then(close)}
+        onClose={close}
+      />
+      <TextDialog
+        error={error}
+        open={dialog?.kind === "link"}
+        title={dialog?.kind === "link" ? `Clone folder for ${dialog.repo.name}` : ""}
+        label="Folder"
+        mono
+        placeholder="/path/to/a/clone"
+        hint="Its GitHub remote must be this repo."
+        initial={dialog?.kind === "link" ? (dialog.repo.clone ?? "") : ""}
+        submit="Link"
+        onSubmit={(path) => dialog?.kind === "link" && act("link_clone", { name: dialog.repo.name, path }).then(close)}
+        onClose={close}
+      />
+      <Modal open={dialog?.kind === "delete"} onClose={close} error={error} title={dialog?.kind === "delete" ? `Delete ${dialog.project.name}?` : ""}>
+        <p className="muted">Its repos move to No Project. Their Reviews are kept.</p>
+        <footer className="row end">
+          <button className="ghost" onClick={close}>
+            Keep
+          </button>
+          <button
+            className="danger"
+            onClick={() => dialog?.kind === "delete" && act("delete_project", { id: dialog.project.id }).then(close, () => {})}
+          >
+            Delete project
+          </button>
+        </footer>
+      </Modal>
+      <Modal open={dialog?.kind === "lanes"} onClose={close} title={dialog?.kind === "lanes" ? `${dialog.project.name} Lanes` : ""}>
+        {dialog?.kind === "lanes" && <Lanes project={dialog.project.id} />}
+        <footer className="row end">
+          <button onClick={close}>Done</button>
+        </footer>
+      </Modal>
+      <Modal open={dialog?.kind === "pick"} onClose={close} error={error} title={dialog?.kind === "pick" ? `Add repos to ${dialog.project.name}` : ""}>
+        {dialog?.kind === "pick" && <RepoPicker project={dialog.project} projects={projects} act={act} />}
+        <footer className="row end">
+          <button onClick={close}>Done</button>
+        </footer>
+      </Modal>
+    </section>
+  );
+}
+
+// Removing or moving a repo never deletes its Reviews: they follow the repo.
+function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Project[]; act: Act; onLink: () => void }) {
+  const quiet = (p: Promise<void>) => p.catch(() => {});
+  return (
+    <li className="list-row">
+      <span className="repo">{r.name}</span>
+      {r.clone ? (
+        <span className="clone" title="Linked local clone">
+          <i className="cdot ok" />
+          <code>{r.clone}</code>
+        </span>
+      ) : r.cached ? (
+        <span className="clone muted" title="Cache clone in the app's cache folder">
+          <i className="cdot" />
+          Cache
+        </span>
+      ) : (
+        <span className="clone muted" title="A cache clone is made on first review">
+          <i className="cdot hollow" />
+          Not cloned
+        </span>
+      )}
+      <span className="grow" />
+      <Toggle
+        label="Auto-review"
+        name={`Auto-review ${r.name}`}
+        title="Review new PRs that need my review or are mine as they appear"
+        on={r.auto_review}
+        onChange={(on) => quiet(act("set_repo_auto_review", { name: r.name, on }))}
+      />
+      <More label={`${r.name} actions`}>
+        <Item onClick={onLink}>{r.clone ? "Change clone folder…" : "Link a local clone…"}</Item>
+        <Sub
+          label="Move to project"
+          value={r.project}
+          options={[...projects.map((p) => ({ value: p.id as number | null, label: p.name })), { value: null, label: "No Project" }]}
+          onPick={(project) => quiet(act("move_repo", { name: r.name, project }))}
+        />
+        {r.project !== null && <Item onClick={() => quiet(act("move_repo", { name: r.name, project: null }))}>Remove from project</Item>}
+        <Sep />
+        <Item
+          danger
+          title="Stop tracking: leaves its Project and the Inbox. Reviews are kept; add it again any time."
+          onClick={() => quiet(act("untrack_repo", { name: r.name }))}
+        >
+          Untrack
+        </Item>
+      </More>
+    </li>
+  );
+}
+
+// A one-field dialog: rename a project, link a clone.
+function TextDialog(props: {
+  open: boolean;
+  error: string | null;
+  title: string;
+  label: string;
+  initial: string;
+  submit: string;
+  mono?: boolean;
+  placeholder?: string;
+  hint?: string;
+  onSubmit: (v: string) => unknown;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(props.initial);
+  useEffect(() => {
+    if (props.open) setValue(props.initial);
+  }, [props.open, props.initial]);
+  return (
+    <Modal open={props.open} onClose={props.onClose} title={props.title} error={props.error}>
+      <form
+        className="stack-s"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (value.trim()) Promise.resolve(props.onSubmit(value.trim())).catch(() => {});
+        }}
+      >
+        <label htmlFor="text-dialog" className="field-label">
+          {props.label}
+        </label>
+        <input
+          id="text-dialog"
+          className={props.mono ? "mono" : undefined}
+          placeholder={props.placeholder}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          spellCheck={false}
+          autoFocus
+        />
+        {props.hint && <p className="muted small">{props.hint}</p>}
+        <footer className="row end">
+          <button type="button" className="ghost" onClick={props.onClose}>
+            Cancel
+          </button>
+          <button className="primary" disabled={!value.trim()}>
+            {props.submit}
+          </button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
+
+// Ticked repos with no Project move into the new one; the first-Project notice ticks them all.
+function NewProjectDialog(props: {
+  open: boolean;
+  error: string | null;
+  accounts: Account[];
+  ungrouped: string[];
+  tick?: string[];
+  act: Act;
+  onClose: () => void;
+}) {
+  const { open, error, accounts, ungrouped, tick, act, onClose } = props;
+  const [name, setName] = useState("");
+  const [account, setAccount] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setAccount((accounts.find((a) => a.active) ?? accounts[0])?.login ?? "");
+    setPicked(new Set(tick));
+  }, [open, accounts, tick]);
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    // act shows any refusal. A refused create keeps the dialog open; once the Project exists it
+    // closes either way, so a retry can't create it twice.
+    const id = await act<number>("create_project", { name, account }).catch(() => null);
+    if (id === null) return;
+    try {
+      for (const repo of ungrouped.filter((r) => picked.has(r))) await act("move_repo", { name: repo, project: id });
+    } catch {
+      // Shown on the page.
+    }
+    onClose();
+  };
+  const flip = (repo: string) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (!n.delete(repo)) n.add(repo);
+      return n;
+    });
+  return (
+    <Modal open={open} onClose={onClose} title="New Project" error={error}>
+      <form className="stack-s" onSubmit={create}>
+        <label htmlFor="new-project-name" className="field-label">
+          Name
+        </label>
+        <input id="new-project-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <label htmlFor="new-project-account" className="field-label">
+          gh account
+        </label>
+        <select id="new-project-account" value={account} onChange={(e) => setAccount(e.target.value)}>
+          {accounts.map((a) => (
+            <option key={a.login} value={a.login}>
+              {a.login}
+            </option>
+          ))}
+        </select>
+        {ungrouped.length > 0 && (
+          <div role="group" aria-labelledby="new-project-repos">
+            <span id="new-project-repos" className="field-label">
+              Repos to move in
+            </span>
+            <ul className="setup-repos">
+              {ungrouped.map((r) => (
+                <li key={r}>
+                  <label className="row">
+                    <input type="checkbox" checked={picked.has(r)} onChange={() => flip(r)} />
+                    <span className="repo">{r}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <footer className="row end">
+          <button type="button" className="ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="primary" disabled={!name.trim() || !account}>
+            Create
+          </button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
+
+function ScanRootsDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+  const [roots, setRoots] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    invoke<string[]>("repos_folders").then((r) => setRoots(r.join("\n")), (e) => setError(String(e)));
+  }, [open]);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const list = roots.split("\n").map((r) => r.trim()).filter(Boolean);
+    invoke("set_repos_folders", { roots: list }).then(onSaved, (e) => setError(String(e)));
+  };
+  return (
+    <Modal open={open} onClose={onClose} title="Repos folders">
+      <form className="stack-s" onSubmit={save}>
+        <label htmlFor="repos-folders" className="field-label">
+          One folder per line
+        </label>
+        <textarea id="repos-folders" className="mono" rows={4} value={roots} onChange={(e) => setRoots(e.target.value)} />
+        <p className="muted small">Searched three levels deep for clones of GitHub repos.</p>
+        {error && <p role="alert">{error}</p>}
+        <footer className="row end">
+          <button type="button" className="ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="primary">Save and find clones</button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
+
+// Add a repo from a clone folder, or from the clones found under the Repos folders (linked or added only when I confirm).
+function AddRepoDialog(props: {
+  open: boolean;
+  tab: "folder" | "scan";
+  onTab: (t: "folder" | "scan") => void;
+  onClose: () => void;
+  onAdded: (name: string) => void;
+}) {
+  const [folder, setFolder] = useState("");
+  const [proposals, setProposals] = useState<CloneProposal[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const scanning = props.open && props.tab === "scan";
+  useEffect(() => {
+    setError(null);
+    if (!scanning) return;
+    setProposals(null);
+    invoke<CloneProposal[]>("clone_proposals").then(setProposals, (e) => setError(String(e)));
+  }, [scanning]);
+  useEffect(() => {
+    if (props.open) setFolder("");
+  }, [props.open]);
+
+  const link = (p: CloneProposal) =>
+    invoke("link_clone", { name: p.repo, path: p.path }).then(() => {
+      setProposals((ps) => (ps ?? []).filter((q) => q.repo !== p.repo));
+      props.onAdded(p.repo);
+    }, (e) => setError(String(e)));
+  const untracked = (proposals ?? []).filter((p) => !p.tracked);
+  const addAll = async () => {
+    for (const p of untracked) await link(p);
+  };
+  const addFolder = (e?: FormEvent) => {
+    e?.preventDefault();
+    setError(null);
+    invoke<string>("add_local_repo", { path: folder.trim() }).then((name) => {
+      props.onAdded(name);
+      props.onClose();
+    }, (e) => setError(String(e)));
+  };
+
+  return (
+    <Modal open={props.open} onClose={props.onClose} title="Add repo">
+      <Seg
+        label="How to add"
+        value={props.tab}
+        onChange={props.onTab}
+        tabs={[
+          [
+            "folder",
+            "From a folder",
+            <form className="stack-s" onSubmit={addFolder}>
+              <label htmlFor="add-folder" className="field-label">
+                Clone folder
+              </label>
+              <input
+                id="add-folder"
+                className="mono"
+                placeholder="/path/to/a/clone"
+                value={folder}
+                onChange={(e) => setFolder(e.target.value)}
+                spellCheck={false}
+                autoFocus
+              />
+              <p className="muted small">The repo is read from the clone's GitHub remote and added with this clone linked.</p>
+            </form>,
+          ],
+          [
+            "scan",
+            "Scan for clones",
+            <div className="stack-s">
+              <p className="muted small">Searched three levels deep under your Repos folders.</p>
+              {proposals === null && !error && <p className="muted">Looking for clones…</p>}
+              {proposals?.length === 0 && <p className="muted">No new clones found.</p>}
+              {!!proposals?.length && (
+                <ul className="list">
+                  {proposals.map((p) => (
+                    <li key={`${p.repo} ${p.path}`} className="list-row">
+                      <span className="repo">{p.repo}</span>
+                      <code className="muted">{p.path}</code>
+                      <span className="grow" />
+                      <button onClick={() => link(p)}>{p.tracked ? "Link" : "Add"}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>,
+          ],
+        ]}
+      />
+      {error && <p role="alert">{error}</p>}
+      <footer className="row end">
+        <button className="ghost" onClick={props.onClose}>
+          Cancel
+        </button>
+        {props.tab === "folder" ? (
+          <button className="primary" disabled={!folder.trim()} onClick={() => addFolder()}>
+            Add
+          </button>
+        ) : (
+          <button className="primary" disabled={!untracked.length} onClick={addAll}>
+            Add all {untracked.length || ""}
+          </button>
+        )}
+      </footer>
+    </Modal>
+  );
+}
+
+// Every repo the Project's account can reach; repos in another Project are greyed out.
+function RepoPicker({ project, projects, act }: { project: Project; projects: Project[]; act: Act }) {
+  const [list, setList] = useState<PickerRepo[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    invoke<PickerRepo[]>("repo_picker", { project: project.id }).then(setList, (e) => setError(String(e)));
+  }, [project.id]);
+  useEffect(load, [load]);
+  // A refused add shows its reason at the top of the dialog.
+  const add = (name: string) => act("add_repo", { project: project.id, name }).then(load);
+
+  const q = query.trim().toLowerCase();
+  const all = list ?? [];
+  const shown = all.filter((r) => r.name.toLowerCase().includes(q));
+  const typed = q.includes("/") && !all.some((r) => r.name.toLowerCase() === q);
+  const projectName = (id: number) => projects.find((p) => p.id === id)?.name ?? "another project";
+
+  return (
+    <div className="stack-s">
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (typed) add(query.trim()).then(() => setQuery(""), () => {});
+        }}
+      >
+        <input
+          className="grow"
+          aria-label={`Find or type owner/repo for ${project.name}`}
+          placeholder="owner/repo"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          autoFocus
+        />
+        {typed && <button className="primary">Add {query.trim()}</button>}
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {list === null && !error && <p className="muted">Listing repos {project.account} can reach…</p>}
+      <ul className="list picker">
+        {shown.map((r) => {
+          const elsewhere = r.project !== null && r.project !== project.id;
+          return (
+            <li key={r.name} className={elsewhere ? "list-row greyed" : "list-row"}>
+              <span className="repo grow">{r.name}</span>
+              {r.project === project.id && <span className="muted small">added</span>}
+              {elsewhere && <span className="muted small">in {projectName(r.project!)}</span>}
+              {r.project === null && <button onClick={() => add(r.name).catch(() => {})}>Add</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

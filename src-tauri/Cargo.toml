@@ -1,0 +1,24 @@
+[package]
+name = "lgtm"
+version.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+description = "Review GitHub pull requests across several accounts, with AI reviews from your local Claude Code"
+repository = "https://github.com/giovanniincammicia/lgtm"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+lgtm-core = { path = "../crates/core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+# generate_context! emits serde_json for the plugins config.
+serde_json = "1"
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }

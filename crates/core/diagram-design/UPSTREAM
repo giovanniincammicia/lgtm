@@ -1,0 +1,21 @@
+diagram-design, vendored unchanged. MIT, see LICENSE beside this file.
+
+Repo:    https://github.com/cathrynlavery/diagram-design
+Version: 2.6.164
+Commit:  f6db0decea96de66b901331a0f79a8d4b147ebae
+
+Files, copied byte for byte from that commit:
+- LICENSE                         (repo root)
+- SKILL.md                        (skills/diagram-design/)
+- references/style-guide.md       (skills/diagram-design/references/)
+- references/primitives-core.md   (skills/diagram-design/references/)
+- references/type-*.md            (skills/diagram-design/references/, all 50)
+- assets/example-architecture.html (skills/diagram-design/assets/; test fixture only, not served)
+
+crates/core/src/diagram_check.rs ports five checks of skills/diagram-design/scripts/self_check.py
+(document completeness, CSS references, accessible SVG, viewBox extent, text fit) to Rust.
+The script itself is not vendored.
+
+To update: re-copy the files above at a newer commit, set VERSION in crates/core/src/diagrams.rs,
+add or drop entries in its TYPES list to match references/type-*.md (a test fails until they do),
+and diff self_check.py between the two commits for changes to the five ported checks.
