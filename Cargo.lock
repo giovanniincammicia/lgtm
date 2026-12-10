@@ -2168,7 +2168,7 @@ dependencies = [
 
 [[package]]
 name = "lgtm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "lgtm-core",
@@ -2182,7 +2182,7 @@ dependencies = [
 
 [[package]]
 name = "lgtm-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ammonia",
  "chrono",
