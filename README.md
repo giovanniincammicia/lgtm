@@ -37,10 +37,6 @@ Download the file for your OS from the
 [latest Release](https://github.com/giovanniincammicia/lgtm/releases/latest). Builds are
 x86_64, except the macOS one, which runs on both Apple Silicon and Intel.
 
-**0.1.0 has Linux installers only.** The macOS and Windows builds pass their tests but have not
-been tried on real machines yet, so they are not published. Until they are, build from source on
-those systems: see [CONTRIBUTING.md](CONTRIBUTING.md).
-
 ### Linux
 
 - Debian, Ubuntu: `sudo apt install ./lgtm_*_amd64.deb`
