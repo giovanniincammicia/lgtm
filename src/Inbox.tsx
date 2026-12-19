@@ -145,6 +145,14 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     groups: l.statuses.flatMap((s) => groups.filter((g) => g.status === s)),
   }));
   const ids = lanes.map((l) => l.groups.flatMap((g) => g.prs.map((pr) => pr.id)));
+  const stackedOn: Record<string, number> = {};
+  for (const g of current?.groups ?? []) {
+    const path: number[] = [];
+    for (const row of g.rows) {
+      path[row.depth] = row.ghost?.number ?? g.prs.find((p) => p.id === row.id)!.number;
+      if (row.depth) stackedOn[row.id] = path[row.depth - 1];
+    }
+  }
   const focusedPr =
     groups.flatMap((g) => g.prs).find((pr) => pr.id === focused) ?? null;
 
@@ -315,7 +323,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                         return (
                           <li
                             key={row.id}
-                            className="ghost"
+                            className={row.depth ? "ghost child" : "ghost"}
                             style={{ marginLeft: `calc(${row.depth} * var(--s4))` }}
                           >
                             <button
@@ -335,6 +343,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                           pr={pr}
                           chip={CHIPS[g.status]}
                           depth={row.depth}
+                          stackedOn={stackedOn[row.id]}
                           now={now}
                           focused={pr.id === focusedPr?.id}
                           onReview={onReview}
