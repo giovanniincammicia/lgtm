@@ -198,9 +198,6 @@ export function PrCard({
               </dl>
               {r?.state === "reviewed" && staleText(r) && <p className="stale">{staleText(r)}</p>}
               {waitingText(r) && <p className="stale">{waitingText(r)}</p>}
-              <p className="muted small">
-                <kbd>Enter</kbd> open · <kbd>v</kbd> {review.toLowerCase()} · <kbd>o</kbd> GitHub
-              </p>
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
