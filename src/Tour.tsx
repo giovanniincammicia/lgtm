@@ -5,7 +5,7 @@ import { Diagram } from "./Diagram";
 import { Md } from "./Markdown";
 import { FindingsPane } from "./Findings";
 import { AskContext } from "./Chat";
-import { Resizer } from "./ui";
+import { Icon, Resizer } from "./ui";
 import { ImpactChip } from "./VerdictChips";
 import { launched, type Launch } from "./CreateIssue";
 import { failedNotice, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
@@ -661,21 +661,22 @@ function SectionPage({
       <div className="chead">
         <SizeChip s={s} />
         <h2>{s.title}</h2>
+        <button
+          className="icon-btn"
+          aria-expanded={shown}
+          aria-label={shown ? "Hide diff" : "Show diff"}
+          title={`${shown ? "Hide diff" : "Show diff"} · ${plural(paths.length, "file")} · +${s.additions} −${s.deletions}`}
+          onClick={toggle}
+          disabled={paths.length === 0}
+        >
+          <Icon name="diff" />
+        </button>
         <span className="muted findings-count">{plural(findings.length, "finding")}</span>
         <AskButton kind="section" item={s.id} />
       </div>
       <Md className="expl" text={s.explanation} />
       <Diagram key={s.id} html={s.diagram} reason={s.no_diagram} before={s.diagram_before} />
-      <div className="reveal">
-        <button aria-expanded={shown} onClick={toggle} disabled={paths.length === 0}>
-          {shown ? "Hide diff" : "Show diff"} ·{" "}
-          <span className="muted">
-            {plural(paths.length, "file")} · <span className="add">+{s.additions}</span>{" "}
-            <span className="del">−{s.deletions}</span>
-          </span>
-        </button>
-        {shown && layout}
-      </div>
+      {shown && <div className="reveal">{layout}</div>}
       {shown &&
         (files === null ? (
           <p className="muted" role="status">

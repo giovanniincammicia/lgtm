@@ -263,6 +263,16 @@ nav {
   margin-top: auto;
 }
 
+.chead .icon-btn {
+  display: flex;
+  padding: 6px;
+}
+
+.chead .icon-btn[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .topbar .icon-btn {
   display: flex;
   padding: 6px;
@@ -1340,9 +1350,7 @@ ul.reasons li span {
   margin-bottom: 0.5rem;
 }
 
-.reveal .add,
 .chead .add { color: var(--ok); }
-.reveal .del,
 .chead .del { color: var(--fail); }
 
 .pager {
