@@ -4,6 +4,7 @@ import { FindingCard, SEVERITY, SevChip, type Finding, type Review } from "./Tou
 import { CommentPreview, PostButton, copyMarkdown } from "./Post";
 import { CreateIssueButton, launched } from "./CreateIssue";
 import { AskContext, ChatPane } from "./Chat";
+import { FileTree } from "./FileTree";
 
 // A function, not a constant: Tour and Findings import each other, so SEVERITY isn't set at load.
 const severityOptions = () =>
@@ -370,7 +371,9 @@ function ManualForm({
   const [end, setEnd] = useState("");
   const [error, setError] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => form.current?.scrollIntoView({ block: "nearest" }), []);
+  useEffect(() => {
+    form.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -390,11 +393,7 @@ function ManualForm({
 
   return (
     <form className="fcard fform" ref={form} onSubmit={submit} aria-label="Add finding">
-      <select aria-label="File" value={file} onChange={(e) => setFile(e.target.value)}>
-        {files.map((f) => (
-          <option key={f}>{f}</option>
-        ))}
-      </select>
+      <FileTree label="File" files={files} selected={file} onSelect={setFile} />
       <div className="frow">
         <select aria-label="Side" value={side} onChange={(e) => setSide(e.target.value as typeof side)}>
           <option value="">Whole file</option>
