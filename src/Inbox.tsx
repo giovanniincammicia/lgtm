@@ -247,7 +247,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
         onPick={select}
         options={(inbox?.projects ?? []).map((p) => ({ value: p.id, label: p.name, count: p.needs_review }))}
       />
-      <section aria-labelledby="inbox-title">
+      <section aria-label={current?.name ?? "Inbox"}>
         <UpdateNotice />
         <RepoSetupNotice refresh={inbox?.polled_at} onDone={reload} />
         <FirstProjectNotice refresh={inbox?.polled_at} />
@@ -256,7 +256,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
           its Review.
         </Hint>
         <header>
-          <h2 id="inbox-title">{current?.name ?? "Inbox"}</h2>
+          {!current && <h2>Inbox</h2>}
           <span className="muted" role="status">
             {polling
               ? "Updating…"
