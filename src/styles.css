@@ -360,6 +360,28 @@ ul.repos li {
   border-radius: var(--r2);
 }
 
+.card.child,
+.lane li.ghost.child {
+  position: relative;
+}
+
+.card.child::before,
+.lane li.ghost.child::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--s3));
+  top: calc(-1 * var(--s2));
+  width: var(--s3);
+  height: calc(var(--s2) + 1rem);
+  border-left: 2px solid var(--line-strong);
+  border-bottom: 2px solid var(--line-strong);
+  border-bottom-left-radius: var(--r1);
+}
+
+.card .stacked-on {
+  font-size: var(--t-xs);
+}
+
 .card.focused {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);

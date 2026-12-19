@@ -59,6 +59,7 @@ export function PrCard({
   pr,
   chip,
   depth = 0,
+  stackedOn,
   now,
   focused,
   onReview,
@@ -69,6 +70,7 @@ export function PrCard({
   pr: Pr;
   chip?: string;
   depth?: number;
+  stackedOn?: number;
   now: number;
   focused: boolean;
   onReview?: (pr: Pr, now?: boolean) => void;
@@ -107,7 +109,7 @@ export function PrCard({
   return (
     <li
       ref={card}
-      className={focused ? "card focused" : "card"}
+      className={`card${focused ? " focused" : ""}${depth ? " child" : ""}`}
       style={depth ? { marginLeft: `calc(${depth} * var(--s4))` } : undefined}
       data-pr={pr.id}
       aria-current={focused || undefined}
@@ -116,6 +118,7 @@ export function PrCard({
       onFocus={() => setWithin(true)}
       onBlur={() => setWithin(false)}
     >
+      {stackedOn && <span className="muted small stacked-on">stacked on #{stackedOn}</span>}
       <button className="pr-title linkbtn" disabled={!onOpen} onClick={() => onOpen?.(pr)} title={pr.title}>
         {pr.title}
       </button>
