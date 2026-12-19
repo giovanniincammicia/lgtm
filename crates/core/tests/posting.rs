@@ -587,3 +587,56 @@ fn resolved_on_github_lists_only_resolved_threads_and_their_first_comments() {
 
     assert_eq!(p.app.resolved_on_github("PR_7").unwrap(), vec!["T_1", "C_1"]);
 }
+
+const APPROVE_URL: &str = "https://github.com/acme/web/pull/7#pullrequestreview-2";
+
+#[test]
+fn approve_submits_one_approve_review_on_the_polled_head_as_the_project_account() {
+    let p = pr7("carol");
+    assert_eq!(p.app.approve_account("PR_7").unwrap().as_deref(), Some("alice"));
+    let ok = json!({ "data": { "addPullRequestReview": { "pullRequestReview": { "id": "PRR_2", "url": APPROVE_URL } } } });
+    p.h.gh_fixture("approve", "addPullRequestReview(", &ok.to_string());
+
+    assert_eq!(p.app.approve("PR_7", Some("Ship it.")).unwrap(), APPROVE_URL);
+
+    let w = p.writes();
+    assert_eq!(w.len(), 1, "one write");
+    assert_eq!(w[0]["variables"], json!({ "pr": "PR_7", "sha": p.head, "event": "APPROVE", "body": "Ship it." }));
+    let tokens = p.h.gh_tokens();
+    let calls = p.h.calls("gh");
+    assert!(calls.iter().zip(&tokens).filter(|(c, _)| c.contains("mutation")).all(|(_, t)| t == "gho_alice"));
+}
+
+#[test]
+fn approve_without_a_body_sends_none() {
+    let p = pr7("carol");
+    let ok = json!({ "data": { "addPullRequestReview": { "pullRequestReview": { "id": "PRR_2", "url": APPROVE_URL } } } });
+    p.h.gh_fixture("approve", "addPullRequestReview(", &ok.to_string());
+    p.app.approve("PR_7", Some("  ")).unwrap();
+    assert_eq!(p.writes()[0]["variables"]["body"], Value::Null);
+}
+
+#[test]
+fn my_own_pr_cannot_be_approved_and_nothing_is_written() {
+    let p = pr7("alice");
+    assert_eq!(p.app.approve_account("PR_7").unwrap(), None);
+    assert!(p.app.approve("PR_7", None).unwrap_err().contains("own"));
+    assert!(p.h.gh_writes().is_empty());
+}
+
+#[test]
+fn a_pr_i_already_approved_cannot_be_approved_again() {
+    let p = pr7("carol");
+    let mut node = pr_node(7, "main", "feature");
+    node["headRefOid"] = json!(p.head);
+    node["viewerLatestReview"] = json!({ "state": "APPROVED", "submittedAt": "2026-12-01T10:00:00Z", "commit": { "oid": p.head } });
+    let page = json!({ "data": { "search": {
+        "issueCount": 1, "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": [node]
+    } } });
+    p.h.gh_fixture("search", "api graphql", &page.to_string());
+    p.app.poll_inbox().unwrap();
+
+    assert_eq!(p.app.approve_account("PR_7").unwrap(), None);
+    assert!(p.app.approve("PR_7", None).unwrap_err().contains("already"));
+    assert!(p.h.gh_writes().is_empty());
+}

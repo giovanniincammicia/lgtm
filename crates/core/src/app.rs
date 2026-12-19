@@ -1622,6 +1622,41 @@ impl App {
         Ok(url)
     }
 
+    /// The account Approve would post as; None on my own PR, or when the poll saw that account's latest review approve.
+    pub fn approve_account(&self, id: &str) -> Result<Option<String>, String> {
+        let (_, account, refused) = self.approver(id)?;
+        Ok(refused.is_none().then_some(account))
+    }
+
+    /// The third value is why approving is refused.
+    fn approver(&self, id: &str) -> Result<(Pr, String, Option<String>), String> {
+        let (pr, account, own) = self.poster(id)?;
+        let seen_by_account = pr.account.eq_ignore_ascii_case(&account);
+        let refused = if own {
+            Some("This is your own PR; GitHub does not let its author approve it.".into())
+        } else if seen_by_account && pr.viewer_latest_review.as_ref().is_some_and(|r| r.state == "APPROVED") {
+            Some(format!("{account} already approved this PR."))
+        } else {
+            None
+        };
+        Ok((pr, account, refused))
+    }
+
+    /// Approves the head the last poll saw, so a later push is never approved unseen.
+    pub fn approve(&self, id: &str, body: Option<&str>) -> Result<String, String> {
+        let _one = self.posting.try_lock().map_err(|_| "A review is already being posted.")?;
+        let (pr, account, refused) = self.approver(id)?;
+        if let Some(why) = refused {
+            return Err(why);
+        }
+        let body = body.map(str::trim).filter(|b| !b.is_empty());
+        let vars = serde_json::json!({ "pr": id, "sha": pr.head_ref_oid, "event": "APPROVE", "body": body });
+        let add = github::mutate(&self.spawner, &account, APPROVE, vars)?;
+        let url = add["addPullRequestReview"]["pullRequestReview"]["url"].as_str().unwrap_or_default().to_owned();
+        self.log.write(&format!("approved {id} at {} as {account}", pr.head_ref_oid));
+        Ok(url)
+    }
+
     /// Refused for any review this app did not create.
     pub fn delete_pending_review(&self, draft: i64) -> Result<(), String> {
         let _one = self.posting.try_lock().map_err(|_| "A review is being posted.")?;
@@ -2205,6 +2240,10 @@ const DELETE_REVIEW: &str = "mutation($review: ID!) { \
 
 const SUBMIT_REVIEW: &str = "mutation($review: ID!, $event: PullRequestReviewEvent!, $body: String) { \
     submitPullRequestReview(input: { pullRequestReviewId: $review, event: $event, body: $body }) { \
+    pullRequestReview { id url } } }";
+
+const APPROVE: &str = "mutation($pr: ID!, $sha: GitObjectID!, $event: PullRequestReviewEvent!, $body: String) { \
+    addPullRequestReview(input: { pullRequestId: $pr, commitOID: $sha, event: $event, body: $body }) { \
     pullRequestReview { id url } } }";
 
 const ADD_COMMENT: &str = "mutation($subject: ID!, $body: String!) { \

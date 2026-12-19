@@ -390,6 +390,17 @@ async fn post_review(app: State<'_, Arc<App>>, draft: i64) -> Result<String, Str
     blocking(app, move |a| a.post_review(draft)).await
 }
 
+#[tauri::command]
+fn approve_account(app: State<'_, Arc<App>>, id: String) -> Result<Option<String>, String> {
+    app.approve_account(&id)
+}
+
+/// Sent only from the confirmation dialog (the user's click).
+#[tauri::command]
+async fn approve(app: State<'_, Arc<App>>, id: String, body: Option<String>) -> Result<String, String> {
+    blocking(app, move |a| a.approve(&id, body.as_deref())).await
+}
+
 /// Deletes only the pending review a failed post of this draft left (the user's click).
 #[tauri::command]
 async fn delete_pending_review(app: State<'_, Arc<App>>, draft: i64) -> Result<(), String> {
@@ -822,6 +833,8 @@ fn main() {
             post_draft,
             save_post_draft,
             post_review,
+            approve_account,
+            approve,
             delete_pending_review,
             review_markdown,
             comment_draft,

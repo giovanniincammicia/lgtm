@@ -8,7 +8,7 @@ import { Annotation, ReviewTour, type Ann, type Review } from "./Tour";
 import { AskContext, type Asked } from "./Chat";
 import { ModelPicker, RunDetails, modelLabel, type ModelChoice } from "./RunPanel";
 import { IssueChips, StackNav, openUrl, repoUrl } from "./Linked";
-import { CommentButton, CopyMarkdownButton, PostButton } from "./Post";
+import { ApproveButton, CommentButton, CopyMarkdownButton, PostButton } from "./Post";
 import { Notices, RunTimeline, runLabel, type Run } from "./Timeline";
 import { Hint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
@@ -369,6 +369,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
                 onPosted={() => invoke<Review | null>("review", { id: pr.id }).then(setReview, (e) => setError(String(e)))}
               />
             )}
+            {viewing === null && <ApproveButton prId={pr.id} />}
             {review && viewing === null && !queued && !running && (
               <>
                 <CommentButton
