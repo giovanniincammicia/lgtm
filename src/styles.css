@@ -2538,6 +2538,12 @@ li.list-row:hover {
   white-space: nowrap;
 }
 
+.list-row .repo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .group-head {
   gap: var(--s3);
   margin-bottom: var(--s2);
@@ -2599,6 +2605,8 @@ li.list-row:hover {
 }
 
 .switch-wrap {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: var(--s2);

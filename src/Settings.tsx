@@ -711,9 +711,11 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
   const quiet = (p: Promise<void>) => p.catch(() => {});
   return (
     <li className="list-row">
-      <span className="repo">{r.name}</span>
+      <span className="repo" title={r.name}>
+        {r.name}
+      </span>
       {r.clone ? (
-        <span className="clone" title="Linked local clone">
+        <span className="clone" title={r.clone}>
           <i className="cdot ok" />
           <code>{r.clone}</code>
         </span>
