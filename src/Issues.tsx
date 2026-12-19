@@ -4,14 +4,14 @@ import { Popover } from "@base-ui/react/popover";
 import { IssuePeek, openUrl, type Issue, type Peek } from "./Linked";
 import { typing } from "./Inbox";
 import { ago } from "./verdict";
-import { step } from "./board";
+import { laneShown, step } from "./board";
 import { launched, type Launch } from "./CreateIssue";
 import { Icon, Item, More, ProjectSwitch, Resizer, Sep } from "./ui";
 import { Hint } from "./Hints";
 
 type Project = { id: number; name: string; account: string; account_available: boolean };
 export type TriageIssue = Omit<Issue, "state"> & { updatedAt: string };
-export type TriageRepo = { name: string; clone: string | null };
+export type TriageRepo = { name: string; clone: string | null; labels: string[] | null };
 type IssuesView = { repos: TriageRepo[]; lanes: { title: string; label: string | null; issues: TriageIssue[] }[] };
 
 export function IssuesPage() {
@@ -72,7 +72,9 @@ export function IssuesPage() {
   const current = projects?.find((p) => p.id === project);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const allLanes = view?.lanes ?? [];
-  const lanes = repo === null ? allLanes : allLanes.map((l) => ({ ...l, issues: l.issues.filter((i) => same(i.repository.nameWithOwner, repo)) }));
+  const scoped = repo === null ? allLanes : allLanes.map((l) => ({ ...l, issues: l.issues.filter((i) => same(i.repository.nameWithOwner, repo)) }));
+  const inScope = (view?.repos ?? []).filter((r) => repo === null || same(r.name, repo));
+  const lanes = scoped.filter((l) => laneShown(l.label, inScope, l.issues.length));
   const countFor = (name: string) => allLanes.reduce((n, l) => n + l.issues.filter((i) => same(i.repository.nameWithOwner, name)).length, 0);
   const picked = repo === null ? undefined : view?.repos.find((r) => r.name === repo);
   const ids = lanes.map((l) => l.issues.map((i) => i.url));

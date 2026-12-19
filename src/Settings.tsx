@@ -219,13 +219,18 @@ function Lanes({ project }: { project: number | null }) {
           }
         />
       )}
-      {lanes !== null && <LaneList lanes={lanes} onChange={save} />}
+      {lanes !== null && <LaneList project={project} lanes={lanes} onChange={save} />}
     </div>
   );
 }
 
-function LaneList({ lanes, onChange }: { lanes: string[]; onChange: (l: string[]) => void }) {
+function LaneList({ project, lanes, onChange }: { project: number | null; lanes: string[]; onChange: (l: string[]) => void }) {
   const [label, setLabel] = useState("");
+  const [known, setKnown] = useState<string[]>([]);
+  useEffect(() => {
+    invoke<string[]>("repo_labels", { project }).then(setKnown, () => setKnown([]));
+  }, [project]);
+  const offered = known.filter((k) => !lanes.some((l) => l.toLowerCase() === k.toLowerCase()));
   const move = (i: number, by: number) => {
     const l = [...lanes];
     [l[i], l[i + by]] = [l[i + by], l[i]];
@@ -263,7 +268,12 @@ function LaneList({ lanes, onChange }: { lanes: string[]; onChange: (l: string[]
         ))}
       </ul>
       <form className="row" onSubmit={add}>
-        <input aria-label="Label for a new Lane" placeholder="label" value={label} onChange={(e) => setLabel(e.target.value)} spellCheck={false} />
+        <input aria-label="Label for a new Lane" placeholder="label" list="lane-labels" value={label} onChange={(e) => setLabel(e.target.value)} spellCheck={false} />
+        <datalist id="lane-labels">
+          {offered.map((l) => (
+            <option key={l} value={l} />
+          ))}
+        </datalist>
         <button disabled={!label.trim()}>Add Lane</button>
       </form>
     </>

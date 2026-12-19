@@ -499,6 +499,12 @@ async fn issues(app: State<'_, Arc<App>>, project: i64) -> Result<lgtm_core::Iss
     blocking(app, move |a| a.issues(project)).await
 }
 
+/// The labels the Project's repos have (all repos with None), for the Lane editor.
+#[tauri::command]
+fn repo_labels(app: State<'_, Arc<App>>, project: Option<i64>) -> Result<Vec<String>, String> {
+    app.repo_labels(project)
+}
+
 /// The global Lanes (project None) or a Project's override (None: it uses the global list).
 #[tauri::command]
 fn lanes(app: State<'_, Arc<App>>, project: Option<i64>) -> Result<Option<Vec<String>>, String> {
@@ -841,6 +847,7 @@ fn main() {
             triage,
             triage_command,
             lanes,
+            repo_labels,
             set_lanes,
             triage_target,
             set_triage_target,

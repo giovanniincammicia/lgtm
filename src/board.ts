@@ -38,3 +38,12 @@ export function step(lanes: string[][], at: string | null, key: "j" | "k" | "h" 
     if (lanes[i].length) return lanes[i][Math.min(row, lanes[i].length - 1)];
   return at;
 }
+
+type LabelledRepo = { labels: string[] | null };
+
+/** A Lane whose label none of the repos in scope has stays hidden; a repo with unknown labels keeps every Lane. */
+export function laneShown(label: string | null, repos: LabelledRepo[], issues: number): boolean {
+  if (label === null || issues > 0) return true;
+  const want = label.toLowerCase();
+  return repos.some((r) => r.labels === null || r.labels.some((l) => l.toLowerCase() === want));
+}

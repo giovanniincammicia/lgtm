@@ -45,6 +45,8 @@ pub struct IssueLane {
 pub struct TriageRepo {
     pub name: String,
     pub clone: Option<PathBuf>,
+    /// The repo's own labels as of the last Inbox poll; None before the first one.
+    pub labels: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
