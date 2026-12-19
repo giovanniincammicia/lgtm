@@ -6,6 +6,8 @@ import { Md } from "./Markdown";
 import { FindingsPane } from "./Findings";
 import { AskContext } from "./Chat";
 import { Icon, Resizer } from "./ui";
+import { FileTree } from "./FileTree";
+import { rows } from "./tree";
 import { ImpactChip } from "./VerdictChips";
 import { launched, type Launch } from "./CreateIssue";
 import { failedNotice, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
@@ -328,14 +330,16 @@ export function ReviewTour({
     pageEl.current?.scrollTo({ top: 0 });
   };
   const paths = files?.map((f) => f.name) ?? [];
-  const fileAt = Math.max(0, paths.indexOf(file ?? ""));
+  const treeOrder = rows(paths, new Set(), "").flatMap((r) => (r.node.children ? [] : [r.node.path]));
+  const fileAt = Math.max(0, paths.indexOf(file ?? treeOrder[0] ?? ""));
+  const treeAt = treeOrder.indexOf(paths[fileAt]);
   const openFile = (p: string) => {
     setFile(p);
     pageEl.current?.scrollTo({ top: 0 });
   };
   const step = (d: number) =>
     byFile
-      ? paths.length > 0 && openFile(paths[Math.max(0, Math.min(paths.length - 1, fileAt + d))])
+      ? paths.length > 0 && openFile(treeOrder[Math.max(0, Math.min(treeOrder.length - 1, treeAt + d))])
       : go(pages[Math.max(0, Math.min(pages.length - 1, at + d))]);
 
   const jump = (f: Finding) => {
@@ -402,18 +406,7 @@ export function ReviewTour({
             Building the diff…
           </span>
         )}
-        {byFile &&
-          paths.map((p, i) => (
-            <button
-              key={p}
-              className="ritem"
-              aria-current={i === fileAt ? "page" : undefined}
-              title={p}
-              onClick={() => openFile(p)}
-            >
-              <span className="ell">{p}</span>
-            </button>
-          ))}
+        {byFile && files !== null && <FileTree label="Changed files" files={paths} selected={paths[fileAt] ?? null} onSelect={openFile} />}
         {!byFile && pages.map((page) => {
           const s = review.sections.find((x) => x.id === page);
           const done = page !== pages[at] && tour.visited.includes(page);
