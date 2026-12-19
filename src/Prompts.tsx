@@ -3,11 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { Seg } from "./ui";
 
 type Name = "review" | "chat" | "triage_issue" | "triage_queue";
-// Prefilled into your own session through a link: no guard, no PR preview, under 5,000 characters.
+// Prefilled into your own session through a link: no guard, under 5,000 characters.
 const LAUNCH: Name[] = ["triage_issue", "triage_queue"];
 type Prompt = { name: Name; template: string; edited: boolean; default_changed: boolean };
-type InboxPr = { id: string; number: number; title: string; repository: { nameWithOwner: string } };
-type Inbox = { projects: { groups: { prs: InboxPr[] }[] }[] };
 
 const SHARED: [string, string][] = [
   ["repo", "owner/name of the PR's repo"],
@@ -72,9 +70,6 @@ function PromptEditor({ name }: { name: Name }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [prs, setPrs] = useState<InboxPr[]>([]);
-  const [pr, setPr] = useState("");
-  const [preview, setPreview] = useState<string | null>(null);
 
   const load = useCallback(() => {
     invoke<Prompt>("prompt", { name }).then((p) => {
@@ -83,13 +78,6 @@ function PromptEditor({ name }: { name: Name }) {
     }, (e) => setError(String(e)));
   }, [name]);
   useEffect(load, [load]);
-  useEffect(() => {
-    invoke<Inbox>("inbox").then((i) => {
-      const all = i.projects.flatMap((p) => p.groups.flatMap((g) => g.prs));
-      setPrs(all);
-      setPr((cur) => cur || all[0]?.id || "");
-    }, () => setPrs([]));
-  }, []);
 
   const save = () => {
     setError(null);
@@ -112,14 +100,6 @@ function PromptEditor({ name }: { name: Name }) {
   };
   const dismiss = () => invoke("dismiss_default_changed", { name }).then(load, (e) => setError(String(e)));
   const showDefault = () => invoke<string>("default_prompt", { name }).then(setText, (e) => setError(String(e)));
-  const runPreview = () => {
-    setError(null);
-    setPreview("Rendering against the PR…");
-    invoke<string>("preview_prompt", { name, template: text, id: pr }).then(setPreview, (e) => {
-      setPreview(null);
-      setError(String(e));
-    });
-  };
 
   if (!prompt) return error ? <p role="alert">{error}</p> : null;
   const dirty = text !== prompt.template;
@@ -196,24 +176,6 @@ function PromptEditor({ name }: { name: Name }) {
           </button>
         )}
       </div>
-      {!launch && <h3>Preview</h3>}
-      {launch ? null : prs.length === 0 ? (
-        <p className="muted">No PRs in the Inbox to preview against.</p>
-      ) : (
-        <div className="row">
-          <select aria-label="PR to preview against" value={pr} onChange={(e) => setPr(e.target.value)}>
-            {prs.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.repository.nameWithOwner}#{p.number} {p.title}
-              </option>
-            ))}
-          </select>
-          <button type="button" onClick={runPreview} disabled={!pr}>
-            Preview
-          </button>
-        </div>
-      )}
-      {preview !== null && <pre className="prompt-preview">{preview}</pre>}
     </>
   );
 }

@@ -607,11 +607,6 @@ fn dismiss_default_changed(app: State<'_, Arc<App>>, name: String) -> Result<(),
 }
 
 #[tauri::command]
-async fn preview_prompt(app: State<'_, Arc<App>>, name: String, template: String, id: String) -> Result<String, String> {
-    blocking(app, move |a| a.preview_prompt(&name, &template, &id)).await
-}
-
-#[tauri::command]
 fn chat_default(app: State<'_, Arc<App>>) -> Result<lgtm_core::ModelChoice, String> {
     app.chat_default()
 }
@@ -863,7 +858,6 @@ fn main() {
             save_prompt,
             reset_prompt,
             dismiss_default_changed,
-            preview_prompt,
             chat_default,
             set_chat_default,
             threads,

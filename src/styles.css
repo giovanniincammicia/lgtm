@@ -1555,7 +1555,6 @@ pre.suggest {
 }
 
 .prompt-editor textarea,
-.prompt-preview,
 .prompt-error {
   font-family: var(--mono);
   font-size: var(--t-s);
@@ -1580,14 +1579,6 @@ pre.suggest {
 .prompt-editor dd {
   margin: 0 0 0.5rem;
   color: var(--muted);
-}
-
-.prompt-preview {
-  white-space: pre-wrap;
-  border: 1px solid var(--line);
-  padding: 0.75rem;
-  max-height: 30rem;
-  overflow: auto;
 }
 
 .prompt-error {

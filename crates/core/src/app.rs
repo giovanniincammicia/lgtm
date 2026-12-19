@@ -1786,25 +1786,6 @@ impl App {
         prompts::dismiss_default_changed(&self.prompts_dir(), name)
     }
 
-    pub fn preview_prompt(&self, name: &str, template: &str, id: &str) -> Result<String, String> {
-        prompts::default(name)?;
-        if prompts::LAUNCH.contains(&name) {
-            return Err("Only the review and chat prompts preview against a PR.".into());
-        }
-        let pr = self.pr(id)?;
-        let (worktree, token) = self.pr_worktree(&pr)?;
-        let base_ref = format!("refs/lgtm/{}/base", pr.number);
-        let diff = diff::build(&self.spawner, &worktree, &base_ref, Some(&token))?;
-        let prior = review::prior(self.store.lock().unwrap().conn(), id)?;
-        let mut vars = self.review_vars(&pr, &worktree, &token, &base_ref, &diff, &prior)?;
-        if name == "chat" {
-            let summary = self.review(id)?.and_then(|r| r.run.summary).unwrap_or_default();
-            vars["pr_summary"] = summary.into();
-            vars["item_kind"] = "pr".into();
-        }
-        prompts::render(template, &vars)
-    }
-
     pub fn chat_default(&self) -> Result<ModelChoice, String> {
         Ok(ModelChoice {
             model: self.setting("chat_model")?.unwrap_or_else(|| "sonnet".into()),
