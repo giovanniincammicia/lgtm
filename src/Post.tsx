@@ -323,3 +323,61 @@ export function CommentButton({ prId, onPosted }: { prId: string; onPosted: () =
     </>
   );
 }
+
+/** Hidden on my own PR and once the poll sees my approval; writes only from the confirm dialog. */
+export function ApproveButton({ prId }: { prId: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [account, setAccount] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [body, setBody] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    invoke<string | null>("approve_account", { id: prId }).then(setAccount, () => setAccount(null));
+  }, [prId]);
+  useEffect(() => {
+    if (asking) dialog.current?.showModal();
+  }, [asking]);
+
+  if (done) return <span className="muted">Approved</span>;
+  if (!account) return null;
+  const approve = () => {
+    setSending(true);
+    setError(null);
+    invoke<string>("approve", { id: prId, body: body.trim() || null })
+      .then(() => {
+        dialog.current?.close();
+        setDone(true);
+      }, (e) => setError(String(e)))
+      .finally(() => setSending(false));
+  };
+  return (
+    <>
+      <button onClick={() => setAsking(true)}>Approve…</button>
+      {asking && (
+        <dialog ref={dialog} className="post" aria-label="Approve this PR" onClose={() => setAsking(false)}>
+          <h3>Approve this PR on GitHub?</h3>
+          <textarea aria-label="Comment (optional)" placeholder="Comment (optional)" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+          <p className="muted">
+            GitHub receives an approving review from {account} on the commit the Inbox last saw. The app cannot undo it.
+          </p>
+          {error && (
+            <p role="alert" className="post-error">
+              {error}
+            </p>
+          )}
+          <div className="factions">
+            <button className="primary" disabled={sending} onClick={approve}>
+              {sending ? "Approving…" : `Approve as ${account}`}
+            </button>
+            <button autoFocus onClick={() => dialog.current?.close()}>
+              Cancel
+            </button>
+          </div>
+        </dialog>
+      )}
+    </>
+  );
+}
