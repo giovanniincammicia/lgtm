@@ -285,6 +285,8 @@ impl Status {
         let requested = pr.asked_by_name() || (pr.review_requested && pr.reviewers().any(|r| r.typename == "Team"));
         let failing = pr.status_check_rollup.as_ref().is_some_and(|r| matches!(r.state.as_str(), "FAILURE" | "ERROR"));
         let reviewed = pr.viewer_latest_review.as_ref().is_some_and(|r| r.state != "PENDING");
+        // A comment-only review leaves GitHub's review request in place, so a review of the current head wins over it.
+        let reviewed_head = reviewed && pr.viewer_latest_review.as_ref().and_then(|r| r.commit.as_ref()).is_some_and(|c| c.oid == pr.head_ref_oid);
         match pr.review_decision.as_deref() {
             _ if pr.viewer_did_author && pr.is_draft => Status::MineDrafts,
             Some("CHANGES_REQUESTED") if pr.viewer_did_author => Status::MineChangesRequested,
@@ -292,7 +294,7 @@ impl Status {
                 Status::MineReadyToMerge
             }
             _ if pr.viewer_did_author => Status::MineWaiting,
-            _ if requested => Status::NeedsMyReview,
+            _ if requested && !reviewed_head => Status::NeedsMyReview,
             _ if reviewed => Status::ReviewedByMe,
             _ => Status::OtherInvolvement,
         }
