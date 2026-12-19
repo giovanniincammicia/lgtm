@@ -10,7 +10,7 @@ import { FileTree } from "./FileTree";
 import { rows } from "./tree";
 import { ImpactChip } from "./VerdictChips";
 import { launched, type Launch } from "./CreateIssue";
-import { failedNotice, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
+import { failedNotice, impactTip, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
 
 export type ChangeNote = {
   id: string;
@@ -108,7 +108,8 @@ function where(a: Finding["anchor"]) {
 }
 
 export function SectionMark({ s }: { s: Section }) {
-  const tip = `+${s.additions} −${s.deletions}${s.impact_reason ? ` · ${s.impact_reason}` : ""}`;
+  const counts = `+${s.additions} −${s.deletions}`;
+  const tip = s.impact ? `${impactTip(s.impact, s.impact_reason)}\n${counts}` : counts;
   return <i className={`imark ${s.impact ? `impact-${s.impact}` : "none"}`} title={tip} />;
 }
 
@@ -465,7 +466,7 @@ export function ReviewTour({
                   <p className="vline">
                     {run.impact ? (
                       <>
-                        <ImpactChip impact={run.impact} />
+                        <ImpactChip impact={run.impact} reason={run.impact_reason} />
                         {run.impact_reason && <Md inline text={run.impact_reason} />}
                       </>
                     ) : (

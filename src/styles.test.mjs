@@ -49,8 +49,6 @@ const decl = (selector, prop) => {
 
 test("text on an amber fill reads at 4.5:1, light and dark (#115)", () => {
   const chips = [
-    [".size.impact-amber", ".impact-amber"],
-    [".size.amber", ".size.amber"],
     [".sev.should_fix", ".sev"],
   ];
   for (const [fill, text] of chips) {

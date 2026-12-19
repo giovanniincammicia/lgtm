@@ -4,7 +4,7 @@ import { Popover } from "@base-ui/react/popover";
 import { openUrl, repoUrl } from "./Linked";
 import { Item, Modal, More, Sep } from "./ui";
 import { ago, staleText, startsRun, verdictLine, waitingText, type Impact } from "./verdict";
-import { VerdictChipView } from "./VerdictChips";
+import { ImpactChip, VerdictChipView } from "./VerdictChips";
 import { copyText } from "./Post";
 
 // Only the fields the Inbox shows; the Rust `Pr` carries the whole poll data.
@@ -185,7 +185,7 @@ export function PrCard({
                 <dd>
                   {r?.impact ? (
                     <>
-                      <span className={`size ${r.impact}`}>{r.impact}</span> {r.impactReason}
+                      <ImpactChip impact={r.impact} reason={r.impactReason} /> {r.impactReason}
                     </>
                   ) : (
                     "–"
