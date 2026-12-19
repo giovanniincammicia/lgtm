@@ -1639,8 +1639,17 @@ pre.suggest {
 
 .frow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.fform select {
+  max-width: 100%;
+}
+
+.fform input.narrow {
+  width: 5rem;
 }
 
 .add-finding {

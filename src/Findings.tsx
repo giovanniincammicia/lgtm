@@ -369,6 +369,8 @@ function ManualForm({
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current?.scrollIntoView({ block: "nearest" }), []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -387,7 +389,7 @@ function ManualForm({
   };
 
   return (
-    <form className="fcard fform" onSubmit={submit} aria-label="Add finding">
+    <form className="fcard fform" ref={form} onSubmit={submit} aria-label="Add finding">
       <select aria-label="File" value={file} onChange={(e) => setFile(e.target.value)}>
         {files.map((f) => (
           <option key={f}>{f}</option>
