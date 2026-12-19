@@ -258,7 +258,7 @@ ul.repos li {
   gap: 0.75rem;
 }
 
-.inbox section header h2 {
+.inbox section header > :first-child {
   margin-right: auto;
 }
 
