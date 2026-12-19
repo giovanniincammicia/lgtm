@@ -209,7 +209,7 @@ export function PostButton({
 type CommentDraft = { id: number; account: string; commit: string; body: string; findings: number[] };
 
 /** Call from the click handler; the hidden-textarea copy covers webviews without the async clipboard. */
-async function copyText(text: string) {
+export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
