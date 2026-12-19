@@ -31,6 +31,19 @@ type Inbox = {
 };
 
 
+export const INBOX_KEYS: [string, string][] = [
+  ["j  k", "Next / previous card in a lane"],
+  ["h  l", "Lane to the left / right"],
+  ["Enter", "Open the PR"],
+  ["v", "Review, cancel or stop"],
+  ["o", "Open on GitHub"],
+  ["r", "Refresh"],
+  ["/", "Filter"],
+  ["[  ]", "Previous / next Project"],
+  ["Ctrl/⌘  K", "Find a PR"],
+  ["Esc", "Close"],
+];
+
 export function typing(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&

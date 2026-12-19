@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { InboxPage } from "./Inbox";
+import { INBOX_KEYS, InboxPage } from "./Inbox";
 import { IssuesPage } from "./Issues";
 import { Settings } from "./Settings";
 import { GhBlock, Setup } from "./Setup";
 import { HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
-import { Icon, TopSlot } from "./ui";
+import { REVIEW_KEYS } from "./Tour";
+import { Icon, KeysHelp, TopSlot } from "./ui";
 
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
   .catch(() => false)
@@ -146,6 +147,7 @@ export function App() {
             </button>
             <h1>lgtm</h1>
             <div ref={setSlot} className="topbar-slot" />
+            {open ? <KeysHelp key="review" keys={REVIEW_KEYS} hotkey /> : page === "inbox" && <KeysHelp key="inbox" keys={INBOX_KEYS} />}
           </header>
           <main className="full">
             {open ? (

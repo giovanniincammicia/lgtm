@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Menu } from "@base-ui/react/menu";
 import { Dialog } from "@base-ui/react/dialog";
@@ -257,6 +257,7 @@ const ICONS = {
   diff: <path d="M4.5 2v5M2 4.5h5M9 11.5h5M10 2.5l-4 11" />,
   folder: <path d="M2 4.5h4l1.5 1.5H14v6.5H2z" />,
   plus: <path d="M8 3v10M3 8h10" />,
+  keyboard: <path d="M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6" />,
   menu: <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />,
 };
 
@@ -277,5 +278,54 @@ export function Icon({ name }: { name: keyof typeof ICONS }) {
     >
       {ICONS[name]}
     </svg>
+  );
+}
+
+/** `hotkey`: `?` toggles the list too, for pages that already had that key. */
+export function KeysHelp({ keys, hotkey }: { keys: [string, string][]; hotkey?: boolean }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
+      if (hotkey && e.key === "?") setOpen((o) => !o);
+      else if (e.key === "Escape" && open) setOpen(false);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hotkey, open]);
+  return (
+    <>
+      <button
+        className="icon-btn"
+        title="Keyboard shortcuts"
+        aria-label="Keyboard shortcuts"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Icon name="keyboard" />
+      </button>
+      {open && (
+        <div className="palette-bg" onClick={() => setOpen(false)}>
+          <div className="palette help" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
+            <h3>Keyboard</h3>
+            <dl>
+              {keys.map(([k, what]) => (
+                <div key={k}>
+                  <dt>
+                    {k.split("  ").map((x) => (
+                      <kbd key={x}>{x}</kbd>
+                    ))}
+                  </dt>
+                  <dd>{what}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
