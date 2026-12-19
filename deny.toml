@@ -1,7 +1,5 @@
-# Licence gate: `cargo deny check licenses`. The allow-list matches the licence audit
-# (issue #64); keep it in step with ALLOWED in scripts/licenses.mjs.
-# Only the targets that ship (keep in step with about.toml): crates for other targets, such as
-# webpki-root-certs on wasm32, never reach an installer.
+# Keep [licenses] allow in step with ALLOWED in scripts/licenses.mjs.
+# Only shipping targets (keep in step with about.toml): other targets' crates never reach an installer.
 [graph]
 targets = [
   "x86_64-unknown-linux-gnu",

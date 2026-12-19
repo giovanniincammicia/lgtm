@@ -24,7 +24,6 @@ serde_json = "1"
 unicode-width = "0.2"
 url = "2"
 
-# The harness's fake gh, claude, git and opener (tests/support), one binary for every OS.
 [[bin]]
 name = "lgtm-fake"
 path = "tests/fakes/fake.rs"

@@ -1,16 +1,11 @@
-//! What the user does to a Finding from the Findings panel: Ignore it, edit it, add a manual one.
-
 use rusqlite::{Connection, params};
 use serde::Deserialize;
 
 use crate::review::{self, Anchor, CATEGORIES};
 
-/// The parts of a Finding the user may rewrite.
 #[derive(Debug, Clone, Deserialize)]
 pub struct FindingEdit {
-    /// `problem` or `improvement`.
     pub kind: String,
-    /// `must_fix` or `should_fix` for a problem; None for an improvement.
     pub severity: Option<String>,
     pub title: String,
     pub why: String,
@@ -27,7 +22,6 @@ fn found(id: i64, rows: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// Sets the Finding state (`open` or `ignored`) of Finding `id`, with the Ignore reason if any.
 pub fn set_state(conn: &Connection, id: i64, state: &str, reason: Option<&str>) -> Result<(), String> {
     let rows = conn
         .execute("UPDATE findings SET state = ?2, ignore_reason = ?3 WHERE id = ?1", params![id, state, reason])
@@ -35,7 +29,6 @@ pub fn set_state(conn: &Connection, id: i64, state: &str, reason: Option<&str>) 
     found(id, rows)
 }
 
-/// Checks an edit: a known kind, a severity exactly when it is a problem, a title and a why.
 pub fn check(e: &FindingEdit) -> Result<(), String> {
     match (e.kind.as_str(), e.severity.as_deref()) {
         ("problem", Some("must_fix" | "should_fix")) | ("improvement", None) => {}
@@ -54,12 +47,10 @@ pub fn check(e: &FindingEdit) -> Result<(), String> {
 pub struct NewFinding {
     #[serde(flatten)]
     pub edit: FindingEdit,
-    /// One of `review::CATEGORIES`.
     pub category: String,
     pub anchor: Anchor,
 }
 
-/// Adds a manual Finding to `pr`'s Review, on a file its diff changes. Returns its id.
 pub fn add(conn: &Connection, pr: &str, f: &NewFinding) -> Result<i64, String> {
     check_new(conn, pr, f)?;
     let (e, a) = (&f.edit, &f.anchor);
@@ -73,14 +64,12 @@ pub fn add(conn: &Connection, pr: &str, f: &NewFinding) -> Result<i64, String> {
     Ok(conn.last_insert_rowid())
 }
 
-/// Checks a new Finding against `pr`'s Review without adding it.
 pub fn check_new(conn: &Connection, pr: &str, f: &NewFinding) -> Result<(), String> {
     check(&f.edit)?;
     let review = review::load(conn, pr)?.ok_or("This PR has no Review yet; generate one first.")?;
     check_place(&review, &f.category, &f.anchor)
 }
 
-/// Checks a category and an anchor on a file the Review's diff changes.
 pub fn check_place(review: &review::Review, category: &str, a: &Anchor) -> Result<(), String> {
     if !CATEGORIES.contains(&category) {
         return Err(format!("{category:?} is not a category."));
@@ -98,7 +87,6 @@ pub fn check_place(review: &review::Review, category: &str, a: &Anchor) -> Resul
     }
 }
 
-/// Rewrites Finding `id` and marks it edited. An improvement drops the Pre-existing flag.
 pub fn edit(conn: &Connection, id: i64, e: &FindingEdit) -> Result<(), String> {
     check(e)?;
     let rows = conn

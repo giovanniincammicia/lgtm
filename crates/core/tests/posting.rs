@@ -1,6 +1,3 @@
-//! Posting a Review to GitHub: the preview (a stored draft), and the calls a click on Post
-//! makes. Fake `gh` records every write; nothing here reaches GitHub.
-
 mod support;
 
 use lgtm_core::{App, DraftComment, DraftEdit, PostDraft};
@@ -18,7 +15,6 @@ const REVIEW_URL: &str = "https://github.com/acme/web/pull/7#pullrequestreview-1
 struct Pr7 {
     h: Harness,
     app: App,
-    /// The reviewed commit.
     head: String,
 }
 
@@ -31,7 +27,6 @@ fn call(tool: &str, args: Value) -> Value {
     json!({ "call": tool, "args": args })
 }
 
-/// A finding on src/lib.rs's new side; `extra` overrides fields (null removes one).
 fn finding(extra: Value) -> Value {
     let mut args = json!({"kind": "problem", "severity": "should_fix", "anchor": {"file": "src/lib.rs", "side": "new",
         "start_line": 1, "end_line": 1}, "category": "correctness", "confidence": 0.9, "title": "t", "why": "w", "evidence": "e"});
@@ -44,7 +39,6 @@ fn finding(extra: Value) -> Value {
     call("add_finding", args)
 }
 
-/// Polls an Inbox holding PR #7 by `author` with head `head`, in alice's Work Project.
 fn poll(h: &Harness, app: &App, author: &str, head: &str) {
     let mut node = pr_node(7, "main", "feature");
     node["headRefOid"] = json!(head);
@@ -56,13 +50,10 @@ fn poll(h: &Harness, app: &App, author: &str, head: &str) {
     app.poll_inbox().unwrap();
 }
 
-/// PR #7 by `author`, reviewed at its head with these Findings: a Must fix on line 1, an
-/// improvement on lines 21–22, one ignored, one on the whole file.
 fn pr7(author: &str) -> Pr7 {
     pr7_with(author, vec![])
 }
 
-/// `pr7`, with `extra` Findings added after the others.
 fn pr7_with(author: &str, extra: Vec<Value>) -> Pr7 {
     let h = Harness::new();
     let r = Remote::new(&h);
@@ -113,7 +104,6 @@ impl Pr7 {
         self.app.review("PR_7").unwrap().unwrap().findings.iter().find(|f| f.title == title).unwrap().id
     }
 
-    /// GitHub accepts the review: two inline comments, one file-level thread, then the submit.
     fn github_accepts(&self) {
         let add = json!({ "data": { "addPullRequestReview": { "pullRequestReview": { "id": "PRR_1", "url": REVIEW_URL,
             "comments": { "nodes": [
@@ -128,7 +118,6 @@ impl Pr7 {
         self.h.gh_fixture("post-submit", "submitPullRequestReview(", &submit.to_string());
     }
 
-    /// Each write's GraphQL request body (fake gh logs it after the args).
     fn writes(&self) -> Vec<Value> {
         self.h
             .gh_writes()
@@ -466,7 +455,6 @@ fn blob(p: &Pr7) -> String {
     format!("https://github.com/acme/web/blob/{}/src/lib.rs", p.head)
 }
 
-/// The Markdown of the three open Findings, in Review order.
 fn findings_markdown(p: &Pr7) -> String {
     let b = blob(p);
     format!(
@@ -561,7 +549,6 @@ fn post_as_comment_from_a_card_covers_just_that_finding_and_keeps_the_user_s_edi
     assert_ne!(whole.id, d.id);
     app.save_comment_draft(whole.id, "All of it.").unwrap();
 
-    // Switching scope keeps both drafts.
     let d = app.comment_draft("PR_7", Some(hook)).unwrap();
     assert_eq!(d.body, "Runs twice, see main.");
     assert_eq!(app.comment_draft("PR_7", None).unwrap().body, "All of it.");

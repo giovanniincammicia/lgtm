@@ -1,6 +1,3 @@
-//! Chat: Threads about a Review, what was said in them, and the ChatServer whose read tools
-//! let a Thread's agent look at the Review. The sessions themselves are driven by `App`.
-
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -24,10 +21,8 @@ use crate::{
     store::Store,
 };
 
-/// What the Chat tab says on a PR that has no Review yet.
 pub const NO_REVIEW: &str = "Generate a review to chat about it";
 
-/// A Thread as the Chat tab lists it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Thread {
     pub id: i64,
@@ -35,28 +30,20 @@ pub struct Thread {
     pub kind: String,
     /// The item within the Review; None for the PR Thread.
     pub item: Option<String>,
-    /// The alias asked for, and the exact model once the session started.
     pub model: String,
     pub model_id: Option<String>,
     pub effort: Option<String>,
-    /// Summed over its turns.
     pub tokens: Option<Tokens>,
     /// The CLI's list-price estimate, not a bill.
     pub cost_estimate_usd: Option<f64>,
     /// The session has started (a model change then resumes it on the new model).
     pub started: bool,
-    /// A reply is being written now.
     pub running: bool,
-    /// What the Thread list calls it: `PR`, the Finding's or Section's title, `file:lines`.
     pub label: String,
-    /// The Run version a Section, Change or range Thread belongs to; None for the PR and
-    /// Finding Threads.
+    /// None for the PR and Finding Threads.
     pub run: Option<i64>,
-    /// That version is no longer the one shown: listed under "Earlier version".
     pub earlier: bool,
-    /// A later Run found the Thread's Finding fixed.
     pub resolved: bool,
-    /// Commits pushed since the Thread started ("Stale · N new commits"); 0 when current.
     pub new_commits: u64,
 }
 
@@ -67,11 +54,9 @@ pub struct Message {
     /// (said by the app).
     pub role: String,
     pub text: String,
-    /// A tool call's arguments.
     pub input: Option<Value>,
 }
 
-/// Makes `pr`'s PR Thread if it has none, on the chat default model. Refused without a Review.
 pub fn ensure_pr_thread(conn: &Connection, pr: &str, model: &str, effort: Option<&str>, now: &str) -> Result<(), String> {
     review::load(conn, pr)?.ok_or(NO_REVIEW)?;
     conn.execute(
@@ -107,7 +92,6 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Thread> {
     })
 }
 
-/// `pr`'s Threads, the PR Thread first, then oldest first.
 pub fn list(conn: &Connection, pr: &str) -> Result<Vec<Thread>, String> {
     let mut stmt = conn
         .prepare(&format!(
@@ -123,7 +107,6 @@ pub fn list(conn: &Connection, pr: &str) -> Result<Vec<Thread>, String> {
     Ok(threads)
 }
 
-/// Thread `id` and its PR's node id.
 pub fn get(conn: &Connection, id: i64) -> Result<(Thread, String), String> {
     let (mut t, pr): (Thread, String) = conn
         .query_row(
@@ -138,8 +121,7 @@ pub fn get(conn: &Connection, id: i64) -> Result<(Thread, String), String> {
     Ok((t, pr))
 }
 
-/// Fills in the Thread's label and badges. A Finding Thread follows its Finding to the
-/// latest copy a re-run made of it, so `item` names the Finding the workspace shows.
+/// A Finding Thread follows its Finding to the latest copy a re-run made of it.
 fn describe(conn: &Connection, t: &mut Thread, shown: Option<i64>) -> Result<(), String> {
     t.earlier = t.run.is_some() && t.run != shown;
     let item = t.item.clone().unwrap_or_default();
@@ -187,10 +169,8 @@ fn describe(conn: &Connection, t: &mut Thread, shown: Option<i64>) -> Result<(),
     Ok(())
 }
 
-/// Opens the Thread about one item of `review` (the Review the workspace shows): `finding`
-/// (its id), `section` (s1…), `change` (its ID) or `range` (`file:start-end`, with ` (old)`
-/// for removed lines). Asking again reopens the item's Thread; a range always starts a new one.
-/// Returns the Thread's id.
+/// `finding` (its id), `section` (s1…), `change` (its ID) or `range` (`file:start-end`, ` (old)` for
+/// removed lines). Asking again reopens the item's Thread; a range always starts a new one.
 pub fn ask(conn: &Connection, review: &Review, kind: &str, item: &str, model: &str, effort: Option<&str>, now: &str) -> Result<i64, String> {
     let review_id: i64 = conn.query_row("SELECT id FROM reviews WHERE pr_id = ?1", [&review.pr], |r| r.get(0)).map_err(err)?;
     let existing = |item: &str, run: Option<i64>| -> Result<Option<i64>, String> {
@@ -243,8 +223,7 @@ pub fn ask(conn: &Connection, review: &Review, kind: &str, item: &str, model: &s
     Ok(conn.last_insert_rowid())
 }
 
-/// The chat prompt's item variables for Thread `t` of `pr`: `item_kind`, `item`,
-/// `section_explanation` and `item_changes`. `diff` rebuilds a Run's diff from its own commits.
+/// `diff` rebuilds a Run's diff from its own commits.
 pub fn item_vars(conn: &Connection, pr: &str, t: &Thread, diff: &dyn Fn(&review::Run) -> Result<diff::PrDiff, String>) -> Result<Value, String> {
     let gone = || format!("This Thread's {} is no longer in the Review.", t.kind);
     let item = t.item.as_deref().unwrap_or_default();
@@ -260,7 +239,6 @@ pub fn item_vars(conn: &Connection, pr: &str, t: &Thread, diff: &dyn Fn(&review:
     }
     .ok_or_else(gone)?;
     let section_of_change = |id: &str| review.sections.iter().find(|s| s.changes.iter().any(|c| c.id == id));
-    // The rendered item, its Section, and which of the Run's Changes it covers.
     type Pick = Box<dyn Fn(&diff::Change) -> bool>;
     let (text, section, wanted): (String, Option<&review::Section>, Pick) = match t.kind.as_str() {
         "finding" => {
@@ -303,7 +281,6 @@ pub fn item_vars(conn: &Connection, pr: &str, t: &Thread, diff: &dyn Fn(&review:
         }
     };
     let changes: Vec<diff::Change> = diff(&review.run)?.changes.into_iter().filter(|c| wanted(c)).collect();
-    // A range's Section: the one all its Changes sit in, none when it spans several.
     let section = match t.kind.as_str() {
         "range" => {
             let mut keys = changes.iter().map(|c| section_of_change(&c.id).map(|s| &s.id));
@@ -320,8 +297,7 @@ pub fn item_vars(conn: &Connection, pr: &str, t: &Thread, diff: &dyn Fn(&review:
     }))
 }
 
-/// Whether Change `c` touches lines `start..=end` on `side` (`old` or `new`). A Change with no
-/// lines on that side counts as the one line where it sits.
+/// A Change with no lines on `side` counts as the one line where it sits.
 fn overlaps(c: &diff::Change, side: &str, start: i64, end: i64) -> bool {
     let (first, n) = if side == "old" { (c.old_start, c.deletions) } else { (c.new_start, c.additions) };
     let (first, last) = (first as i64, (first + n.max(1) - 1) as i64);
@@ -332,7 +308,6 @@ fn change_text(c: &diff::Change) -> String {
     format!("{} {} @@ -{},{} +{},{} @@\n{}", c.id, c.file, c.old_start, c.deletions, c.new_start, c.additions, c.text)
 }
 
-/// A range item's file, side (`new` or `old`) and lines.
 fn range(item: &str) -> Option<(&str, &str, i64, i64)> {
     let (item, side) = match item.strip_suffix(" (old)") {
         Some(i) => (i, "old"),
@@ -344,7 +319,6 @@ fn range(item: &str) -> Option<(&str, &str, i64, i64)> {
     (!file.is_empty() && 1 <= start && start <= end).then_some((file, side, start, end))
 }
 
-/// Picks the Thread's model; only before its session starts.
 pub fn set_model(conn: &Connection, id: i64, model: &str, effort: Option<&str>) -> Result<(), String> {
     match conn.execute("UPDATE threads SET model = ?2, effort = ?3 WHERE id = ?1", params![id, model, effort]).map_err(err)? {
         0 => Err(format!("There is no Thread {id}.")),
@@ -352,14 +326,12 @@ pub fn set_model(conn: &Connection, id: i64, model: &str, effort: Option<&str>) 
     }
 }
 
-/// Records the exact model and effort a relaunched session runs on.
 pub fn relaunched(conn: &Connection, id: i64, model_id: &str, effort: Option<&str>) -> Result<(), String> {
     conn.execute("UPDATE threads SET model_id = ?2, effort = ?3 WHERE id = ?1", params![id, model_id, effort])
         .map(drop)
         .map_err(err)
 }
 
-/// Records how the Thread's session started.
 pub fn started(conn: &Connection, id: i64, prompt: &str, model_id: &str, effort: Option<&str>, head: &str) -> Result<(), String> {
     conn.execute(
         "UPDATE threads SET prompt = ?2, model_id = ?3, effort = ?4, start_head_sha = ?5, head_sha = ?5 WHERE id = ?1",
@@ -369,9 +341,8 @@ pub fn started(conn: &Connection, id: i64, prompt: &str, model_id: &str, effort:
     .map_err(err)
 }
 
-/// Adds a turn's usage to the Thread's totals and keeps its session id. Token counts are the
-/// turn's own; `total_cost_usd` is the session's running total (kept across `--resume`, reset
-/// by a new session), so only its growth since the last turn is added.
+/// `total_cost_usd` is the session's running total (kept across `--resume`, reset by a new
+/// session), so only its growth since the last turn is added.
 pub fn add_usage(conn: &Connection, id: i64, u: &Usage) -> Result<(), String> {
     let (thread, _) = get(conn, id)?;
     let t = thread.tokens.unwrap_or_default();
@@ -394,8 +365,6 @@ pub fn add_usage(conn: &Connection, id: i64, u: &Usage) -> Result<(), String> {
     .map_err(err)
 }
 
-/// What a relaunch needs: the CLI session to resume, the rendered chat prompt the Thread
-/// started with, and the worktree heads it started on and was last told about.
 pub struct Kept {
     pub session_id: Option<String>,
     pub prompt: Option<String>,
@@ -412,17 +381,15 @@ pub fn kept(conn: &Connection, id: i64) -> Result<Kept, String> {
     .ok_or_else(|| "that Thread is gone".into())
 }
 
-/// Records that the session was told the worktree is at `head`.
 pub fn set_head(conn: &Connection, id: i64, head: &str) -> Result<(), String> {
     conn.execute("UPDATE threads SET head_sha = ?2 WHERE id = ?1", params![id, head]).map(drop).map_err(err)
 }
 
-/// Deletes Thread `id` with its messages and Proposals; what an applied Proposal changed stays.
+/// What an applied Proposal changed stays.
 pub fn delete(conn: &Connection, id: i64) -> Result<(), String> {
     conn.execute("DELETE FROM threads WHERE id = ?1", [id]).map(drop).map_err(err)
 }
 
-/// The CLI session ids of PR `pr`'s Threads.
 pub fn session_ids(conn: &Connection, pr: &str) -> Result<Vec<String>, String> {
     let mut stmt = conn
         .prepare(
@@ -433,8 +400,7 @@ pub fn session_ids(conn: &Connection, pr: &str) -> Result<Vec<String>, String> {
     stmt.query_map([pr], |r| r.get(0)).map_err(err)?.collect::<Result<_, _>>().map_err(err)
 }
 
-/// The first message of a session started afresh because the kept one could not be resumed:
-/// the chat prompt, what was said so far, then the new message.
+/// For a session started afresh because the kept one could not be resumed.
 pub fn restored_prompt(prompt: &str, earlier: &[Message], text: &str) -> String {
     let log: Vec<String> = earlier
         .iter()
@@ -451,8 +417,7 @@ pub fn restored_prompt(prompt: &str, earlier: &[Message], text: &str) -> String 
     )
 }
 
-/// The `claude` command that continues session `id` on its own branch, run from the worktree
-/// where it was kept (the CLI keeps sessions per folder).
+/// Runs from the worktree where the session was kept: the CLI keeps sessions per folder.
 pub fn terminal_command(worktree: &Path, id: &str) -> String {
     let sh = crate::launch::Shell::HOST;
     sh.cd_then(worktree, &format!("claude --resume {} --fork-session", sh.quote(id)))
@@ -490,8 +455,6 @@ pub fn add_message(conn: &Connection, thread: i64, role: &str, text: &str, input
     Ok(Message { id: conn.last_insert_rowid(), role: role.into(), text: text.into(), input: input.cloned() })
 }
 
-/// The messages one stream-json line adds to a Thread: an assistant line's text and tool
-/// calls (as (role, text, input)). Everything else shows nothing.
 pub fn said(line: &Value) -> Vec<(&'static str, String, Option<Value>)> {
     if line["type"] != "assistant" {
         return Vec::new();
@@ -507,18 +470,14 @@ pub fn said(line: &Value) -> Vec<(&'static str, String, Option<Value>)> {
         .collect()
 }
 
-/// What the ChatServer knows about the Thread it serves.
 pub struct ThreadInfo {
-    /// Its Proposals are filed under it.
     pub thread_id: i64,
-    /// The PR's node id: tools read its Review as the workspace shows it.
     pub pr: String,
     pub spawner: Arc<Spawner>,
     pub worktree: PathBuf,
     pub token: String,
 }
 
-/// A Thread's ChatServer: serves the agent's MCP connections on its socket until dropped.
 pub struct Server {
     socket: PathBuf,
     closed: Arc<AtomicBool>,
@@ -555,7 +514,6 @@ impl Drop for Server {
     }
 }
 
-/// The ChatServer's tools: reading the Review. Add a tool by adding an entry.
 pub const TOOLS: &[Tool<ThreadInfo>] = &[
     Tool {
         name: "list_findings",
@@ -712,20 +670,19 @@ fn get_change(conn: &Connection, info: &ThreadInfo, args: &Value) -> Result<Stri
     Ok(change_text(c))
 }
 
-/// A change to the Review a Thread suggested; it takes effect only when the user Applies it.
+/// Takes effect only when the user Applies it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Proposal {
     pub id: i64,
     pub thread: i64,
     /// `finding_edit`, `finding` or `ignore`.
     pub kind: String,
-    /// The Finding it changes; None for a new one.
     pub finding: Option<i64>,
     /// What was proposed: the fields to change, the new Finding, or the ignore `reason`.
     pub payload: Value,
     /// `pending`, `applied` or `discarded`.
     pub outcome: String,
-    /// Its Finding is Posted: shown greyed "Already posted" and not appliable.
+    /// A Posted Finding's Proposal is not appliable.
     pub posted: bool,
 }
 
@@ -744,7 +701,6 @@ fn proposal_row(r: &rusqlite::Row) -> rusqlite::Result<Proposal> {
     })
 }
 
-/// Thread `thread`'s Proposals, oldest first.
 pub fn proposals(conn: &Connection, thread: i64) -> Result<Vec<Proposal>, String> {
     let mut stmt = conn.prepare(&format!("{PROPOSAL} WHERE p.thread_id = ?1 ORDER BY p.id")).map_err(err)?;
     stmt.query_map([thread], proposal_row).map_err(err)?.collect::<Result<_, _>>().map_err(err)
@@ -757,7 +713,6 @@ fn proposal(conn: &Connection, id: i64) -> Result<Proposal, String> {
         .ok_or_else(|| "That Proposal is gone.".into())
 }
 
-/// A pending Proposal and its Thread's PR; refused once it has an outcome.
 fn pending(conn: &Connection, id: i64) -> Result<(Proposal, String), String> {
     let p = proposal(conn, id)?;
     if p.outcome != "pending" {
@@ -767,8 +722,6 @@ fn pending(conn: &Connection, id: i64) -> Result<(Proposal, String), String> {
     Ok((p, pr))
 }
 
-/// Applies Proposal `id` to the Review as shown now, marking its Finding "edited via chat".
-/// Refused on a Posted Finding.
 pub fn apply(conn: &Connection, id: i64) -> Result<(), String> {
     let (p, pr) = pending(conn, id)?;
     let tx = conn.unchecked_transaction().map_err(err)?;
@@ -815,7 +768,6 @@ pub fn apply(conn: &Connection, id: i64) -> Result<(), String> {
     tx.commit().map_err(err)
 }
 
-/// Discards Proposal `id`: the Review stays as it is.
 pub fn discard(conn: &Connection, id: i64) -> Result<(), String> {
     pending(conn, id)?;
     conn.execute("UPDATE proposals SET outcome = 'discarded' WHERE id = ?1", [id]).map(drop).map_err(err)
@@ -825,7 +777,6 @@ fn pr_review(conn: &Connection, pr: &str) -> Result<Review, String> {
     review::load(conn, pr)?.ok_or_else(|| "This PR no longer has a Review.".into())
 }
 
-/// Finding `id` as the Review shows it now: itself, or its copy on a later Run.
 fn current(conn: &Connection, pr: &str, id: i64) -> Result<Finding, String> {
     let mut stmt = conn
         .prepare(
@@ -843,10 +794,9 @@ fn current(conn: &Connection, pr: &str, id: i64) -> Result<Finding, String> {
         .ok_or_else(|| "That Finding is no longer in the Review.".into())
 }
 
-/// The fields `propose_finding_edit` may change.
 const EDITABLE: [&str; 8] = ["kind", "severity", "category", "confidence", "title", "why", "proposed_code", "anchor"];
 
-/// Finding `f` with the proposed `changes` applied, checked as the Findings panel checks an edit.
+/// Checked as the Findings panel checks an edit.
 fn edited(review: &Review, f: &Finding, changes: &Value) -> Result<Finding, String> {
     let mut n = f.clone();
     let text = |key: &str, into: &mut String| {
@@ -878,7 +828,6 @@ fn edited(review: &Review, f: &Finding, changes: &Value) -> Result<Finding, Stri
     Ok(n)
 }
 
-/// What a new Finding's Proposal carries beyond what the user writes by hand.
 #[derive(serde::Deserialize)]
 struct Extra {
     evidence: Option<String>,
@@ -891,7 +840,6 @@ fn new_finding(payload: &Value) -> Result<(NewFinding, Extra), String> {
     Ok((new, extra))
 }
 
-/// The Finding `finding_id` names in the shown Review.
 fn named(review: &Review, args: &Value) -> Result<Finding, String> {
     let id = arg(args, "finding_id")?;
     review

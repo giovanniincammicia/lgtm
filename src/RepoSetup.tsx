@@ -6,16 +6,10 @@ type PendingRepo = { repo: string; clone: string | null; tracked: boolean };
 type Project = { id: number; name: string };
 type Cost = { text: string; guard_link: boolean };
 
-/** Opens Settings at a category; the App listens. `newProject` opens the new-Project dialog with those repos ticked. */
 export function openSettings(category: string, newProject?: string[]) {
   window.dispatchEvent(new CustomEvent("lgtm-settings", { detail: { category, newProject } }));
 }
 
-/**
- * The inline Repo setup notice: every newly found repo, each with Set up and Skip. Shown at the
- * top of the Inbox and in Settings → Repositories. `refresh` changing reloads the list;
- * `onDone` runs after a repo is set up or skipped.
- */
 export function RepoSetupNotice({ refresh, onDone }: { refresh?: unknown; onDone?: () => void }) {
   const [pending, setPending] = useState<PendingRepo[]>([]);
   const [open, setOpen] = useState<PendingRepo | null>(null);
@@ -56,7 +50,6 @@ export function RepoSetupNotice({ refresh, onDone }: { refresh?: unknown; onDone
   );
 }
 
-// Project (pick one, create one, or none), the clone found, and auto-review with what it costs.
 function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo | null; onClose: () => void; onDone: () => void; onSkip: () => void }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<string>("");
@@ -83,7 +76,6 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
     invoke<Cost>("auto_review_cost").then(setCost, () => setCost(null));
   }, [repo]);
 
-  // Only accounts that can reach the repo may own a Project created for it.
   const creating = project === "new";
   useEffect(() => {
     if (!repo || !creating || accounts) return;

@@ -1,6 +1,3 @@
-//! A Review's lifecycle end: when its PR merges or closes, the next poll deletes everything
-//! the app holds about it, and nothing of the user's own clone.
-
 mod support;
 
 use std::{fs, path::Path};
@@ -16,7 +13,6 @@ const INIT: &str = r#"{"type":"control_response","response":{"subtype":"success"
 "#;
 const HEAD: &str = "1111111111111111111111111111111111111111";
 
-/// acme/web with PRs `numbers`, each a branch adding one file, in alice's Inbox.
 fn setup(numbers: &[u64]) -> (Harness, App) {
     let h = Harness::new();
     let r = Remote::new(&h);
@@ -36,7 +32,6 @@ fn setup(numbers: &[u64]) -> (Harness, App) {
     (h, app)
 }
 
-/// A Review of PR `n` with a Run and a Finding, and a file marked viewed.
 fn review(h: &Harness, app: &App, n: u64) {
     let id = format!("PR_{n}");
     app.pr_diff(&id).unwrap();
@@ -48,7 +43,6 @@ fn review(h: &Harness, app: &App, n: u64) {
     app.set_viewed(&id, HEAD, "src/lib.rs", true).unwrap();
 }
 
-/// The next poll's search returns only `open`; the node lookup answers `reply`.
 fn next_poll(h: &Harness, open: &[u64], reply: Value) {
     let nodes: Vec<Value> = open.iter().map(|n| pr_node(*n, "main", &format!("pr{n}"))).collect();
     let page = json!({ "data": { "search": { "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": nodes } } });
@@ -71,7 +65,6 @@ fn lookups(h: &Harness) -> Vec<String> {
 #[test]
 fn a_merged_pr_is_deleted_completely_and_the_users_clone_keeps_everything_else() {
     let (h, app) = setup(&[7]);
-    // The user's own clone, linked, with a branch and a worktree of their own.
     let clone = h.path("home/Projects/web");
     git(h.root.path(), &["clone", "-q", h.path("remotes/acme/web.git").to_str().unwrap(), clone.to_str().unwrap()]);
     git(&clone, &["remote", "set-url", "origin", "https://github.com/acme/web.git"]);

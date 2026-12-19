@@ -89,7 +89,6 @@ fn shutdown_kills_each_child_with_everything_it_started() {
     let h = Harness::new();
     h.gh_fixture("version", "--version", "gh version 2.81.0 (fake)\n");
     let pid_file = h.path("grandchild.pid");
-    // Fake claude starts a long-lived grandchild and waits on it.
     h.claude_grandchild("", true);
     let app = std::sync::Arc::new(h.app());
 
@@ -107,7 +106,6 @@ fn shutdown_kills_each_child_with_everything_it_started() {
 
 #[test]
 fn fake_gh_records_writes_and_fake_claude_replays_its_transcript() {
-    // Checks the harness itself, so later tickets can trust it.
     let h = Harness::new();
     h.gh_fixture("pr", "query PullRequest", "{\"data\":{}}\n");
     h.claude_transcript("{\"type\":\"system\"}\n{\"type\":\"result\"}\n");

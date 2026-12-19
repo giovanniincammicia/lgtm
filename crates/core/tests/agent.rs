@@ -5,12 +5,11 @@ use support::Harness;
 use lgtm_core::{AgentSpec, Event, Model, Recipe, Tokens, Usage, Window};
 use serde_json::{Value, json};
 
-/// The CLI's `initialize` reply (trimmed capture from claude 2.1.296).
+/// Trimmed capture from claude 2.1.296.
 const INIT: &str = r#"{"type":"system","subtype":"ui_invalidate"}
 {"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"commands":[],"models":[{"value":"default","resolvedModel":"claude-opus-5-5","displayName":"Default (recommended)","supportsEffort":true,"supportedEffortLevels":["low","medium","high"]},{"value":"haiku","resolvedModel":"claude-haiku-5-5","displayName":"Haiku","supportsEffort":false}],"account":{"email":"someone@example.test"},"claude_code_version":"2.1.296"}}}
 "#;
 
-/// Every spawn drops another agent session's markers and keeps the user's provider settings.
 fn harness() -> Harness {
     support::agent_session_env();
     Harness::new()
@@ -29,7 +28,6 @@ fn expected_env(h: &Harness) -> Vec<String> {
     ]
 }
 
-/// The isolation flags both recipes share (ADR 0002).
 const ISOLATION: [&str; 9] = [
     "--restricted",
     "--setting-sources",
@@ -83,12 +81,10 @@ fn the_model_list_comes_from_the_cli_initialize_reply() {
     );
 }
 
-/// Stdin as the JSON lines it carries.
 fn lines(stdin: &str) -> Vec<Value> {
     stdin.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 
-/// A Run's turn: rate limit then the result line (trimmed captures).
 const RUN: &str = r#"{"type":"system","subtype":"init","tools":["Glob","Grep","Read"]}
 {"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1792328400,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.7,"resetsAt":1792328400},"seven_day":{"utilization":0.48,"resetsAt":1792555200}}},"session_id":"s1"}
 {"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s1","total_cost_usd":0.00118701,"usage":{"input_tokens":4,"cache_creation_input_tokens":5348,"cache_read_input_tokens":5251,"output_tokens":129},"modelUsage":{"claude-haiku-5-5":{"costUSD":0.00118701,"costBasis":"list"}}}
@@ -176,9 +172,8 @@ fn an_effort_level_the_model_does_not_list_is_refused_before_spawning() {
     assert_eq!(h.claude_spawns().len(), 1, "only the model list was read");
 }
 
-/// Ticket 23, against the real `claude` (two tiny haiku turns, read-only tools):
-/// `cargo test --test agent -- --ignored --nocapture`. Prints what each recipe's `init`
-/// loads; passes when no plugin, skill or extra tool gets in.
+/// Against the real `claude` (two tiny haiku turns, read-only tools); run with
+/// `cargo test --test agent -- --ignored --nocapture`.
 #[cfg(unix)]
 #[test]
 #[ignore]
@@ -253,7 +248,6 @@ fn real_claude_loads_no_user_plugins_or_skills() {
     }
 }
 
-/// A Thread turn where the model reaches for a write tool (captured shape).
 const THREAD: &str = r#"{"type":"control_request","request_id":"33895fc0","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"a.txt"},"tool_use_id":"toolu_1"}}
 {"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s2","total_cost_usd":0.001,"usage":{"input_tokens":1,"output_tokens":2}}
 "#;

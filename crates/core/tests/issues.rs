@@ -4,7 +4,6 @@ use lgtm_core::{App, IssuesView};
 use serde_json::{Value, json};
 use support::Harness;
 
-/// An open-Issue search node in `repo` with these labels.
 fn issue(n: u64, repo: &str, labels: &[&str]) -> Value {
     json!({
         "number": n, "title": format!("Issue {n}"), "url": format!("https://github.com/{repo}/issues/{n}"),
@@ -18,7 +17,6 @@ fn page(nodes: &[Value]) -> String {
     json!({ "data": { "search": { "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": nodes } } }).to_string()
 }
 
-/// A Project "Work" read by alice holding `repos`.
 fn project(h: &Harness, repos: &[&str]) -> (App, i64) {
     h.gh_accounts(&[("alice", true)]);
     for r in repos {
@@ -32,7 +30,6 @@ fn project(h: &Harness, repos: &[&str]) -> (App, i64) {
     (app, work)
 }
 
-/// (Lane title, Issue numbers) per Lane, Triage first.
 fn lanes(v: &IssuesView) -> Vec<(String, Vec<u64>)> {
     v.lanes.iter().map(|l| (l.title.clone(), l.issues.iter().map(|i| i.number).collect())).collect()
 }

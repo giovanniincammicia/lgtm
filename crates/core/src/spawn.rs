@@ -1,6 +1,4 @@
-//! Spawner: every child runs with the app's PATH in its own process group (Unix) or job
-//! object (Windows), so it can be killed with everything it started, alone or all at once on
-//! quit. On Windows no child opens a console window.
+//! Every child goes through the Spawner, so it can be killed with everything it started.
 
 use std::{
     collections::HashMap,
@@ -27,11 +25,10 @@ pub struct Spawner {
     /// Live children by pid; `None` once shut down, so no new child can start.
     live: Mutex<Option<HashMap<u32, Tracked>>>,
     log: Arc<Log>,
-    /// An empty folder the app owns, passed to git as `core.hooksPath` so no repo hook runs.
+    /// Must stay empty: passed to git as `core.hooksPath` so no repo hook runs.
     pub git_hooks: PathBuf,
 }
 
-/// A child the Spawner can kill with its whole tree; its pipes are taken as with `std`.
 pub struct Child {
     pub stdin: Option<ChildStdin>,
     pub stdout: Option<ChildStdout>,
@@ -62,7 +59,6 @@ impl Child {
         }
     }
 
-    /// As with `std`: closes stdin, reads stdout and stderr to the end, then waits.
     pub fn wait_with_output(mut self) -> io::Result<Output> {
         self.stdin.take();
         let errors = self.stderr.take().map(|mut pipe| {
@@ -88,9 +84,7 @@ impl Spawner {
         Spawner { path, live: Mutex::new(Some(HashMap::new())), log, git_hooks }
     }
 
-    /// Starts `cmd` in its own process group or job with the app's PATH. Whoever waits on the
-    /// child calls `forget` with its pid afterwards.
-    /// Refuses once the app is shutting down.
+    /// Whoever waits on the child calls `forget` with its pid afterwards.
     pub fn spawn(&self, mut cmd: Command) -> io::Result<Child> {
         // Spawn under the lock so `kill_all` can't run between spawn and registration.
         let mut live = self.live.lock().unwrap();
@@ -127,7 +121,6 @@ impl Spawner {
         })
     }
 
-    /// The PATH every child gets.
     pub fn path(&self) -> &OsString {
         &self.path
     }
@@ -142,18 +135,14 @@ impl Spawner {
         self.log.write(line);
     }
 
-    /// Runs `program` to completion, found on the app's PATH. Failures and their stderr
-    /// go to the log.
     pub fn output(&self, program: &str, args: &[&str]) -> io::Result<Output> {
         self.output_with(program, args, |_| {})
     }
 
-    /// `output`, with `setup` adjusting the command first (per-call env).
     pub fn output_with(&self, program: &str, args: &[&str], setup: impl FnOnce(&mut Command)) -> io::Result<Output> {
         self.output_input(program, args, setup, None)
     }
 
-    /// `output_with`, writing `input` (when given) to the child's stdin.
     pub fn output_input(
         &self,
         program: &str,
@@ -186,7 +175,6 @@ impl Spawner {
         out
     }
 
-    /// Kills the live child `pid` with everything it started; nothing when it already ended.
     pub fn kill(&self, pid: u32) {
         let tracked = self.live.lock().unwrap().as_ref().and_then(|live| live.get(&pid).cloned());
         if let Some(child) = tracked {
@@ -195,7 +183,6 @@ impl Spawner {
         }
     }
 
-    /// Kills every live child with everything it started, and refuses any later spawn.
     pub fn kill_all(&self) {
         for (_, child) in self.live.lock().unwrap().take().into_iter().flatten() {
             let _ = child.lock().unwrap().start_kill();
@@ -203,9 +190,8 @@ impl Spawner {
     }
 }
 
-/// process-wrap's own job is not kill-on-close, so a crashed or killed app would leave its
-/// children running. Each child also joins one app-wide job with KILL_ON_JOB_CLOSE, whose
-/// only handle dies with the app; process-wrap's per-child job then nests inside it.
+/// process-wrap's own job is not kill-on-close, so each child also joins one app-wide job with
+/// KILL_ON_JOB_CLOSE whose only handle dies with the app; process-wrap's job nests inside it.
 #[cfg(windows)]
 mod job {
     use std::{io, process::Command, sync::OnceLock};

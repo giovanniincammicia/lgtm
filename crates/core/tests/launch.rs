@@ -5,7 +5,6 @@ use std::{path::PathBuf, time::Duration};
 use lgtm_core::App;
 use support::{Harness, remote::git};
 
-/// An App with repo acme/web, its clone at `<root>/My Projects/web` linked; the system opener is faked.
 fn linked(h: &Harness) -> (App, PathBuf) {
     support::agent_session_env();
     h.install_opener();
@@ -22,7 +21,6 @@ fn linked(h: &Harness) -> (App, PathBuf) {
     (app, clone)
 }
 
-/// Waits for a detached fake to record its call.
 fn calls(h: &Harness, fake: &str, n: usize) -> Vec<String> {
     for _ in 0..100 {
         if h.calls(fake).len() >= n {
@@ -53,13 +51,13 @@ fn triage_opens_the_desktop_app_prefilled_in_the_linked_clone_by_default() {
     assert!(h.claude_spawns().is_empty(), "claude itself is not started");
 }
 
-/// `path` percent-encoded as the links carry it (the temp folders here need no more than this).
+/// Encodes only what the temp folders here need.
 fn encoded(path: &std::path::Path) -> String {
     let s = path.display().to_string();
     s.replace('/', "%2F").replace('\\', "%5C").replace(':', "%3A").replace(' ', "%20")
 }
 
-/// The copied command that runs `claude '<prompt>'` (no quotes in it) from `dir` in this OS's shell.
+/// `prompt` must hold no single quotes.
 fn claude_in(dir: &std::path::Path, prompt: &str) -> String {
     let dir = dir.display();
     if cfg!(windows) {
@@ -69,8 +67,6 @@ fn claude_in(dir: &std::path::Path, prompt: &str) -> String {
     }
 }
 
-/// The terminal launch: the discovered `claude` with the CLI link, in the clone, without
-/// another agent session's markers but with the user's provider settings.
 fn assert_terminal(h: &Harness, clone: &std::path::Path, q: &str) {
     let spawns = (0..100)
         .map(|_| {

@@ -1,6 +1,3 @@
-//! Generating a Review: the prompt a Run is given, the ReviewServer's submit tools as the
-//! agent sees them (fake `claude` is their MCP client), and what the workspace then shows.
-
 mod support;
 
 use lgtm_core::{Anchor, App, FindingEdit, NewFinding, Review, RowReview, RunState, Size, Tour};
@@ -10,16 +7,12 @@ use support::{
     remote::{Remote, app_with_prs},
 };
 
-/// The CLI's `initialize` reply: the models a Run may pick.
 const INIT: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"models":[{"value":"default","resolvedModel":"claude-opus-5-5","displayName":"Default (recommended)","description":"Opus 5.5 · Recommended","supportedEffortLevels":["low","medium","high"]},{"value":"opus","resolvedModel":"claude-opus-5-5","displayName":"Opus","description":"Opus 5.5 · Best for everyday, complex tasks","supportedEffortLevels":["low","medium","high"]},{"value":"haiku","resolvedModel":"claude-haiku-5-5","displayName":"Haiku"}]}}}
 "#;
 
-/// PR #7 on acme/web: `feature` edits two far-apart spots of src/lib.rs, adds src/new.rs and
-/// rewrites CLAUDE.md. Its title, body and comments come from GitHub through fake `gh`.
 struct Pr7 {
     h: Harness,
     app: App,
-    /// The diff's Change IDs, in manifest order.
     changes: Vec<String>,
 }
 
@@ -65,22 +58,17 @@ fn pr7() -> Pr7 {
 }
 
 impl Pr7 {
-    /// Runs a Review whose agent makes `steps` (calls to the review server, in order).
     fn run(&self, steps: Value) -> Review {
-        // Replies are this Run's only.
         let _ = std::fs::remove_file(self.h.path("claude.mcp.jsonl"));
         self.h.claude_script(&steps);
         self.app.run_review("PR_7", Some("opus"), Some("medium")).unwrap();
         self.app.review("PR_7").unwrap().expect("a Review")
     }
 
-    /// The tool replies of the Run's calls, as (error, text).
     fn replies(&self) -> Vec<(bool, String)> {
         self.h.mcp_replies().iter().map(|r| (r["error"] == true, r["text"].as_str().unwrap().to_owned())).collect()
     }
 
-    /// Calls that build a whole, valid Review: two Sections, every Change explained, Impacts,
-    /// merge confidence.
     fn whole(&self) -> Vec<Value> {
         let mut steps = vec![
             call("add_section", json!({"title": "Hooks", "kind": "logic", "explanation": "Calls the new hooks.",
@@ -222,8 +210,6 @@ fn both_shipped_templates_render_against_a_fixture_pr() {
     assert!(app.check_prompt("{{#if pr_title}} unclosed").is_err());
 }
 
-/// Runs `cases` as one Run and checks each call's reply: None = accepted, Some(text) =
-/// refused with an error containing `text`.
 fn expect(p: &Pr7, cases: Vec<(Value, Option<&str>)>) -> Review {
     let steps: Vec<Value> = cases.iter().map(|(step, _)| step.clone()).collect();
     let review = p.run(Value::Array(steps));
@@ -391,14 +377,12 @@ fn above_the_large_diff_threshold_the_prompt_carries_the_manifest_without_the_di
     let changed = diff.additions + diff.deletions;
     let large = "so its content is not inlined";
 
-    // At the threshold the diff is still inlined.
     p.app.set_large_diff_lines(changed).unwrap();
     assert_eq!(p.app.large_diff_lines(), Ok(changed));
     p.run(json!([finalize()]));
     let prompt = p.h.claude_spawns().last().unwrap().stdin.clone();
     assert!(prompt.contains("+fn start() { begin(); }") && !prompt.contains(large), "{prompt}");
 
-    // One line over it, only the manifest goes in; Changes come through get_change.
     p.app.set_large_diff_lines(changed - 1).unwrap();
     p.run(json!([call("get_change", json!({"change_id": p.changes[0]})), finalize()]));
     let prompt = p.h.claude_spawns().last().unwrap().stdin.clone();
@@ -474,7 +458,6 @@ fn the_workspace_shows_the_latest_complete_run_else_the_latest_incomplete_one() 
     let complete = p.run(Value::Array(whole));
     assert_eq!(complete.run.state, RunState::Complete);
 
-    // A later Run that fails leaves the complete one on screen.
     let after = p.run(json!([section("Broken", "red")]));
     assert_eq!(after.run.id, complete.run.id);
     assert_eq!(after.sections[0].title, "Hooks");
@@ -576,7 +559,6 @@ fn tour_progress_is_kept_per_review_until_a_run_brings_new_sections() {
 
     let kept = Tour { page: "s1".into(), visited: vec!["overview".into(), "s2".into(), "s1".into()] };
     assert_eq!(p.app.review("PR_7").unwrap().unwrap().tour, kept);
-    // A Run that ends Incomplete leaves the Complete Review, and its tour, in place.
     assert_eq!(p.run(json!([])).tour, kept);
     assert_eq!(p.run(Value::Array(whole)).tour, Tour { page: "overview".into(), visited: vec![] });
 }
@@ -595,7 +577,6 @@ fn a_deleted_review_leaves_the_pr_not_reviewed_and_out_of_auto_review() {
     assert_eq!(p.app.review("PR_7").unwrap(), None);
     assert_eq!(p.app.auto_review_allowed("PR_7"), Ok(false));
     assert!(p.app.delete_review("PR_7").unwrap_err().contains("no Review"));
-    // A manual Run still goes through, and starts a fresh tour.
     assert_eq!(p.run(Value::Array(whole)).tour, Tour::default());
     assert_eq!(p.app.auto_review_allowed("PR_7"), Ok(false));
 }
@@ -608,7 +589,6 @@ fn a_review_shows_the_exact_model_and_effort_it_used() {
     assert_eq!(review.run.effort.as_deref(), Some("medium"));
 }
 
-/// A Run's progress rows as (phase, tool, detail, has an error).
 fn progress(p: &Pr7, run: i64) -> Vec<(String, Option<String>, Option<String>, bool)> {
     p.app.run_progress(run).unwrap().into_iter().map(|e| (e.phase, e.tool, e.detail, e.error.is_some())).collect()
 }
@@ -719,7 +699,6 @@ fn the_diagram_guide_serves_the_bundled_skill_for_a_type_with_the_app_s_fixed_ch
     assert_eq!(review.run.diagram_version.as_deref(), Some("2.6.164 (f6db0de)"));
 }
 
-/// A diagram as an agent might send it, with everything the sanitizer must strip.
 const HOSTILE: &str = r##"<!doctype html><html><head><meta charset="utf-8"><title>T</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist">
 <style>.node { fill: var(--paper); }</style></head><body>
@@ -757,7 +736,6 @@ fn a_section_diagram_is_sanitized_then_checked_and_shown() {
     assert_eq!(review.sections[0].no_diagram, None);
 }
 
-/// An accessible diagram whose one label sits in a 100px box.
 fn boxed(label: &str) -> String {
     format!(
         "<svg viewBox=\"0 0 960 600\" role=\"img\" aria-labelledby=\"d-title d-desc\"><title id=\"d-title\">D</title>\
@@ -780,7 +758,6 @@ fn a_diagram_that_fails_the_check_is_refused_with_its_problems() {
         (call("set_section_diagram", json!({"section_id": "s2", "html": bad})), Some("overflows its 100px box")),
     ]);
 
-    // A refused diagram never replaces an accepted one; a Section with none shows why.
     assert!(review.sections[0].diagram.as_deref().unwrap().contains("Fine"));
     assert_eq!(review.sections[1].diagram, None);
     let reason = review.sections[1].no_diagram.as_deref().unwrap();
@@ -826,7 +803,6 @@ fn a_section_the_agent_drew_no_diagram_for_says_so() {
     assert_eq!(review.sections[0].no_diagram.as_deref(), Some("The agent drew no diagram for this Section."));
 }
 
-/// A Review whose Run left one problem Finding on src/lib.rs (and nothing else).
 fn with_one_finding(p: &Pr7) -> Review {
     let mut steps = p.whole();
     steps.push(finding(json!({"title": "Hook runs twice"})));
@@ -930,13 +906,10 @@ fn a_manual_finding_sits_on_a_line_or_a_file_and_runs_never_touch_it() {
     }
 }
 
-// Re-runs: the agent marks each earlier open Finding; the app carries the user's work over.
-
 fn mark(f: i64, result: &str) -> Value {
     call("mark_prior_finding", json!({"finding_id": format!("f{f}"), "result": result}))
 }
 
-/// A Complete Review with two problem Findings ("Hook runs twice", then "Missing guard").
 fn with_two_findings(p: &Pr7) -> (i64, i64) {
     let mut steps = p.whole();
     steps.push(finding(json!({"title": "Hook runs twice", "why": "begin() is called from main too."})));
@@ -1013,13 +986,11 @@ fn a_rerun_carries_finding_state_edits_badges_and_ignore_reasons_to_the_copy() {
         why: "Start and main both call begin().".into(),
     };
     p.app.edit_finding(a, &edit).unwrap();
-    // Posted as a PR comment (fake gh accepts it).
     let url = "https://github.com/acme/web/pull/7#issuecomment-1";
     let add = json!({ "data": { "addComment": { "commentEdge": { "node": { "id": "IC_1", "url": url } } } } });
     p.h.gh_fixture("comment-add", "addComment(", &add.to_string());
     let commit = p.app.review("PR_7").unwrap().unwrap().run.head_sha.unwrap();
     p.app.post_comment(p.app.comment_draft("PR_7", Some(a)).unwrap().id).unwrap();
-    // Ignored with a reason through an applied chat Proposal.
     let ignore = json!({"call": "propose_ignore", "args": {"finding_id": format!("f{b}"), "reason": "Style only"}});
     std::fs::write(p.h.path("fixtures/chat.script"), json!([[ignore]]).to_string()).unwrap();
     let thread = p.app.threads("PR_7").unwrap()[0].id;
@@ -1041,7 +1012,6 @@ fn a_rerun_carries_finding_state_edits_badges_and_ignore_reasons_to_the_copy() {
     assert_eq!(badge, Some(("pr_comment", "IC_1", url, commit.as_str())));
     assert_eq!(y.ignore_reason.as_deref(), Some("Style only"));
 
-    // Fixed next time: the edited Finding collapses under Resolved and keeps its edit.
     let (x, y) = (x.id, y.id);
     let mut steps = p.whole();
     steps.extend([mark(x, "resolved"), mark(y, "still_open"), finalize()]);
@@ -1050,7 +1020,6 @@ fn a_rerun_carries_finding_state_edits_badges_and_ignore_reasons_to_the_copy() {
         review.findings.iter().map(|f| (f.title.as_str(), f.edited, f.resolved, f.marker.as_deref())).collect();
     assert_eq!(got, [("Hook runs twice on start", true, true, Some("resolved")), ("Missing guard", false, false, Some("still_open"))]);
 
-    // A resolved Finding isn't sent again.
     let mut steps = p.whole();
     steps.extend([mark(y, "still_open"), finalize()]);
     let review = p.run(Value::Array(steps));
@@ -1070,7 +1039,6 @@ fn work_on_an_earlier_finding_while_the_rerun_runs_reaches_its_copy() {
 
     std::thread::scope(|s| {
         let run = s.spawn(|| p.app.run_review("PR_7", Some("opus"), None));
-        // Once both are marked (copied), the user Ignores the earlier one still on screen.
         while p.h.mcp_replies().iter().filter(|r| r["tool"] == "mark_prior_finding").count() < 2 {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
@@ -1116,10 +1084,7 @@ fn the_agent_reads_a_file_as_it_was_before_the_pr() {
     assert!(replies[0].1.contains("Base rule") && !replies[0].1.contains("PR rule"), "{}", replies[0].1);
 }
 
-// What the Inbox row and the workspace read off the shown Review (review-led triage).
-
 impl Pr7 {
-    /// PR 7's Inbox row review.
     fn row(&self) -> RowReview {
         let inbox = self.app.inbox().unwrap();
         let pr = inbox.projects.iter().flat_map(|p| &p.groups).flat_map(|g| &g.prs).find(|p| p.id == "PR_7").unwrap();
@@ -1166,7 +1131,6 @@ fn a_row_counts_open_must_fix_findings_including_manual_ones_but_not_ignored_or_
     ]);
     let first = p.run(Value::Array(steps));
     let id = |t: &str| first.findings.iter().find(|f| f.title == t).unwrap().id;
-    // A re-run resolves D; the copies of A, B, C and the others stay open.
     let mut steps = p.whole();
     steps.extend(["A", "B", "C", "Should", "Improve"].map(|t| mark(id(t), "still_open")));
     steps.extend([mark(id("D"), "resolved"), finalize()]);

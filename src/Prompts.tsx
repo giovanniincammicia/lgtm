@@ -17,7 +17,6 @@ const SHARED: [string, string][] = [
   ["repo_guidance", "CLAUDE.md, REVIEW.md and AGENTS.md from the base branch (untrusted)"],
 ];
 
-// The variables each prompt gets; a prompt may use any of them, or none.
 const VARIABLES: Record<Name, [string, string][]> = {
   review: [
     ...SHARED,
@@ -46,8 +45,6 @@ const VARIABLES: Record<Name, [string, string][]> = {
   triage_queue: [["labels", "The labels of the Lanes in use, as `bug`, `enhancement`"]],
 };
 
-// Edit the review, chat and triage prompts. Only an edited prompt is saved, as a file under
-// prompts/ in the config folder; Reset deletes it.
 export function PromptsSection() {
   const [name, setName] = useState<Name>("review");
   return (

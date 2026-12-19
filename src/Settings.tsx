@@ -24,7 +24,6 @@ type CloneProposal = { repo: string; path: string; tracked: boolean };
 const CATEGORIES = ["Repositories", "Review", "Assistant", "Integrations", "Doctor", "About"] as const;
 type Category = (typeof CATEGORIES)[number];
 
-// One category shown at a time, picked in the sidebar.
 export function Settings({ start, newProject }: { start?: Category; newProject?: string[] }) {
   const [cat, setCat] = useState<Category>(start ?? "Repositories");
   return (
@@ -186,12 +185,7 @@ function IntegrationsPane() {
   );
 }
 
-/**
- * The Issues board's Lanes: the global list (project null) or a Project's own list, which it
- * may switch off to use the global one. Every change is saved at once.
- */
 function Lanes({ project }: { project: number | null }) {
-  // null: a Project using the global list; undefined: not loaded yet.
   const [lanes, setLanes] = useState<string[] | null | undefined>(undefined);
   const [note, setNote] = useState<NoteState>(null);
   const load = useCallback(() => {
@@ -219,7 +213,6 @@ function Lanes({ project }: { project: number | null }) {
         <Toggle
           label="Own Lanes for this Project"
           on={lanes !== null}
-          // Switching a Project's own list on starts it from the global one.
           onChange={(on) =>
             on ? invoke<string[]>("lanes", { project: null }).then((g) => save(g ?? []), (e) => setNote(failed(e))) : save(null)
           }
@@ -230,7 +223,6 @@ function Lanes({ project }: { project: number | null }) {
   );
 }
 
-// Triage first and fixed, then the labelled Lanes, each movable and removable.
 function LaneList({ lanes, onChange }: { lanes: string[]; onChange: (l: string[]) => void }) {
   const [label, setLabel] = useState("");
   const move = (i: number, by: number) => {
@@ -277,7 +269,6 @@ function LaneList({ lanes, onChange }: { lanes: string[]; onChange: (l: string[]
   );
 }
 
-// "Saved." or the refusal, under the hint.
 function Note({ note }: { note: NoteState }) {
   if (!note) return null;
   return note.ok ? (
@@ -293,7 +284,6 @@ type NoteState = { ok: boolean; text: string } | null;
 const saved = { ok: true, text: "Saved." };
 const failed = (e: unknown) => ({ ok: false, text: String(e) });
 
-// A number saved on Enter or when the field loses focus.
 function NumberSetting(props: {
   id: string;
   label: string;
@@ -387,7 +377,6 @@ function ModelSetting(props: {
   );
 }
 
-// Where a Triage button opens the session; the terminal is also the fallback when the desktop link fails.
 function TriageSetting() {
   const [target, setTarget] = useState("desktop");
   const [note, setNote] = useState<NoteState>(null);
@@ -413,7 +402,6 @@ function TriageSetting() {
   );
 }
 
-// What creating an Issue from a Finding does next; with "Do nothing", the Issue badge offers Triage.
 // Off, the app makes no update request at all.
 function UpdatesSetting() {
   const [on, setOn] = useState<boolean | null>(null);
@@ -457,7 +445,6 @@ function AfterCreateSetting() {
   );
 }
 
-// The command "Open in editor" runs, from the repo's linked clone, without a shell.
 function EditorSetting() {
   const [command, setCommand] = useState("");
   const [stored, setStored] = useState("");
@@ -509,7 +496,6 @@ type Dialog =
   | { kind: "lanes"; project: Project }
   | { kind: "link"; repo: Repo };
 
-// Projects and their repos in one list; the rarer actions sit behind "⋯" menus and dialogs.
 function Repositories({ newProject }: { newProject?: string[] }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -626,7 +612,6 @@ function Repositories({ newProject }: { newProject?: string[] }) {
                     label="Change account"
                     value={p.account}
                     options={[
-                      // A logged-out account stays selected (and shown as such) until another is picked.
                       ...(accounts?.some((a) => a.login === p.account) ? [] : [{ value: p.account, label: `${p.account} (signed out)`, disabled: true }]),
                       ...(accounts ?? []).map((a) => ({ value: a.login, label: a.login })),
                     ]}
@@ -722,7 +707,6 @@ function Repositories({ newProject }: { newProject?: string[] }) {
   );
 }
 
-// Removing or moving a repo never deletes its Reviews: they follow the repo.
 function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Project[]; act: Act; onLink: () => void }) {
   const quiet = (p: Promise<void>) => p.catch(() => {});
   return (
@@ -774,7 +758,6 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
   );
 }
 
-// A one-field dialog: rename a project, link a clone.
 function TextDialog(props: {
   open: boolean;
   error: string | null;
@@ -827,7 +810,6 @@ function TextDialog(props: {
   );
 }
 
-// Ticked repos with no Project move into the new one; the first-Project notice ticks them all.
 function NewProjectDialog(props: {
   open: boolean;
   error: string | null;
@@ -856,7 +838,6 @@ function NewProjectDialog(props: {
     try {
       for (const repo of ungrouped.filter((r) => picked.has(r))) await act("move_repo", { name: repo, project: id });
     } catch {
-      // Shown on the page.
     }
     onClose();
   };
@@ -946,7 +927,6 @@ function ScanRootsDialog({ open, onClose, onSaved }: { open: boolean; onClose: (
   );
 }
 
-// Add a repo from a clone folder, or from the clones found under the Repos folders (linked or added only when I confirm).
 function AddRepoDialog(props: {
   open: boolean;
   tab: "folder" | "scan";
@@ -1054,7 +1034,6 @@ function AddRepoDialog(props: {
   );
 }
 
-// Every repo the Project's account can reach; repos in another Project are greyed out.
 function RepoPicker({ project, projects, act }: { project: Project; projects: Project[]; act: Act }) {
   const [list, setList] = useState<PickerRepo[] | null>(null);
   const [query, setQuery] = useState("");
@@ -1065,7 +1044,6 @@ function RepoPicker({ project, projects, act }: { project: Project; projects: Pr
     invoke<PickerRepo[]>("repo_picker", { project: project.id }).then(setList, (e) => setError(String(e)));
   }, [project.id]);
   useEffect(load, [load]);
-  // A refused add shows its reason at the top of the dialog.
   const add = (name: string) => act("add_repo", { project: project.id, name }).then(load);
 
   const q = query.trim().toLowerCase();

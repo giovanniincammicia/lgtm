@@ -39,7 +39,6 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-/** "Delete review…" with an inline confirmation; `onDeleted` runs once it is gone. */
 export function DeleteReview({ prId, onDeleted }: { prId: string; onDeleted?: () => void }) {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,19 +80,15 @@ export function DeleteReview({ prId, onDeleted }: { prId: string; onDeleted?: ()
   );
 }
 
-/** A PR's workspace: its Review as a tour or, before there is one, its raw diff. */
 export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => void; onOpen: (pr: OpenPr) => void }) {
   const [diff, setDiff] = useState<PrDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // undefined while loading, null when the PR has no Review.
   const [review, setReview] = useState<Review | null | undefined>(undefined);
   const [queue, setQueue] = useState<RowReview | null>(null);
-  // The timeline, and the earlier Run shown read-only instead of the Review (with its diff).
   const [runs, setRuns] = useState<Run[]>([]);
   const [viewing, setViewing] = useState<number | null>(null);
   const [earlier, setEarlier] = useState<{ review: Review; diff: PrDiff | null } | null>(null);
   const claudeDown = useClaudeDown();
-  // The model and effort the Review button runs with; starts at the setting.
   const [choice, setChoice] = useState<ModelChoice | null>(null);
   useEffect(() => {
     invoke<ModelChoice>("review_model").then(setChoice, () => setChoice(null));
@@ -110,9 +105,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
 
   const [viewed, setViewed] = useState<Set<string>>(new Set());
   const [asked, setAsked] = useState<Asked | null>(null);
-  // A diff range selected for Ask: `file:start-end`, with " (old)" for removed lines.
   const [range, setRange] = useState<string | null>(null);
-  // Open in editor shows only when the repo has a linked clone.
   const [linked, setLinked] = useState(false);
 
   useEffect(() => {
@@ -157,7 +150,6 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
     };
   }, [pr.id, diffRun]);
 
-  // The PR's place in the Run queue; the Review reloads as the queue moves.
   useEffect(() => {
     let live = true;
     const load = () => {
@@ -177,7 +169,6 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
     };
   }, [pr.id]);
 
-  // An earlier Run renders from the commits it reviewed, not the PR's current diff.
   useEffect(() => {
     let live = true;
     setEarlier(null);
@@ -232,7 +223,6 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
     invoke("open_in_editor", { id: pr.id, file, line }).catch((e) => setError(String(e)));
   };
 
-  // Where a file's header button opens it: its first changed line.
   const firstLine = (file: string) => diff?.changes.find((c) => c.file === file)?.new_start ?? 1;
 
   const pick = (s: Style) => {
@@ -295,11 +285,9 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
         )}
         options={{
           collapsed: viewing === null && viewed.has(f.name),
-          // With a linked clone, a new-side line number opens that line in the editor.
           onLineNumberClick: linked
             ? (l) => l.annotationSide === "additions" && openInEditor(f.name, l.lineNumber)
             : undefined,
-          // Selecting lines offers Ask on that range (the latest version only).
           enableLineSelection: viewing === null && !!review,
           onLineSelectionEnd: (r) => {
             if (!r) return setRange(null);
@@ -328,11 +316,9 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
 
   const run = review?.run;
   const shown = viewing === null ? review : earlier?.review;
-  // The header's model and cost describe the version on screen, an earlier one included.
   const metaRun = viewing === null ? run : runs.find((r) => r.id === viewing);
   const pickRun = (id: number) => setViewing(id === run?.id ? null : id);
   const lastRun = runs[runs.length - 1];
-  // The newer Run that ended Incomplete or Interrupted, which the Review's notice opens.
   const failedRun = run && lastRun && lastRun.id > run.id && lastRun.state !== "complete" ? lastRun.id : null;
   const notices: ReactNode[] = [];
   if (queue?.stale) notices.push(<>Stale — new pushes since this review.</>);

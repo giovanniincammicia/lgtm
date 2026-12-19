@@ -1,14 +1,9 @@
-//! The Inbox: open PRs involving any of my accounts, as the search returns them, sorted into
-//! status groups per Project.
-
 use serde::{Deserialize, Serialize};
 
-/// One open PR from the Inbox search, with every field the poll query asks for. Field names
-/// follow the GraphQL ones, so the cached poll data is this struct as JSON.
+/// Field names follow the GraphQL ones: the cached poll data is this struct as JSON.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Pr {
-    /// GitHub node id; the key everything about this PR hangs off.
     pub id: String,
     pub number: u64,
     pub title: String,
@@ -26,35 +21,30 @@ pub struct Pr {
     pub additions: u64,
     pub deletions: u64,
     pub changed_files: u64,
-    /// MERGEABLE, CONFLICTING or UNKNOWN (not computed yet, e.g. right after a push).
+    /// UNKNOWN until GitHub computes it, e.g. right after a push.
     pub mergeable: String,
-    /// APPROVED, CHANGES_REQUESTED, REVIEW_REQUIRED, or None when no review rule applies.
+    /// None when no review rule applies.
     pub review_decision: Option<String>,
     pub status_check_rollup: Option<Rollup>,
     pub review_requests: Nodes<ReviewRequest>,
     pub viewer_latest_review: Option<ViewerReview>,
     pub closing_issues_references: Nodes<ClosingIssue>,
-    /// The native Stack this PR is in, if any.
     pub stack: Option<Stack>,
     pub stack_entry: Option<StackEntry>,
-    /// Through `associatedPullRequests`: the open PR whose head is this PR's base (a chain parent).
+    /// The open PR whose head is this PR's base (a chain parent).
     pub base_ref: Option<BaseRef>,
-    /// The account that reached this PR (the first one whose search returned it).
+    /// The first account whose search returned it.
     #[serde(default)]
     pub account: String,
-    /// GitHub's `review-requested:@me` search returned it: the request is to the account or to
-    /// one of its teams.
+    /// From GitHub's `review-requested:@me`: the request may be to one of the account's teams.
     #[serde(default)]
     pub review_requested: bool,
-    /// Size chip; set when the Inbox is built, never read from GitHub or the cache.
     #[serde(default, skip_deserializing)]
     pub size: Option<Size>,
-    /// The row's review state; None reads "Not reviewed". Set when the Inbox is built.
     #[serde(default, skip_deserializing)]
     pub review: Option<RowReview>,
 }
 
-/// What an Inbox row shows of the PR's Runs.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RowReview {
@@ -67,13 +57,11 @@ pub struct RowReview {
     pub merge_confidence: Option<i64>,
     /// Open, unresolved must-fix Findings of the Run shown (its Review's manual ones included).
     pub must_fix: u32,
-    /// The Run shown ended Incomplete.
     pub incomplete: bool,
-    /// The PR's head moved since the Run shown ("Stale — new pushes since this review").
     pub stale: bool,
     /// A Stack child's parent (this number) moved since the Run shown saw it.
     pub stale_parent: Option<u64>,
-    /// An automatic queued Run held by the subscription guard: when the 5-hour window resets (Unix seconds).
+    /// Set when the subscription guard holds an automatic Run until the 5-hour window resets (Unix s).
     pub waiting_until: Option<i64>,
 }
 
@@ -85,7 +73,6 @@ pub enum RowState {
     Reviewed,
 }
 
-/// Size chip from changed lines (additions + deletions).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum Size {
     S,
@@ -102,8 +89,7 @@ impl Size {
         }
     }
 
-    /// A Section's chip: a Section is one slice of a PR (2–7 per Review), so its cut-offs
-    /// sit well below the PR's. S under 40 changed lines, M 40–149, L 150 and up.
+    /// A Section is one slice of a PR (2–7 per Review), so its cut-offs sit well below the PR's.
     pub fn of_section(changed_lines: u64) -> Size {
         match changed_lines {
             ..40 => Size::S,
@@ -121,9 +107,8 @@ pub struct Nodes<T> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoRef {
-    /// owner/name
     pub name_with_owner: String,
-    /// Asked for the PR's repo only (not an Issue's); None in data polled before it was asked.
+    /// None in data polled before this field existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_branch_ref: Option<BranchName>,
 }
@@ -133,9 +118,7 @@ pub struct BranchName {
     pub name: String,
 }
 
-/// The Issues `body` closes by keyword ("Fixes #12", "closes: acme/api#3",
-/// "Resolves https://github.com/o/r/issues/4"), as (owner/name, number) in order of first
-/// mention; a bare `#n` is in `repo`. Mere mentions don't count.
+/// Closing keywords only, mere mentions don't count; a bare `#n` is in `repo`.
 pub fn closing_refs(body: &str, repo: &str) -> Vec<(String, u64)> {
     const KEYWORDS: [&str; 9] = ["close", "closes", "closed", "fix", "fixes", "fixed", "resolve", "resolves", "resolved"];
     let lower = body.to_ascii_lowercase();
@@ -169,7 +152,6 @@ pub fn closing_refs(body: &str, repo: &str) -> Vec<(String, u64)> {
     out
 }
 
-/// `#n`, `owner/name#n` or an Issue URL at the start of `s`, ending at a word boundary.
 fn issue_ref(s: &str, repo: &str) -> Option<(String, u64)> {
     let name_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
     let (repo, digits) = if let Some(path) = s.strip_prefix("https://github.com/") {
@@ -214,7 +196,6 @@ pub struct ReviewRequest {
     pub requested_reviewer: Option<Reviewer>,
 }
 
-/// A requested User (`login`) or Team (`slug`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Reviewer {
     #[serde(rename = "__typename")]
@@ -322,14 +303,11 @@ pub enum Status {
     MineReadyToMerge,
     MineWaiting,
     MineDrafts,
-    /// Reviewed by me, waiting on the author.
     ReviewedByMe,
-    /// Shown collapsed.
     OtherInvolvement,
 }
 
 impl Status {
-    /// Where `pr` goes for the account that reached it.
     pub fn of(pr: &Pr) -> Status {
         // A Team request carries a slug and no login: it is mine when GitHub's search says so.
         let requested = pr.asked_by_name() || (pr.review_requested && pr.reviewers().any(|r| r.typename == "Team"));
@@ -354,18 +332,13 @@ pub struct Group {
     pub status: Status,
     /// Most recently updated Stack first, each Stack parent before child.
     pub prs: Vec<Pr>,
-    /// What to draw, in order: each of `prs` once, indented under its parent, plus ghost parents.
     pub rows: Vec<Row>,
 }
 
-/// One drawn line of a Group.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Row {
-    /// 0 for a Stack's root (or a PR outside any Stack).
     pub depth: usize,
-    /// The PR's node id; for a real row, the id of one of the Group's `prs`.
     pub id: String,
-    /// Set when the PR is a parent outside the Inbox.
     pub ghost: Option<Ghost>,
 }
 
@@ -375,12 +348,10 @@ pub struct Ghost {
     pub url: String,
 }
 
-/// One sidebar entry: a Project, or "No Project" (`id` None), with its non-empty groups.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct InboxProject {
     pub id: Option<i64>,
     pub name: String,
-    /// PRs in Needs my review.
     pub needs_review: usize,
     pub groups: Vec<Group>,
 }
@@ -389,24 +360,19 @@ pub struct InboxProject {
 pub struct Inbox {
     /// When the shown data was polled (RFC 3339, UTC); None before the first poll.
     pub polled_at: Option<String>,
-    /// Projects by name, then "No Project" last.
     pub projects: Vec<InboxProject>,
-    /// The entry to show: the last one selected, while it still exists.
     pub selected: Option<i64>,
-    /// Minutes between polls while the window is open.
     pub poll_minutes: u32,
     /// Why some accounts' PRs are older than `polled_at`: set by a poll in which their search failed.
     pub poll_error: Option<String>,
 }
 
-/// The open native Stack entry right below `position`, if any.
 fn below(stack: &Stack, position: u64) -> Option<&StackMember> {
     let open = stack.entries.nodes.iter().filter(|e| e.position < position && e.pull_request.state == "OPEN");
     open.max_by_key(|e| e.position)
 }
 
-/// The parent of `pr`, as (id, ghost data in case it isn't in the Inbox, its head SHA): from
-/// its native Stack when it has one, else from a same-repo chain.
+/// Native Stack first, else a same-repo chain; the ghost data covers a parent outside the Inbox.
 pub(crate) fn parent(pr: &Pr) -> Option<(String, Ghost, &str)> {
     if let (Some(stack), Some(entry)) = (&pr.stack, &pr.stack_entry) {
         let p = &below(stack, entry.position)?.pull_request;
@@ -419,23 +385,20 @@ pub(crate) fn parent(pr: &Pr) -> Option<(String, Ghost, &str)> {
     Some((chain.id.clone(), Ghost { number: chain.number, url: chain.url.clone() }, &chain.head_ref_oid))
 }
 
-/// A PR next to another in its Stack, for the workspace's Stack line.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StackLink {
     pub number: u64,
     pub url: String,
-    /// The PR when it is in the Inbox (it opens in the app); None opens `url` on GitHub.
+    /// None opens `url` on GitHub.
     pub pr: Option<Pr>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StackLine {
     pub parent: Option<StackLink>,
-    /// Lowest PR number first.
     pub children: Vec<StackLink>,
 }
 
-/// Where Inbox PR `id` sits in its Stack, from the same data the Inbox tree uses.
 pub fn stack_line(prs: &[Pr], id: &str) -> Option<StackLine> {
     let me = prs.iter().find(|p| p.id == id)?;
     let link = |id: &str, number: u64, url: &str| StackLink {
@@ -462,12 +425,10 @@ pub fn stack_line(prs: &[Pr], id: &str) -> Option<StackLine> {
     Some(StackLine { parent: up, children })
 }
 
-/// Sorts `prs` into the non-empty groups, in the fixed order. Each Stack goes whole into the
-/// group of its most urgent member.
+/// Each Stack goes whole into the group of its most urgent member.
 pub fn group(prs: Vec<Pr>) -> Vec<Group> {
     use std::collections::{HashMap, HashSet};
     let ids: HashSet<String> = prs.iter().map(|p| p.id.clone()).collect();
-    // Every node of every Stack: Inbox PRs and the ghost parents above them.
     let mut parents: HashMap<String, Option<String>> = HashMap::new();
     let mut ghosts: HashMap<String, Ghost> = HashMap::new();
     for pr in &prs {
@@ -513,7 +474,6 @@ pub fn group(prs: Vec<Pr>) -> Vec<Group> {
         kids.sort_by_key(|id| number(id));
     }
 
-    // One tree per root, drawn parent before child.
     let roots: HashSet<String> = prs.iter().map(|p| root(&p.id)).collect();
     let mut drawn = HashSet::new();
     let mut stacks: Vec<(Status, &String, &String, Vec<Row>)> = roots
@@ -533,7 +493,6 @@ pub fn group(prs: Vec<Pr>) -> Vec<Group> {
             (status, updated, r, rows)
         })
         .collect();
-    // Most urgent group first; within it, most recently updated Stack first.
     stacks.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(a.1)).then_with(|| a.2.cmp(b.2)));
 
     let mut groups: Vec<Group> = Vec::new();

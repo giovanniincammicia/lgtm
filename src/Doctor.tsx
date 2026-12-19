@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-/** One Doctor check; `blocks` is set only on a failed gh, the one failure that stops lgtm. */
+/** `blocks` is set only on a failed gh, the one failure that stops lgtm. */
 export type Check = { name: string; ok: boolean; detail: string; fix: string | null; blocks: boolean };
 
-/** Runs `command` ("doctor", or "gh_checks" for gh alone) now and on `run()`; null while checking. */
 export function useChecks(command: "doctor" | "gh_checks") {
   const [checks, setChecks] = useState<Check[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +19,6 @@ export function useChecks(command: "doctor" | "gh_checks") {
 // One answer shared by every page for a minute, so a fixed claude shows without a restart.
 let claudeAsked: { at: number; down: Promise<Check | null> } | null = null;
 
-/** Why Review and chat can't run, from the first failed claude check; null when claude is ready. */
 export function useClaudeDown(): string | null {
   const [down, setDown] = useState<Check | null>(null);
   useEffect(() => {

@@ -1,4 +1,3 @@
-// Base UI primitives with our classes on, so screens share one look (styles in styles.css).
 import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Menu } from "@base-ui/react/menu";
@@ -6,7 +5,6 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
 
-/** A "⋯" button opening a menu of `Item`s, `Sub`s and `Sep`s. */
 export function More({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Menu.Root>
@@ -38,7 +36,6 @@ export function Item(props: { onClick: () => void; danger?: boolean; disabled?: 
 
 export const Sep = () => <Menu.Separator className="menu-sep" />;
 
-/** A submenu of radio items: one `value` picked out of `options`. */
 export function Sub<V>(props: {
   label: string;
   value: V;
@@ -75,7 +72,6 @@ function Radios<V>({ value, options, onPick }: { value: V; options: { value: V; 
   );
 }
 
-/** A modal with a title; closed by Escape, the backdrop or `onClose`. `error`: why the last change was refused. */
 export function Modal(props: { open: boolean; onClose: () => void; title: string; error?: string | null; children: ReactNode }) {
   const { open, onClose, title, children } = props;
   return (
@@ -92,7 +88,6 @@ export function Modal(props: { open: boolean; onClose: () => void; title: string
   );
 }
 
-/** A switch with a visible `label`; `name` is its full accessible name when the label alone is ambiguous. */
 export function Toggle(props: { on: boolean; onChange: (on: boolean) => void; label: string; name?: string; title?: string }) {
   return (
     <label className="switch-wrap" title={props.title}>
@@ -106,7 +101,6 @@ export function Toggle(props: { on: boolean; onChange: (on: boolean) => void; la
   );
 }
 
-/** Segmented tabs; each panel is mounted only while shown. */
 export function Seg<V extends string>(props: { label: string; value: V; onChange: (v: V) => void; tabs: [V, string, ReactNode][] }) {
   return (
     <Tabs.Root value={props.value} onValueChange={(v) => props.onChange(v as V)} className="stack-s">
@@ -126,7 +120,6 @@ export function Seg<V extends string>(props: { label: string; value: V; onChange
   );
 }
 
-/** A settings row: label and hint on the left, control on the right. */
 export function Field({ label, hint, note, htmlFor, children }: { label: string; hint?: ReactNode; note?: ReactNode; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="field">
@@ -150,10 +143,8 @@ export function Field({ label, hint, note, htmlFor, children }: { label: string;
   );
 }
 
-/** The top bar's slot for the page's Project switcher. */
 export const TopSlot = createContext<HTMLElement | null>(null);
 
-/** The Project switcher, drawn in the top bar. `[` and `]` stay with the page. */
 export function ProjectSwitch<V>(props: { title?: string; value: V; options: { value: V; label: string; count?: number }[]; onPick: (v: V) => void }) {
   const slot = useContext(TopSlot);
   if (!slot || !props.options.length) return null;
@@ -187,10 +178,7 @@ export function ProjectSwitch<V>(props: { title?: string; value: V; options: { v
   );
 }
 
-/**
- * A drag handle on a sidebar's inner edge. It sits directly in the grid and sets the grid's
- * `--{name}` width (which the grid's columns read), remembered per name in this browser.
- */
+/** Sets the grid's `--{name}` width, which the grid's columns read. */
 export function Resizer({ name, edge, min = 160, max = 800 }: { name: string; edge: "left" | "right"; min?: number; max?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const grid = () => ref.current?.parentElement;
@@ -208,7 +196,6 @@ export function Resizer({ name, edge, min = 160, max = 800 }: { name: string; ed
       if (px) grid()?.style.setProperty(`--${name}`, px);
     } catch {}
   }, [name]);
-  // A left-edge sidebar grows dragging right; a right-edge one dragging left.
   const sign = edge === "left" ? 1 : -1;
   const down = (e: PointerEvent) => {
     const x0 = e.clientX;

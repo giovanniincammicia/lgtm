@@ -1,6 +1,3 @@
-//! The prompt editor: saving an override (with its checks), Reset, the "default changed"
-//! badge, and the preview against a real PR. Overrides live under the harness's temp home.
-
 mod support;
 
 use serde_json::json;
@@ -9,7 +6,6 @@ use support::{
     remote::{Remote, app_with_prs},
 };
 
-/// PR #7 on acme/web adds src/new.rs; its body comes from GitHub through fake `gh`.
 fn pr7(h: &Harness) -> lgtm_core::App {
     let r = Remote::new(h);
     r.commit(&[("README.md", Some("hi\n"))]);
@@ -56,7 +52,6 @@ fn a_saved_override_is_what_the_next_run_renders() {
     assert!(stdin.starts_with("Mine: PR 7"), "the header never reaches the agent: {stdin}");
 }
 
-/// The CLI's `initialize` reply: the models a Run may pick.
 const INIT: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"models":[{"value":"opus","resolvedModel":"claude-opus-5-5","displayName":"Opus","supportedEffortLevels":["low","medium","high"]}]}}}
 "#;
 

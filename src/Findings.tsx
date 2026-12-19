@@ -30,18 +30,12 @@ type Filter = {
   kind: string;
   severity: string;
   category: string;
-  /** "page" follows the tour's page; "all" or a Section id pins it. */
   section: string;
-  /** "any" lists open Findings with Ignored/Resolved collapsed below. */
   state: "any" | "open" | "ignored";
 };
 
 const NO_FILTER: Filter = { kind: "", severity: "", category: "", section: "page", state: "any" };
 
-/**
- * The right pane: Findings ⇄ Chat. Findings lists the current page's (all on the Overview)
- * and collapses Ignored/Resolved ones.
- */
 export function FindingsPane({
   prId,
   review,
@@ -53,15 +47,12 @@ export function FindingsPane({
   prId: string;
   review: Review;
   page: string;
-  /** Bumped to filter the list to open must-fix Findings ("and N more" on the Overview). */
   mustOnly?: number;
   onChanged: () => void;
-  /** An earlier Run: Findings show without actions. */
   readOnly?: boolean;
 }) {
   const [tab, setTab] = useState<"findings" | "chat">("findings");
   const { asked } = useContext(AskContext);
-  // An Ask anywhere in the workspace opens its Thread here.
   useEffect(() => {
     if (asked) setTab("chat");
   }, [asked]);
@@ -77,7 +68,7 @@ export function FindingsPane({
     setFilter({ ...NO_FILTER, severity: "must_fix", section: "all", state: "open" });
   }, [mustOnly]);
 
-  // Which posted threads are resolved on GitHub, read live (others resolve them there).
+  // Read live: others resolve threads on GitHub.
   const [ghResolved, setGhResolved] = useState<Set<string>>(new Set());
   const anyPosted = review.findings.some((f) => f.posted);
   useEffect(() => {
@@ -88,7 +79,6 @@ export function FindingsPane({
     return () => window.removeEventListener("focus", load);
   }, [prId, readOnly, anyPosted]);
 
-  // j/k move focus between the Findings on screen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== "j" && e.key !== "k")) return;
@@ -119,7 +109,6 @@ export function FindingsPane({
   const ignored = pool.filter((f) => f.state === "ignored");
   const sectionTitle = review.sections.find((s) => s.id === section)?.title;
 
-  // Title only until clicked: the summary carries what to scan for, the card the rest.
   const card = (f: Finding) => (
     <details key={f.id} className={`ffold ${f.kind}`}>
       <summary>
@@ -239,11 +228,9 @@ export function FindingsPane({
   );
 }
 
-/** A card in the pane, with the actions that exist so far. */
 function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise<unknown>) => void }) {
   const [editing, setEditing] = useState(false);
   const [commenting, setCommenting] = useState(false);
-  // How Triage opened on the Issue just created from this card, or why it could not.
   const [triage, setTriage] = useState<string | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
   const { ask } = useContext(AskContext);
@@ -307,7 +294,6 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
 
 type Edit = { kind: string; severity: string | null; title: string; why: string };
 
-/** Kind, severity, title and why: the parts of a Finding the user writes. */
 function TextFields({ v, set }: { v: Edit; set: (v: Edit) => void }) {
   return (
     <>
@@ -360,7 +346,6 @@ function EditForm({ f, onSave, onCancel }: { f: Finding; onSave: (e: Edit) => vo
   );
 }
 
-/** A manual Finding on a file of the Review's diff, whole or on a line range. */
 function ManualForm({
   prId,
   review,

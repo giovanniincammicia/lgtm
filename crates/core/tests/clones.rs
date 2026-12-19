@@ -9,8 +9,6 @@ use std::{
 use lgtm_core::CloneProposal;
 use support::Harness;
 
-/// alice's Work Project holds acme/web and acme/api, and `~/Projects` is the Repos folder; the
-/// fake `git` records every call and runs the real one.
 fn setup() -> (Harness, i64) {
     let h = Harness::new();
     h.install_fake("git");
@@ -26,7 +24,6 @@ fn setup() -> (Harness, i64) {
     (h, work)
 }
 
-/// Runs the real git for test setup (never through the app's PATH).
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git")
         .args(["-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"])
@@ -37,7 +34,6 @@ fn git(dir: &Path, args: &[&str]) {
     assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
 }
 
-/// A local clone at `dir` whose `origin` is `url`.
 fn clone_at(dir: &Path, url: &str) -> PathBuf {
     fs::create_dir_all(dir).unwrap();
     git(dir, &["init", "-q"]);
@@ -49,12 +45,10 @@ fn proposal(repo: &str, path: &Path) -> CloneProposal {
     CloneProposal { repo: repo.into(), path: path.to_path_buf(), tracked: true }
 }
 
-/// A clone of a repo the app doesn't track yet.
 fn new_proposal(repo: &str, path: &Path) -> CloneProposal {
     CloneProposal { tracked: false, ..proposal(repo, path) }
 }
 
-/// Every git call the app made passed the portable flags and the empty hooks folder first.
 fn assert_hooks_off(h: &Harness) {
     let calls = h.calls("git");
     assert!(!calls.is_empty());
@@ -76,7 +70,6 @@ fn clones_under_the_repos_folders_are_proposed_by_origin_and_linked_once_confirm
     fs::create_dir_all(projects.join("notes")).unwrap();
     let app = h.app();
 
-    // Clones of repos not tracked yet (no open PR needed) are proposed too, to be added.
     assert_eq!(
         app.clone_proposals().unwrap(),
         [proposal("acme/api", &api), proposal("acme/web", &web), new_proposal("someone/else", &fork)]
@@ -148,7 +141,6 @@ fn repos_folders_are_configurable() {
     assert!(app.set_repos_folders(&["relative".into()]).is_err());
 }
 
-/// Bare repos with one commit each where the harness points the app instead of github.com.
 fn remotes(h: &Harness, repos: &[&str]) {
     for repo in repos {
         let work = h.path(&format!("work/{repo}"));

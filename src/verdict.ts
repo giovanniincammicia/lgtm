@@ -1,5 +1,3 @@
-// What the Inbox card's verdict line (#111), the Overview's verdict block, the rail counts and the
-// failed re-run notice say (#112), kept pure so they can be tested without a DOM.
 import type { RowReview } from "./PrRow";
 import type { Finding, Review } from "./Tour";
 
@@ -7,33 +5,25 @@ export type Impact = "red" | "amber" | "green";
 
 export type VerdictChip = {
   kind: "github" | "held" | "queued" | "reviewing" | "incomplete" | "stale" | "impact" | "mustfix" | "ci";
-  /** Visible text (the ring and the CI chip show it only as their name). */
   label: string;
-  /** Accessible name. */
   name: string;
-  /** Tooltip. */
   title: string;
-  /** A Stale Review's verdict: kept but quieted. */
   quiet?: boolean;
   impact?: Impact;
 };
 
-/** Whether the card's Review action starts a Run (so it needs claude) rather than cancels or stops one; `now` is "Review now". */
 export const startsRun = (r: RowReview | null, now = false) => now || (r?.state !== "queued" && r?.state !== "running");
 
-/** Why a queued Review hasn't started; null when nothing holds it. */
 export function waitingText(r: RowReview | null): string | null {
   if (r?.state !== "queued" || r.waitingUntil == null) return null;
   return `Waiting — 5-hour usage is above the subscription guard; auto-review resumes at ${hhmm(r.waitingUntil)}`;
 }
 
-/** 24-hour local time, the one format the Held chip and its tooltip share. */
 const hhmm = (unix: number) => {
   const d = new Date(unix * 1000);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-/** What a Stale Review's notice says; null when it isn't Stale. */
 export function staleText(r: RowReview | null): string | null {
   if (r?.stale) return "Stale — new pushes since this review";
   if (r?.staleParent != null) return `Stale — parent #${r.staleParent} has new pushes`;
@@ -44,7 +34,6 @@ export const IMPACT = { red: "High impact", amber: "Medium impact", green: "Low 
 
 const chip = (kind: VerdictChip["kind"], label: string, title = label): VerdictChip => ({ kind, label, name: label, title });
 
-/** The Review's own state, or null for a fresh, complete Review. */
 function stateChip(r: RowReview): VerdictChip | null {
   if (r.state === "queued")
     return r.waitingUntil != null ? chip("held", `Held until ${hhmm(r.waitingUntil)}`, waitingText(r)!) : chip("queued", "Review queued");
@@ -54,10 +43,6 @@ function stateChip(r: RowReview): VerdictChip | null {
   return stale ? chip("stale", "Review Stale", stale) : null;
 }
 
-/**
- * The card foot, left to right: GitHub's PR state, the Review's state, Impact, must-fix, CI failing.
- * No Review and no GitHub state: nothing.
- */
 export function verdictLine({ review: r, ciFailing, ghState }: { review: RowReview | null; ciFailing: boolean; ghState?: string }): VerdictChip[] {
   const chips: VerdictChip[] = [];
   if (ghState) chips.push({ ...chip("github", ghState, `On GitHub: ${ghState}`), name: `On GitHub: ${ghState}` });
@@ -79,19 +64,12 @@ export function verdictLine({ review: r, ciFailing, ghState }: { review: RowRevi
 }
 
 export type Verdict = {
-  /** In place of the Impact chip on an Incomplete Review that never rated it. */
   unrated: string | null;
-  /** After the count on an Incomplete Review. */
   soFar: string | null;
-  /** "No must-fix Findings." when there are none. */
   none: string | null;
-  /** The should-fix count, said only when there is no must-fix. */
   should: string | null;
-  /** "N must-fix" when there are any. */
   count: string | null;
-  /** The first must-fix Findings, listed as links. */
   top: Finding[];
-  /** Past the first 3: "and N more in the Findings pane →". */
   more: string | null;
 };
 
@@ -99,7 +77,6 @@ export function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-/** Open and not resolved by a re-run: what the pages, the pane and the counts show. */
 export const isOpen = (f: Finding) => f.state === "open" && !f.resolved;
 
 export function verdict(review: Pick<Review, "run" | "findings">): Verdict {
@@ -118,7 +95,6 @@ export function verdict(review: Pick<Review, "run" | "findings">): Verdict {
   };
 }
 
-/** A rail item's count of open Findings: red when one is must-fix; the split by severity goes in the tooltip. */
 export function railCount(findings: Finding[], section: string): { count: number; must: boolean; tip: string } | null {
   const here = findings.filter((f) => isOpen(f) && f.section === section);
   if (!here.length) return null;
@@ -137,7 +113,6 @@ export function ago(iso: string, now: number): string {
   return `${Math.floor(minutes / (60 * 24))}d ago`;
 }
 
-/** After a failed re-run the earlier Review stays shown; this says so. `startedAt` is the shown Run's. */
 export function failedNotice(lastFailed: Review["last_failed"], startedAt: string | null, now: number): { ended: string; rest: string; view: string } | null {
   if (!lastFailed) return null;
   const state = lastFailed === "incomplete" ? "Incomplete" : "Interrupted";

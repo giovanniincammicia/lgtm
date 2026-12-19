@@ -1,5 +1,3 @@
-//! Process environment discovery done once at startup, before the `App` exists.
-
 use std::{ffi::OsString, path::PathBuf};
 #[cfg(unix)]
 use std::{
@@ -14,18 +12,15 @@ use std::{
 #[cfg(unix)]
 const MARK: &str = "__LGTM_PATH__";
 
-// Every folder the app writes to, under `lgtm` in each OS's own place: the same
-// `$HOME`-based folders as always on Linux (XDG_*_HOME is ignored so data never moves),
-// `~/Library` on macOS, Local AppData on Windows (so nothing roams).
+// XDG_*_HOME is ignored on Linux so data never moves; Windows uses Local AppData so
+// nothing roams.
 
-/// The database and sockets: `~/.local/share/lgtm`, or `$LGTM_DATA_HOME` when set.
 pub fn data_dir() -> PathBuf {
     std::env::var_os("LGTM_DATA_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| os_dir(".local/share", dirs::data_local_dir))
 }
 
-/// `~/.local/state/lgtm/logs`; `~/Library/Logs/lgtm` on macOS.
 pub fn log_dir() -> PathBuf {
     if cfg!(target_os = "macos") {
         return home_dir().join("Library/Logs/lgtm");
@@ -33,30 +28,24 @@ pub fn log_dir() -> PathBuf {
     os_dir(".local/state", || dirs::state_dir().or_else(dirs::data_local_dir)).join("logs")
 }
 
-/// Cache clones and PR worktrees: `~/.cache/lgtm`.
 pub fn cache_dir() -> PathBuf {
     os_dir(".cache", dirs::cache_dir)
 }
 
-/// Edited prompts: `~/.config/lgtm`.
 pub fn config_dir() -> PathBuf {
     os_dir(".config", dirs::config_local_dir)
 }
 
-/// `~/<linux>/lgtm` on Linux; elsewhere `lgtm` under the folder `dirs` gives for the OS.
 fn os_dir(linux: &str, other: impl FnOnce() -> Option<PathBuf>) -> PathBuf {
     let base = if cfg!(target_os = "linux") { Some(home_dir().join(linux)) } else { other() };
     base.unwrap_or_default().join("lgtm")
 }
 
-/// The user's home; empty when the OS cannot say.
 pub fn home_dir() -> PathBuf {
     dirs::home_dir().unwrap_or_default()
 }
 
-/// The PATH children get, where it came from for the log, and, when the login shell could not
-/// give its PATH, that shell and why. Linux and macOS ask the login shell, falling back to the
-/// inherited PATH; Windows has no login shell and its inherited PATH is already the user's.
+/// Windows has no login shell and its inherited PATH is already the user's.
 #[allow(clippy::needless_return)] // the returns pick the platform branch
 pub fn app_path() -> (OsString, String, Option<(String, String)>) {
     let inherited = std::env::var_os("PATH").unwrap_or_default();
@@ -79,9 +68,8 @@ pub fn app_path() -> (OsString, String, Option<(String, String)>) {
     return (inherited, "inherited".into(), None);
 }
 
-/// The PATH the user's login shell sets up, so `gh` and `claude` resolve the same way they
-/// do in a terminal even when the app starts from the desktop launcher. Fails when the
-/// shell fails or takes over 5 s (a stuck rc file must not hang startup).
+/// So `gh` and `claude` resolve as in a terminal when started from the desktop launcher.
+/// The 5 s timeout: a stuck rc file must not hang startup.
 #[cfg(unix)]
 pub fn login_shell_path(shell: &Path) -> Result<OsString, String> {
     let child = Command::new(shell)

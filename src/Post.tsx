@@ -38,10 +38,7 @@ const lines = (c: DraftComment) =>
     ? `${c.path} (file)`
     : `${c.path}:${c.start_line != null ? `${c.start_line}–` : ""}${c.line}${c.side === "LEFT" ? " (old)" : ""}`;
 
-/**
- * "Post to GitHub…": the preview of a stored draft. Every change is saved locally as it is
- * made; Post sends only the stored draft, by its id.
- */
+/** Every edit is saved locally as made; Post sends only the stored draft, by its id. */
 export function PostButton({
   prId,
   onPosted,
@@ -211,7 +208,7 @@ export function PostButton({
 
 type CommentDraft = { id: number; account: string; commit: string; body: string; findings: number[] };
 
-/** Puts `text` on the clipboard from the click that asked for it; the hidden-textarea copy covers webviews without the async clipboard. */
+/** Call from the click handler; the hidden-textarea copy covers webviews without the async clipboard. */
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -226,7 +223,6 @@ async function copyText(text: string) {
   }
 }
 
-/** "Copy Markdown": the whole Review, or one Finding. Resolves to an error message, or null when copied. */
 export const copyMarkdown = (prId: string, finding?: number) =>
   invoke<string>("review_markdown", { id: prId, finding: finding ?? null })
     .then(copyText)
@@ -245,10 +241,7 @@ export function CopyMarkdownButton({ prId }: { prId: string }) {
   );
 }
 
-/**
- * "Post as comment": the preview of a stored PR-comment draft, for the whole Review or one
- * Finding. Edits are saved as made; Post sends only the stored draft, by its id.
- */
+/** Every edit is saved locally as made; Post sends only the stored draft, by its id. */
 export function CommentPreview({
   prId,
   finding,
@@ -321,7 +314,6 @@ export function CommentPreview({
   );
 }
 
-/** The header's "Post as comment…": the whole Review as one PR comment. */
 export function CommentButton({ prId, onPosted }: { prId: string; onPosted: () => void }) {
   const [open, setOpen] = useState(false);
   return (

@@ -1,6 +1,5 @@
-//! Local git sources for repos: the user's own clones, found under the Repos folders and linked
-//! by `origin`, or a blobless cache clone the app manages. Every git call goes through `git`,
-//! which turns hooks off and pins the settings that differ by OS.
+//! Every git call goes through `git`, which turns hooks off and pins the settings that
+//! differ by OS.
 
 use std::{
     fs,
@@ -9,12 +8,9 @@ use std::{
 
 use crate::{github::ACCOUNT_VARS, spawn::Spawner};
 
-/// How deep under a Repos folder a clone may sit (`root/a/b/clone` is the deepest).
 const SCAN_DEPTH: usize = 3;
 
-/// Runs git with `args` in `dir`: long paths on (Windows), no line-ending conversion, and
-/// hooks read from the app's empty hooks folder, so none run. With a token, git authenticates
-/// through gh as that account; without one, as gh's active account.
+/// The hooks folder is empty, so no repo hook runs.
 pub fn git(spawner: &Spawner, dir: &Path, args: &[&str], token: Option<&str>) -> Result<String, String> {
     let settings = settings(spawner);
     let all: Vec<&str> = settings.iter().map(String::as_str).chain(args.iter().copied()).collect();
@@ -36,7 +32,6 @@ pub fn git(spawner: &Spawner, dir: &Path, args: &[&str], token: Option<&str>) ->
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// The `-c` settings every git call starts with, the Doctor's `git --version` included.
 pub fn settings(spawner: &Spawner) -> Vec<String> {
     let hooks = hooks_path(spawner);
     ["core.longpaths=true", "core.autocrlf=false", &hooks, "credential.helper=", "credential.helper=!gh auth git-credential"]
@@ -49,8 +44,6 @@ fn hooks_path(spawner: &Spawner) -> String {
     format!("core.hooksPath={}", spawner.git_hooks.display())
 }
 
-/// A bare blobless clone of `url` at `path`: blobs are fetched when first read. It is built
-/// beside `path` and moved in only once complete, so a failed clone leaves nothing behind.
 pub fn cache_clone(spawner: &Spawner, url: &str, path: &Path, token: Option<&str>) -> Result<(), String> {
     let parent = path.parent().ok_or("a cache clone needs a parent folder")?;
     let partial = PathBuf::from(format!("{}.partial", path.display()));
@@ -67,8 +60,6 @@ pub fn cache_clone(spawner: &Spawner, url: &str, path: &Path, token: Option<&str
     fs::rename(&partial, path).map_err(|e| format!("move cache clone into {}: {e}", path.display()))
 }
 
-/// Every clone under `roots` (up to `SCAN_DEPTH` levels down) whose `origin` is on
-/// github.com, as (owner/name, path).
 pub fn find_clones(spawner: &Spawner, roots: &[PathBuf]) -> Vec<(String, PathBuf)> {
     let mut dirs = Vec::new();
     for root in roots {
@@ -98,7 +89,6 @@ fn walk(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// owner/name of the clone's `origin`, when it is a github.com repo.
 pub fn origin(spawner: &Spawner, dir: &Path) -> Option<String> {
     let url = git(spawner, dir, &["remote", "get-url", "origin"], None).ok()?;
     github_repo(url.trim())
@@ -116,10 +106,8 @@ fn github_repo(url: &str) -> Option<String> {
     }
 }
 
-/// Fetches PR `number`'s head and its base branch from `origin` into `refs/lgtm/<n>/head`
-/// and `/base` of `source`, then checks the head out, detached, in the worktree at `worktree`
-/// (made on first use). Only `refs/lgtm/` and the worktree change: no branch,
-/// remote-tracking ref, FETCH_HEAD, index or working tree of `source` is touched.
+/// `source` may be the user's own clone: only `refs/lgtm/` and the worktree may change, never
+/// a branch, remote-tracking ref, FETCH_HEAD, index or working tree.
 pub fn pr_worktree(
     spawner: &Spawner,
     source: &Path,
@@ -149,9 +137,7 @@ pub fn pr_worktree(
     Ok(())
 }
 
-/// Removes the lock files a git killed mid-checkout leaves in each PR worktree under `root`
-/// (`<owner>/<name>/<number>`), which would fail every later checkout. Only safe at launch,
-/// before any git of ours runs.
+/// Only safe at launch, before any git of ours runs.
 pub fn clear_stale_locks(root: &Path) {
     let dirs = |d: &Path| fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
     for worktree in dirs(root).iter().flat_map(|o| dirs(o)).flat_map(|n| dirs(&n)) {

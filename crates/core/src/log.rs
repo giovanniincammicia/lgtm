@@ -1,5 +1,4 @@
-//! Daily log files, kept 7 days. Callers log ids and process errors only: never review
-//! content or tokens.
+//! Callers log ids and process errors only: never review content or tokens.
 
 use std::{fs, io::Write, path::PathBuf};
 
@@ -15,7 +14,6 @@ pub struct Log {
 }
 
 impl Log {
-    /// Creates the dir and deletes day files older than the retention window.
     pub fn open(dir: PathBuf, clock: Clock) -> Result<Log, String> {
         fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
         let log = Log { dir, clock };
@@ -47,7 +45,6 @@ impl Log {
 
 const TOKEN_PREFIXES: &[&str] = &["github_pat_", "gho_", "ghp_", "ghu_", "ghs_", "ghr_"];
 
-/// Replaces anything shaped like a GitHub token with `[redacted]`.
 pub fn redact(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;

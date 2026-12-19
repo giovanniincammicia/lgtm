@@ -12,10 +12,8 @@ import { Hint } from "./Hints";
 type Project = { id: number; name: string; account: string; account_available: boolean };
 export type TriageIssue = Omit<Issue, "state"> & { updatedAt: string };
 export type TriageRepo = { name: string; clone: string | null };
-/** Triage (no label) first, then the labelled Lanes in order. */
 type IssuesView = { repos: TriageRepo[]; lanes: { title: string; label: string | null; issues: TriageIssue[] }[] };
 
-/** A Project's open Issues as a board of Lanes, Triage first. Loaded when opened, on focus and on Refresh; never polled. */
 export function IssuesPage() {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [project, setProject] = useState<number | null>(null);
@@ -24,9 +22,7 @@ export function IssuesPage() {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [focused, setFocused] = useState<string | null>(null);
-  // The repo picked in the sidebar; null shows them all.
   const [repo, setRepo] = useState<string | null>(null);
-  // The Project whose load is in flight.
   const inFlight = useRef<number | null>(null);
 
   useEffect(() => {
@@ -44,7 +40,6 @@ export function IssuesPage() {
       if (project === null || inFlight.current === project) return;
       inFlight.current = project;
       setLoading(true);
-      // A reply for a Project no longer shown is dropped.
       const mine = () => inFlight.current === project;
       invoke<IssuesView>("issues", { project })
         .then(
@@ -80,7 +75,6 @@ export function IssuesPage() {
   const lanes = repo === null ? allLanes : allLanes.map((l) => ({ ...l, issues: l.issues.filter((i) => same(i.repository.nameWithOwner, repo)) }));
   const countFor = (name: string) => allLanes.reduce((n, l) => n + l.issues.filter((i) => same(i.repository.nameWithOwner, name)).length, 0);
   const picked = repo === null ? undefined : view?.repos.find((r) => r.name === repo);
-  // Card ids (Issue urls) per lane in display order, what j/k/h/l walk.
   const ids = lanes.map((l) => l.issues.map((i) => i.url));
   const keys = useRef({ ids, focused, load });
   keys.current = { ids, focused, load };
@@ -93,7 +87,6 @@ export function IssuesPage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
       const el = e.target instanceof HTMLElement ? e.target : null;
-      // Keys belong to an open menu or dialog; Enter on a focused button presses it.
       if (el?.closest('[role="menu"], [role="dialog"]')) return;
       if (e.key === "Enter" && el?.closest("button")) return;
       const k = keys.current;
@@ -107,7 +100,6 @@ export function IssuesPage() {
         k: () => move("k"),
         h: () => move("h"),
         l: () => move("l"),
-        // Enter opens the focused card's peek, as a click on its title would.
         Enter: () => card?.querySelector<HTMLButtonElement>(".issue-chip")?.click(),
         o: () => k.focused && openUrl(k.focused),
         r: () => k.load(),
@@ -124,7 +116,6 @@ export function IssuesPage() {
 
   const own = (name: string) => (repo !== null && same(repo, name)) || (view?.repos.length === 1 && same(view.repos[0].name, name));
   const side = !!view && view.repos.length > 1;
-  // Whose triage action the header shows: the picked repo, or the only one.
   const target = picked ?? (view?.repos.length === 1 ? view.repos[0] : undefined);
 
   return (
@@ -200,13 +191,11 @@ export function IssuesPage() {
   );
 }
 
-/** What a repo needs before triage, or the button to start it. */
 function RepoAction({ r }: { r: TriageRepo }) {
   if (!r.clone) return <span className="muted">Link a clone first (Settings)</span>;
   return <TriageButton repo={r.name} label="Triage new" />;
 }
 
-/** Opens the user's own session prefilled to triage (Issue `issue`, or the repo's queue); reports how in `note`. */
 function openTriage(repo: string, issue: number | undefined, note: (s: string) => void) {
   note("Opening…");
   invoke<Launch>("triage", { repo, issue }).then(
@@ -224,10 +213,6 @@ function copyTriage(repo: string, issue: number | undefined, note: (s: string) =
     );
 }
 
-/**
- * One Issue card: title (opens the peek) and ref. Labels and age show in a popover
- * while it is hovered or focused; Triage and GitHub sit in the "⋯" menu.
- */
 function IssueCard({
   issue,
   refText,
@@ -306,7 +291,6 @@ function IssueCard({
   );
 }
 
-/** Opens the user's own session prefilled to triage the repo's queue, with "Copy command" always beside it. */
 function TriageButton({ repo, label }: { repo: string; label: string }) {
   const [note, setNote] = useState<string | null>(null);
   const open = () => openTriage(repo, undefined, setNote);

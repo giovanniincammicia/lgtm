@@ -1,6 +1,3 @@
-//! Stale: a Review whose PR (or Stack parent) got new pushes since its Run, which never
-//! re-runs on its own; and viewed marks, which clear when a Run reviews a new head.
-
 mod support;
 
 use lgtm_core::{App, RowReview};
@@ -13,7 +10,6 @@ use support::{
 const INIT: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"models":[{"value":"opus","resolvedModel":"claude-opus-5-5","displayName":"Opus","supportedEffortLevels":["low","medium","high"]}]}}}
 "#;
 
-/// PR #6 (`parent` on main) and PR #7 (`feature` on `parent`), a chain Stack on acme/web.
 fn stack() -> (Harness, Remote, App) {
     let h = Harness::new();
     let r = Remote::new(&h);
@@ -36,7 +32,6 @@ fn stack() -> (Harness, Remote, App) {
     (h, r, app)
 }
 
-/// Polls the Inbox, whose data carries each branch's current head as the remote has it.
 fn poll(h: &Harness, r: &Remote, app: &App) {
     let head = |b: &str| git(&r.work, &["rev-parse", b]);
     let mut parent = pr_node(6, "main", "parent");
@@ -54,7 +49,6 @@ fn poll(h: &Harness, r: &Remote, app: &App) {
     app.poll_inbox().unwrap();
 }
 
-/// The review state PR `id`'s Inbox row shows.
 fn row(app: &App, id: &str) -> RowReview {
     let inbox = app.inbox().unwrap();
     let pr = inbox.projects.iter().flat_map(|p| &p.groups).flat_map(|g| &g.prs).find(|p| p.id == id).unwrap();
@@ -111,7 +105,6 @@ fn viewed_marks_clear_when_a_run_reviews_a_new_head() {
 
     push(&r, "feature", "g.rs");
     poll(&h, &r, &app);
-    // The Stale Review still shows the head it reviewed, marks and all.
     assert_eq!(app.viewed_files("PR_7", &old).unwrap(), ["f.rs"]);
 
     app.run_review("PR_7", Some("opus"), None).unwrap();

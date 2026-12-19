@@ -10,7 +10,6 @@ use lgtm_core::{App, Noise, PrDiff};
 use serde_json::{Value, json};
 use support::Harness;
 
-/// Runs the real git for test setup (never through the app's PATH).
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .args(["-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"])
@@ -22,8 +21,6 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
-/// A GitHub-like repo for acme/web: a working repo at `work/acme/web` whose branches the test
-/// commits on, pushed to the bare remote the app clones from.
 struct Remote {
     work: PathBuf,
     bare: PathBuf,
@@ -50,7 +47,6 @@ impl Remote {
         git(&self.work, &["checkout", "-q", "-B", branch, from]);
     }
 
-    /// Writes `files` (path, contents; None deletes) and commits them on the current branch.
     fn commit(&self, files: &[(&str, Option<&str>)]) {
         for (path, contents) in files {
             let p = self.work.join(path);
@@ -66,7 +62,6 @@ impl Remote {
         git(&self.work, &["commit", "-qm", "change"]);
     }
 
-    /// Pushes every branch, and `branch` as PR `number`'s `refs/pull/<n>/head` like GitHub does.
     fn push_pr(&self, number: u64, branch: &str) {
         git(&self.work, &["push", "-q", "-f", "origin", "--all"]);
         git(&self.work, &["push", "-q", "-f", "origin", &format!("{branch}:refs/pull/{number}/head")]);
@@ -91,7 +86,6 @@ fn pr_node(n: u64, base: &str, head: &str) -> Value {
     })
 }
 
-/// alice's Work Project holds acme/web, and her Inbox search returns `prs` (number, base, head).
 fn app_with_prs(h: &Harness, prs: &[(u64, &str, &str)]) -> App {
     h.gh_accounts(&[("alice", true)]);
     h.gh_fixture("reach", "api repos/acme/web ", "acme/web\n");
@@ -107,7 +101,6 @@ fn app_with_prs(h: &Harness, prs: &[(u64, &str, &str)]) -> App {
     app
 }
 
-/// (path, additions, deletions) per file shown.
 fn files(d: &PrDiff) -> Vec<(&str, u64, u64)> {
     d.files.iter().map(|f| (f.path.as_str(), f.additions, f.deletions)).collect()
 }
@@ -193,7 +186,6 @@ fn lines(f: impl Fn(u32) -> String, extra: &str) -> String {
     (1..=20).map(|i| f(i) + "\n").collect::<String>() + extra
 }
 
-/// (file, old start, new start, additions, deletions) per Change.
 fn changes(d: &PrDiff) -> Vec<(&str, u64, u64, u64, u64)> {
     d.changes.iter().map(|c| (c.file.as_str(), c.old_start, c.new_start, c.additions, c.deletions)).collect()
 }
@@ -283,7 +275,6 @@ fn a_stacked_pr_diffs_against_its_parent_branch() {
     assert_eq!(files(&app.pr_diff("PR_1").unwrap()), [("b.txt", 1, 0)]);
 }
 
-/// Branches, remote-tracking refs, HEAD, FETCH_HEAD, index and working tree of a clone.
 fn clone_state(dir: &Path) -> String {
     let refs = git(dir, &["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes", "refs/tags"]);
     let fetch_head = fs::read_to_string(dir.join(".git/FETCH_HEAD")).unwrap_or_default();
@@ -302,7 +293,6 @@ fn a_linked_clone_only_gains_lgtm_refs_and_a_worktree() {
     r.branch_from("feature", "main");
     r.commit(&[("a.txt", Some("a2\n"))]);
     r.push_pr(3, "feature");
-    // My clone: on its own branch, with staged, unstaged and untracked work.
     let mine = h.home().join("Projects/web");
     git(h.root.path(), &["clone", "-q", r.bare.to_str().unwrap(), mine.to_str().unwrap()]);
     git(&mine, &["checkout", "-q", "-b", "my-work"]);

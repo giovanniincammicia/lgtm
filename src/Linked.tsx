@@ -9,11 +9,10 @@ export type Issue = { number: number; title: string; state: string; url: string;
 export type Peek ={ number: number; title: string; state: string; url: string; labels: Label[]; assignees: string[]; body: string; more: boolean };
 
 export const openUrl = (url: string) => invoke("open_url", { url }).catch(() => {});
-/** The repo page on the PR's own host, so GitHub Enterprise links stay on it. */
+/** On the PR's own host, so GitHub Enterprise links stay on it. */
 export const repoUrl = (pr: { url: string; repository: { nameWithOwner: string } }) =>
   `${new URL(pr.url).origin}/${pr.repository.nameWithOwner}`;
 
-/** "↑ #n / ↓ #m" above the title; Shift+K to the parent, Shift+J to the first child. */
 export function StackNav({ prId, onOpen }: { prId: string; onOpen: (pr: OpenPr) => void }) {
   const [line, setLine] = useState<StackLine | null>(null);
   useEffect(() => {
@@ -28,7 +27,6 @@ export function StackNav({ prId, onOpen }: { prId: string; onOpen: (pr: OpenPr) 
     };
   }, [prId]);
 
-  // A PR outside the Inbox has no workspace here: it opens on GitHub.
   const go = (l: StackLink) => (l.pr ? onOpen(l.pr) : openUrl(l.url));
   const goRef = useRef({ line, go });
   goRef.current = { line, go };
@@ -74,7 +72,6 @@ export function StackNav({ prId, onOpen }: { prId: string; onOpen: (pr: OpenPr) 
   );
 }
 
-/** "Closes #n · title" chips for the Issues the PR is meant to close, each with a peek. */
 export function IssueChips({ prId, repo }: { prId: string; repo: string }) {
   const [issues, setIssues] = useState<Issue[]>([]);
   useEffect(() => {
@@ -110,10 +107,6 @@ function IssueChip({ prId, issue, own }: { prId: string; issue: Issue; own: bool
   );
 }
 
-/**
- * A chip that opens the Issue peek; `load` fetches the body on first open. `children` add
- * actions next to "Open on GitHub".
- */
 export function IssuePeek({
   issue,
   chip,
@@ -128,7 +121,6 @@ export function IssuePeek({
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  // undefined until the peek first opens: the body is fetched only then.
   const [peek, setPeek] = useState<Peek | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLSpanElement>(null);

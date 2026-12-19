@@ -1,21 +1,17 @@
-// Third-party licences.
-//   node scripts/licenses.mjs check     fail if a shipped npm package has a licence off the allow-list
-//   node scripts/licenses.mjs generate  write dist/THIRD-PARTY-LICENSES (Rust via cargo-about, npm via pnpm)
-// The Rust gate is `cargo deny check licenses` (deny.toml); keep the two allow-lists in step.
+// Keep ALLOWED in step with deny.toml, the Rust gate.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The licence audit (issue #64): permissive, plus MPL-2.0 (file-level, used unmodified),
+// Permissive, plus MPL-2.0 (file-level, used unmodified),
 // Unicode-3.0 (ICU4X), OFL-1.1 (bundled fonts) and LLVM-exception (target-lexicon, build-only).
 const ALLOWED = new Set(
   ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "0BSD", "Unlicense",
     "Unicode-3.0", "MPL-2.0", "OFL-1.1"].map((l) => l.toLowerCase()),
 );
 
-// Dual-licensed dependencies and the licence we take; files for the other licence are left out.
 const CHOICES = [
   { name: "dompurify", offered: "MPL-2.0 OR Apache-2.0", taken: "Apache-2.0", skip: ["LICENSE-MPL"] },
   { name: "r-efi", offered: "MIT OR Apache-2.0 OR LGPL-2.1-or-later", taken: "MIT", skip: [] },
@@ -23,20 +19,17 @@ const CHOICES = [
 
 const RULE = "-".repeat(78);
 
-/** True when an SPDX expression (OR / AND, optional parentheses) is satisfiable from the allow-list. */
 export function isAllowed(expr) {
   const alts = expr.replace(/[()]/g, "").trim().toLowerCase().split(/\s+or\s+/);
   return alts.some((alt) => alt.split(/\s+and\s+/).every((id) => ALLOWED.has(id.trim())));
 }
 
-/** Offending packages in a `pnpm licenses list --json` export, as "name@versions (licence)". */
 export function disallowed(list) {
   return Object.entries(list)
     .filter(([licence]) => !isAllowed(licence))
     .flatMap(([licence, pkgs]) => pkgs.map((p) => `${p.name}@${p.versions.join(",")} (${licence})`));
 }
 
-/** The Rust half, from `cargo about generate --format json`: one block per licence. */
 export function renderRust(about) {
   return about.licenses
     .map((l) => {
@@ -48,7 +41,6 @@ export function renderRust(about) {
     .join("\n");
 }
 
-/** The npm half: each shipped package with its own licence and notice files. */
 function renderNpm(list) {
   const pkgs = Object.entries(list)
     .flatMap(([licence, ps]) => ps.map((p) => ({ ...p, licence })))

@@ -20,32 +20,25 @@ export type Pr = {
   changedFiles: number;
   statusCheckRollup: { state: string } | null;
   size: "S" | "M" | "L" | null;
-  /** None reads "Not reviewed". */
   review: RowReview | null;
 };
 
 export type RowReview = {
   state: "queued" | "running" | "reviewed";
-  /** The queued or running Run (what Cancel and Stop act on), else the Run shown. */
   run: number;
   impact: Impact | null;
   impactReason: string | null;
   mergeConfidence: number | null;
-  /** Open, unresolved must-fix Findings of the Run shown (manual ones included). */
   mustFix: number;
-  /** The Run shown ended Incomplete. */
   incomplete: boolean;
-  /** The PR's head moved since the Run shown. */
   stale: boolean;
-  /** A Stack child's parent (this number) moved since the Run shown saw it. */
   staleParent: number | null;
-  /** An automatic queued Run held by the subscription guard: when the 5-hour window resets (Unix seconds). */
+  /** Unix seconds: when the subscription's 5-hour window resets. */
   waitingUntil: number | null;
 };
 
 type FailingCheck = { name: string; url: string | null };
 
-/** Substring match on title, repo, author and `#number`. */
 export function matches(pr: Pr, query: string): boolean {
   const q = query.trim().toLowerCase();
   const text = `${pr.title} ${pr.repository.nameWithOwner} ${pr.author?.login ?? ""} #${pr.number}`;
@@ -62,12 +55,6 @@ const CI: Record<string, string> = {
 
 const files = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
 
-/**
- * One Inbox card: title, meta line (number, repo, author, age) and the verdict line.
- * Details show in a popover while it is hovered or focused; actions sit in the "⋯" menu.
- * `onReview` queues a Review, or cancels or stops the PR's queued or running one; with
- * `now`, it starts a Review the subscription guard holds anyway.
- */
 export function PrCard({
   pr,
   chip,
@@ -81,14 +68,12 @@ export function PrCard({
   onDeleted,
 }: {
   pr: Pr;
-  /** The Mine lane's sub-state, which is GitHub's state of the PR. */
   chip?: string;
   depth?: number;
   now: number;
   focused: boolean;
   onFocus: () => void;
   onReview?: (pr: Pr, now?: boolean) => void;
-  /** Why a Review can't start now (from `useClaudeDown`); cancelling and stopping still work. */
   claudeDown?: string | null;
   onOpen?: (pr: Pr) => void;
   onDeleted?: () => void;
@@ -106,7 +91,6 @@ export function PrCard({
   const review =
     r?.state === "queued" ? "Cancel queued review" : r?.state === "running" ? "Stop review" : r ? "Re-run review" : "Review";
 
-  // Failing checks are fetched the first time the details open.
   useEffect(() => {
     if (!open || !ciFailed || checks !== null) return;
     setChecks("Loading…");
@@ -163,7 +147,6 @@ export function PrCard({
             Open on GitHub
           </Item>
           <Item onClick={() => openUrl(repoUrl(pr))}>Open the repo on GitHub</Item>
-          {/* Only a Review no Run is working on can be deleted. */}
           {r?.state === "reviewed" && (
             <>
               <Sep />

@@ -1,11 +1,5 @@
-//! The diagram checks that still find something after `sanitize`: document completeness, CSS
-//! references, the accessible-SVG contract, viewBox extent and text fit. Ported from
-//! diagram-design's `scripts/self_check.py` at the commit in `diagram-design/UPSTREAM` (MIT, see
-//! `diagram-design/LICENSE`); its unsafe-markup, reference, script and motion checks are left out
-//! because `sanitize` already strips everything they look for.
-//!
-//! Like the script, it reads the document as a stream of tags (the html5ever tokenizer standing
-//! in for Python's `HTMLParser`), not as a tree, so the messages match upstream's.
+//! Port of `scripts/self_check.py` at the commit in `diagram-design/UPSTREAM`, read as a tag stream so messages
+//! match upstream's. Its unsafe-markup, reference, script and motion checks are left out: `sanitize` strips all they find.
 
 use std::{
     cell::RefCell,
@@ -86,7 +80,6 @@ static LETTER_SPACING: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^({NUM})
 static WHITESPACE: LazyLock<Regex> = LazyLock::new(|| re(r"\s+"));
 static MARK: LazyLock<Regex> = LazyLock::new(|| re(r"^[\p{Mn}\p{Me}]$"));
 
-/// Every problem with a whole diagram document; empty when it passes.
 pub fn check(source: &str) -> Vec<String> {
     let events = tokenize(source);
     let mut errors = Vec::new();
@@ -99,8 +92,6 @@ pub fn check(source: &str) -> Vec<String> {
     check_text_fit(source, &events, &css_subjects, &mut errors);
     errors
 }
-
-// ---- Tokens ----------------------------------------------------------------------------------
 
 type Attrs = Vec<(String, String)>;
 
@@ -170,8 +161,6 @@ fn tokenize(source: &str) -> Vec<Ev> {
     tokenizer.sink.0.take()
 }
 
-// ---- Document completeness -------------------------------------------------------------------
-
 /// True when the last markup in the document is `</html>`; trailing comments are allowed.
 fn ends_with_shell_close(source: &str) -> bool {
     let mut tail = source.trim_end();
@@ -184,7 +173,6 @@ fn ends_with_shell_close(source: &str) -> bool {
     SHELL_CLOSE.is_match(tail)
 }
 
-/// Reject a document that is not whole: truncation, mojibake, unbalanced markup.
 fn check_document_completeness(source: &str, events: &[Ev], errors: &mut Vec<String>) {
     if !ends_with_shell_close(source) {
         errors.push("document does not end with </html>; the file looks truncated".into());
@@ -227,8 +215,6 @@ fn check_document_completeness(source: &str, events: &[Ev], errors: &mut Vec<Str
         }
     }
 }
-
-// ---- CSS references and accessible SVG -------------------------------------------------------
 
 #[derive(Default)]
 struct Named {
@@ -398,9 +384,6 @@ fn check_svgs(doc: &Document, errors: &mut Vec<String>) {
     }
 }
 
-// ---- Geometry shared by the viewBox and text-fit checks --------------------------------------
-
-/// Tag, classes, IDs and attribute names a selector's last compound requires.
 struct Subject {
     tag: String,
     classes: HashSet<String>,
@@ -436,9 +419,8 @@ fn selector_subjects(selector: &str) -> Vec<Subject> {
     subjects
 }
 
-/// Selector subjects of stylesheet rules that declare a property `declares` accepts. Matching
-/// keeps only the last compound and drops pseudo-classes, so it can match more elements than the
-/// browser does; that only skips checks, it never adds a finding.
+/// Matches only the last compound, without pseudo-classes: over-matching only skips checks,
+/// it never adds a finding.
 fn rule_subjects(source: &str, declares: impl Fn(&str) -> bool) -> Vec<Subject> {
     let styles: Vec<&str> = STYLE_ELEMENT.captures_iter(source).map(|c| c.get(1).unwrap().as_str()).collect();
     let sheet = CSS_COMMENT.replace_all(&styles.join("\n"), "").into_owned();
@@ -507,7 +489,6 @@ fn painted_points(tag: &str, attrs: &Attrs) -> Vec<(f64, f64)> {
     }
 }
 
-/// Offset of an element in viewBox units, or None when its paint is not static.
 fn child_offset(tag: &str, attrs: &Attrs, parent: Option<(f64, f64)>, css: &[Subject]) -> Option<(f64, f64)> {
     let parent = parent?;
     let attr = |name| get(attrs, name).map(|v| v.trim().to_lowercase());
@@ -529,11 +510,9 @@ fn child_offset(tag: &str, attrs: &Attrs, parent: Option<(f64, f64)>, css: &[Sub
     Some((parent.0 + c[1].parse::<f64>().ok()?, parent.1 + dy))
 }
 
-/// The open elements of the current top-level SVG, as (tag, frame).
 struct Frames<T>(Vec<(String, T)>);
 
 impl<T> Frames<T> {
-    /// Pops through the innermost open `tag`, if any.
     fn close(&mut self, tag: &str) {
         if let Some(i) = self.0.iter().rposition(|(t, _)| t == tag) {
             self.0.truncate(i);
@@ -541,10 +520,7 @@ impl<T> Frames<T> {
     }
 }
 
-// ---- viewBox extent --------------------------------------------------------------------------
-
 fn check_viewbox(events: &[Ev], css: &[Subject], errors: &mut Vec<String>) {
-    // (svg attrs, painted points with the element that paints them)
     let mut svgs: Vec<(&Attrs, Vec<(f64, f64, String)>)> = Vec::new();
     let mut frames = Frames::<Option<(f64, f64)>>(Vec::new());
     for event in events {
@@ -612,8 +588,6 @@ fn check_viewbox(events: &[Ev], css: &[Subject], errors: &mut Vec<String>) {
     }
 }
 
-// ---- Text fit --------------------------------------------------------------------------------
-
 type Style = HashMap<String, String>;
 
 struct Rect {
@@ -621,7 +595,6 @@ struct Rect {
     y0: f64,
     x1: f64,
     y1: f64,
-    /// None when its fill can't be read statically.
     fill: Option<String>,
     stroked: bool,
 }
@@ -637,7 +610,6 @@ struct Line {
     y: f64,
     anchor: String,
     runs: Vec<(String, Style)>,
-    /// How many rects were painted before it.
     rects: usize,
 }
 
@@ -703,7 +675,6 @@ fn inline_text_style(attrs: &Attrs) -> Style {
     values
 }
 
-/// True for an opacity or colour that paints nothing; None when it can't be read.
 fn zero_alpha(value: &str) -> Option<bool> {
     let value = value.trim().to_lowercase();
     if value == "none" || value == "transparent" {
@@ -734,7 +705,6 @@ fn is_mark(c: char) -> bool {
     MARK.is_match(c.encode_utf8(&mut buf))
 }
 
-/// Text advance in em under the style-guide width budget.
 fn text_advance(text: &str, mono: bool) -> f64 {
     let narrow = if mono { MONO_ADVANCE } else { SANS_ADVANCE };
     // shortcut: double display width stands in for East Asian Width W/F; differs only on rare symbols.
@@ -745,7 +715,6 @@ fn font_size_px(style: &Style) -> Option<f64> {
     FONT_SIZE.captures(style.get("font-size").map_or("", String::as_str)).and_then(|c| c[1].parse().ok())
 }
 
-/// Estimated width in px of one run, or None when its style can't be read statically.
 fn text_run_width(text: &str, style: &Style) -> Option<f64> {
     let size = font_size_px(style)?;
     let spacing = style.get("letter-spacing").map_or("normal", String::as_str).trim().to_lowercase();
@@ -893,12 +862,8 @@ impl<'a> TextFit<'a> {
     }
 }
 
-/// Flag text whose budgeted width runs past the rect it sits in.
-///
-/// A line's box is the smallest rect painted before it that contains the line's anchor point; a
-/// rect whose opacity, fill and stroke draw nothing is no box. Text with no such rect, text on a
-/// paper-coloured mask, bidi, vertical or space-preserving text, and text whose size, spacing,
-/// layout or position CSS can change are not checked.
+/// A line's box is the smallest rect painted before it that contains its anchor; text that CSS can
+/// move, bidi, vertical, space-preserving or on a paper mask is not checked.
 fn check_text_fit(source: &str, events: &[Ev], css: &[Subject], errors: &mut Vec<String>) {
     let mut fit = TextFit {
         css,
@@ -963,8 +928,6 @@ fn check_text_fit(source: &str, events: &[Ev], css: &[Subject], errors: &mut Vec
     }
 }
 
-// ---- lgtm's skin (not upstream) --------------------------------------------------------------
-
 /// Smallest text in px: one viewBox unit renders as one CSS px at 100% zoom.
 const SKIN_MIN_FONT_PX: f64 = 12.0;
 const COLOUR_ONLY: [&str; 6] = ["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color"];
@@ -976,8 +939,8 @@ static CSS_DECLARATION: LazyLock<Regex> = LazyLock::new(|| re(r"([\w-]+)\s*:\s*(
 static SKIN_FONT_SIZE: LazyLock<Regex> =
     LazyLock::new(|| re(&format!(r"(?i)^\s*({NUM})\s*(px|pt|r?em)?\s*(?:!important)?\s*$")));
 
-/// What breaks lgtm's skin: a colour that isn't a theme token (the app supplies light and dark
-/// values, so a literal one wouldn't follow the theme) and text below the 12px floor.
+/// Colours must be theme tokens: the app supplies light and dark values, so a literal wouldn't
+/// follow the theme.
 pub fn check_skin(source: &str) -> Vec<String> {
     let mut errors = Vec::new();
     let mut declaration = |at: &str, property: &str, value: &str| {
@@ -1017,7 +980,7 @@ pub fn check_skin(source: &str) -> Vec<String> {
     errors
 }
 
-/// A colour written as a value rather than as a theme token. `property` and `value` lowercased.
+/// `property` and `value` must be lowercased.
 fn literal_colour(property: &str, value: &str) -> bool {
     if !COLOUR_CARRIERS.iter().any(|c| property.contains(c)) {
         return false;
@@ -1032,7 +995,6 @@ fn literal_colour(property: &str, value: &str) -> bool {
             && !["var(", "color-mix(", "url("].iter().any(|p| value.starts_with(p)))
 }
 
-/// A font size in px; None for relative or computed ones (`%`, `calc()`, `clamp()`).
 fn font_px(value: &str) -> Option<f64> {
     let c = SKIN_FONT_SIZE.captures(value)?;
     let n: f64 = c[1].parse().ok()?;
@@ -1043,8 +1005,6 @@ fn font_px(value: &str) -> Option<f64> {
         _ => 1.0,
     }))
 }
-
-// ---- Python formatting -----------------------------------------------------------------------
 
 /// Python's `{:g}`: six significant digits, no trailing zeros.
 // shortcut: no exponent form (|v| >= 1e6 or < 1e-4), which diagram coordinates never reach.
@@ -1107,12 +1067,10 @@ mod tests {
         assert!(errors.is_empty(), "{label}: expected a pass, got {errors:?}");
     }
 
-    /// The static example plus a stylesheet rule and markup at the end of its SVG.
     fn styled(rule: &str, markup: &str) -> String {
         mutate("</style>", &format!("{rule}</style>")).replacen("</svg>", &format!("{markup}</svg>"), 1)
     }
 
-    /// The static example with `root` attributes on its SVG and `body` at its end.
     fn fit_svg(body: &str, root: &str) -> String {
         let open = "aria-labelledby=\"architecture-title architecture-desc\">";
         mutate(open, &format!("aria-labelledby=\"architecture-title architecture-desc\"{root}>"))

@@ -1,6 +1,4 @@
 #!/bin/sh
-# Builds lgtm from source and installs it for the current user:
-# the binary in ~/.local/bin, a launcher entry in ~/.local/share/applications.
 set -eu
 cd "$(dirname "$0")"
 

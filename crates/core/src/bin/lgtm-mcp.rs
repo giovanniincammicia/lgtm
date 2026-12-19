@@ -1,5 +1,4 @@
-//! The stdio MCP relay `claude` spawns in tests (the app binary does the same with
-//! `--mcp-relay <socket>`).
+//! Spawned by `claude` in tests only; the app binary relays via `--mcp-relay <socket>`.
 
 fn main() {
     let Some(path) = std::env::args().nth(1) else {

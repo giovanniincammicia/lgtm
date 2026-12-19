@@ -4,12 +4,10 @@ import { openSettings } from "./RepoSetup";
 
 type HintName = "inbox" | "issues" | "review" | "chat";
 
-// Read once per page load, however many hints mount; "Show hints again" clears it.
 let dismissed: Promise<Set<string>> | null = null;
 const load = () => (dismissed ??= invoke<string[]>("dismissed_hints").then((h) => new Set(h), () => new Set(HINT_NAMES)));
 const HINT_NAMES: HintName[] = ["inbox", "issues", "review", "chat"];
 
-/** A one-time hint for a place in the app; "Got it" hides it for good. */
 export function Hint({ name, children }: { name: HintName; children: ReactNode }) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -29,7 +27,6 @@ export function Hint({ name, children }: { name: HintName; children: ReactNode }
     <div className="setup-notice hint" role="note">
       <ul>
         <li>
-          {/* Decorative: role="note" and the text already say what this is. */}
           <svg className="hint-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
             <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
             <path d="M8 7.25v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -45,10 +42,6 @@ export function Hint({ name, children }: { name: HintName; children: ReactNode }
   );
 }
 
-/**
- * The one-time Inbox notice once two or more repos exist and none is in a Project. Create a
- * Project opens the new-Project dialog with those repos ticked; either button ends it for good.
- */
 export function FirstProjectNotice({ refresh }: { refresh?: unknown }) {
   const [repos, setRepos] = useState<string[]>([]);
   useEffect(() => {
@@ -94,7 +87,6 @@ const PLACES: [string, ReactNode][] = [
   ["Settings", "Repos and Projects, Auto-review, models, prompts, and Doctor for when a tool stops working."],
 ];
 
-/** The "How lgtm works" page: shown right after setup, and behind the ? in the top bar. */
 export function HowItWorks({ onDone, doneLabel = "Go to the Inbox" }: { onDone: () => void; doneLabel?: string }) {
   const [reset, setReset] = useState<string | null>(null);
   const showAgain = () =>

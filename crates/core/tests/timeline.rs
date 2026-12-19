@@ -1,6 +1,3 @@
-//! The workspace's Run timeline: which Run the Review shows, earlier Runs viewed read-only
-//! with the diff they reviewed, and a failed re-run that leaves the last good Review on screen.
-
 mod support;
 
 use lgtm_core::{App, RunState};
@@ -13,7 +10,6 @@ use support::{
 const INIT: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"models":[{"value":"opus","resolvedModel":"claude-opus-5-5","displayName":"Opus","supportedEffortLevels":["low","medium","high"]}]}}}
 "#;
 
-/// PR #7 on acme/web: `feature` edits b.rs and adds a.rs.
 fn pr7() -> (Harness, Remote, App) {
     let h = Harness::new();
     let r = Remote::new(&h);
@@ -35,7 +31,6 @@ fn section(title: &str) -> Value {
     call("add_section", json!({"title": title, "kind": "logic", "explanation": "x", "impact": "green", "impact_reason": "x"}))
 }
 
-/// Runs a Review whose agent finalizes a whole Review titled `title`; returns the Run id.
 fn complete(h: &Harness, app: &App, title: &str) -> i64 {
     let mut steps = vec![section(title), section("Other")];
     for c in app.pr_diff("PR_7").unwrap().changes {

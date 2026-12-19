@@ -1,6 +1,4 @@
-//! Posting a Review: the stored draft the preview shows and edits, and what a post leaves
-//! behind (Posted badges). The GitHub calls themselves are made by `App::post_review`, only
-//! from a stored draft.
+//! GitHub is called only from a stored draft, by `App::post_review`.
 
 use std::collections::HashMap;
 
@@ -12,49 +10,37 @@ use crate::review::{self, Finding, Review};
 
 const VERDICTS: &[&str] = &["COMMENT", "APPROVE", "REQUEST_CHANGES"];
 
-/// The preview: exactly what GitHub would receive, plus what the user decides on.
+/// Exactly what GitHub would receive, plus what the user decides on.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PostDraft {
     pub id: i64,
-    /// The account that posts (the Project's).
     pub account: String,
-    /// The reviewed commit the review is pinned to.
     pub commit: String,
     /// The PR is the posting account's own: only COMMENT is allowed.
     pub own_pr: bool,
-    /// COMMENT, APPROVE or REQUEST_CHANGES.
     pub verdict: String,
     /// The user's own words; never the AI summary.
     pub body: String,
-    /// Every open, non-Ignored, unposted, unresolved Finding.
     pub comments: Vec<DraftComment>,
-    /// The PR's head is no longer the reviewed commit.
     pub head_moved: bool,
-    /// Commits pushed since the reviewed one, when GitHub could count them.
     pub new_commits: Option<u64>,
     /// A pending review a failed post of this draft left on GitHub: the only one
     /// "Delete pending review" may delete.
     pub pending_review: Option<String>,
 }
 
-/// One checklist line: the inline (or, without a line, file-level) comment a Finding becomes.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DraftComment {
     pub finding: i64,
     pub title: String,
     pub path: String,
-    /// LEFT (the base's lines) or RIGHT (the PR's); None for a file-level comment.
     pub side: Option<String>,
-    /// Set for a range of more than one line.
     pub start_line: Option<i64>,
-    /// None for a file-level comment.
     pub line: Option<i64>,
-    /// What GitHub receives as the comment.
     pub text: String,
     pub ticked: bool,
 }
 
-/// The preview as the user left it.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DraftEdit {
     pub verdict: String,
@@ -63,7 +49,6 @@ pub struct DraftEdit {
     pub comments: Vec<(i64, String, bool)>,
 }
 
-/// The user's change to one checklist line.
 #[derive(Serialize, Deserialize)]
 struct Stored {
     /// None: the text made from the Finding.
@@ -75,9 +60,8 @@ fn err(e: rusqlite::Error) -> String {
     e.to_string()
 }
 
-/// The Finding as a comment. Proposed code is a one-click suggestion only when the anchored
-/// new-side lines all sit inside one of the Review's Changes (lines the PR added, so GitHub
-/// can apply it over exactly them); anywhere else it is a plain code block.
+/// Proposed code is a suggestion only inside one of the Review's Changes, so GitHub can apply
+/// it over exactly those lines; anywhere else it is a plain code block.
 fn default_text(f: &Finding, review: &Review) -> String {
     let text = format!("**{}**\n\n{}\n\n{}", f.title, label(f), f.why);
     let Some(code) = &f.proposed_code else { return text };
@@ -94,8 +78,8 @@ fn default_text(f: &Finding, review: &Review) -> String {
     format!("{text}\n\n{fence}{}\n{}\n{fence}", if lines { "suggestion" } else { "" }, code.trim_end_matches('\n'))
 }
 
-/// Whether every line of `a` sits in a hunk of the Review's diff (its Changes plus the 3 lines
-/// of context git and GitHub show around each), the only lines GitHub takes an inline comment on.
+/// Hunks include the 3 context lines git and GitHub show: the only lines GitHub takes an
+/// inline comment on.
 fn in_diff(a: &review::Anchor, review: &Review) -> bool {
     let (Some(side), Some(end)) = (a.side.as_deref(), a.end_line) else { return false };
     let changes: Vec<_> = review.sections.iter().flat_map(|s| &s.changes).chain(&review.unexplained).filter(|c| c.file == a.file).collect();
@@ -107,7 +91,6 @@ fn in_diff(a: &review::Anchor, review: &Review) -> bool {
     })
 }
 
-/// "_Must fix · 90% confidence_": how sure and how serious, under a Finding's title.
 fn label(f: &Finding) -> String {
     let kind = match f.severity.as_deref() {
         Some("must_fix") => "Must fix",
@@ -117,14 +100,12 @@ fn label(f: &Finding) -> String {
     format!("_{kind} · {}% confidence_", (f.confidence * 100.0).round())
 }
 
-/// `pr`'s Review as shown now, and the commit a post about it is made against.
 fn to_post(conn: &Connection, pr: &str) -> Result<(Review, String), String> {
     let review = review::load(conn, pr)?.ok_or("This PR has no Review to post.")?;
     let commit = review.run.head_sha.clone().ok_or("The Review has no commit to post against.")?;
     Ok((review, commit))
 }
 
-/// The PR node id of draft `id`.
 pub fn pr_of(conn: &Connection, id: i64) -> Result<String, String> {
     conn.query_row(
         "SELECT pr_id FROM reviews JOIN post_drafts d ON d.review_id = reviews.id WHERE d.id = ?1",
@@ -136,7 +117,6 @@ pub fn pr_of(conn: &Connection, id: i64) -> Result<String, String> {
     .ok_or_else(|| format!("There is no draft {id}; open the preview again."))
 }
 
-/// `pr`'s review draft, made on first use, against its Review as shown now.
 pub fn draft(conn: &Connection, pr: &str, account: &str, own_pr: bool) -> Result<PostDraft, String> {
     let (review, commit) = to_post(conn, pr)?;
     conn.execute("INSERT OR IGNORE INTO post_drafts (review_id) SELECT id FROM reviews WHERE pr_id = ?1", [pr])
@@ -198,7 +178,6 @@ pub fn draft(conn: &Connection, pr: &str, account: &str, own_pr: bool) -> Result
     })
 }
 
-/// Stores the preview as the user left it.
 pub fn save(conn: &Connection, id: i64, e: &DraftEdit, own_pr: bool) -> Result<(), String> {
     if !VERDICTS.contains(&e.verdict.as_str()) {
         return Err(format!("{:?} is not a verdict: COMMENT, APPROVE or REQUEST_CHANGES.", e.verdict));
@@ -226,7 +205,6 @@ pub fn save(conn: &Connection, id: i64, e: &DraftEdit, own_pr: bool) -> Result<(
     Ok(())
 }
 
-/// Refuses what GitHub would reject, before GitHub is asked anything.
 pub fn check(d: &PostDraft) -> Result<(), String> {
     if d.own_pr && d.verdict != "COMMENT" {
         return Err("On your own PR you can only comment.".into());
@@ -241,7 +219,6 @@ pub fn check(d: &PostDraft) -> Result<(), String> {
     Ok(())
 }
 
-/// The inline threads of `d`'s ticked line comments, as `addPullRequestReview` takes them.
 pub fn threads(d: &PostDraft) -> Vec<Value> {
     d.comments
         .iter()
@@ -257,19 +234,16 @@ pub fn threads(d: &PostDraft) -> Vec<Value> {
         .collect()
 }
 
-/// Records the review GitHub created for draft `id` and has not submitted yet.
 pub fn set_pending(conn: &Connection, id: i64, review: Option<&str>) -> Result<(), String> {
     conn.execute("UPDATE post_drafts SET pending_review_id = ?2 WHERE id = ?1", params![id, review]).map_err(err)?;
     Ok(())
 }
 
-/// The ticked file-level comments of `d`: one `addPullRequestReviewThread` each.
 pub fn file_comments(d: &PostDraft) -> impl Iterator<Item = &DraftComment> {
     d.comments.iter().filter(|c| c.ticked && c.line.is_none())
 }
 
-/// After a submitted review: badges on the posted Findings (each its own comment, given in
-/// ticked order, else the review when GitHub's comment is unknown), and the draft is gone.
+/// `comments` must be in ticked order; a missing one falls back to the review.
 pub fn posted(conn: &mut Connection, d: &PostDraft, review: (&str, &str), comments: &[Value]) -> Result<(), String> {
     let ticked: Vec<&DraftComment> = d.comments.iter().filter(|c| c.ticked).collect();
     let tx = conn.transaction().map_err(err)?;
@@ -302,8 +276,6 @@ pub fn remove_badge(conn: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
-/// Finding `f` as Markdown: title, a file:line link at the reviewed commit, why it was
-/// flagged and the proposed code.
 fn finding_markdown(f: &Finding, repo: &str, run: &review::Run) -> String {
     let a = &f.anchor;
     // Old-side lines live in the base commit.
@@ -325,15 +297,12 @@ fn finding_markdown(f: &Finding, repo: &str, run: &review::Run) -> String {
     md
 }
 
-/// The summary, then each of `findings`, as Markdown.
 fn review_markdown(summary: Option<&str>, findings: &[&Finding], repo: &str, run: &review::Run) -> String {
     let summary = summary.filter(|s| !s.trim().is_empty()).map(|s| format!("{}\n", s.trim_end()));
     let parts = summary.into_iter().chain(findings.iter().map(|f| finding_markdown(f, repo, run)));
     parts.collect::<Vec<_>>().join("\n")
 }
 
-/// "Copy Markdown": `pr`'s Review (summary and every open, unresolved Finding), or just
-/// Finding `finding`.
 pub fn markdown(conn: &Connection, pr: &str, repo: &str, finding: Option<i64>) -> Result<String, String> {
     let review = review::load(conn, pr)?.ok_or("This PR has no Review.")?;
     let run = &review.run;
@@ -346,32 +315,24 @@ pub fn markdown(conn: &Connection, pr: &str, repo: &str, finding: Option<i64>) -
     Ok(review_markdown(run.summary.as_deref(), &open, repo, run))
 }
 
-/// The "Post as comment" preview: one PR conversation comment.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CommentDraft {
     pub id: i64,
-    /// The account that posts (the Project's).
     pub account: String,
-    /// The reviewed commit its links point at.
     pub commit: String,
-    /// Exactly what GitHub receives.
     pub body: String,
-    /// The Findings it covers: they get the Posted badge.
     pub findings: Vec<i64>,
 }
 
-/// A `pr_comment` draft's `comments` column: what it covers, and the user's text.
 #[derive(Serialize, Deserialize, PartialEq, Default)]
 struct CommentScope {
-    /// One Finding (from its card), else the whole Review.
+    /// None: the whole Review.
     finding: Option<i64>,
     /// None: the Markdown made from the Review.
     body: Option<String>,
 }
 
-/// `pr`'s comment draft covering Finding `finding`, else the whole Review (summary and every
-/// open, non-Ignored, unposted, unresolved Finding). Each scope keeps its own
-/// draft, so switching scope loses no edit.
+/// Each scope keeps its own draft, so switching scope loses no edit.
 pub fn comment_draft(
     conn: &Connection,
     pr: &str,
@@ -420,7 +381,6 @@ pub fn comment_draft(
     })
 }
 
-/// The PR node id and the scope of comment draft `id`.
 pub fn comment_of(conn: &Connection, id: i64) -> Result<(String, Option<i64>), String> {
     let (pr, stored): (String, String) = conn
         .query_row(
@@ -436,7 +396,6 @@ pub fn comment_of(conn: &Connection, id: i64) -> Result<(String, Option<i64>), S
     Ok((pr, scope.finding))
 }
 
-/// Stores the comment's text as the user left it.
 pub fn save_comment(conn: &Connection, id: i64, body: &str) -> Result<(), String> {
     let (_, finding) = comment_of(conn, id)?;
     let scope = serde_json::to_string(&CommentScope { finding, body: Some(body.into()) }).map_err(|e| e.to_string())?;
@@ -444,7 +403,6 @@ pub fn save_comment(conn: &Connection, id: i64, body: &str) -> Result<(), String
     Ok(())
 }
 
-/// After a posted comment: its Findings get the Posted badge, and the draft is gone.
 pub fn commented(conn: &mut Connection, d: &CommentDraft, comment: (&str, &str)) -> Result<(), String> {
     let tx = conn.transaction().map_err(err)?;
     for f in &d.findings {

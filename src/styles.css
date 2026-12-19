@@ -1,6 +1,4 @@
-/* Tokens (#41): the palette from the review-workspace prototype, light and dark following the OS. */
 :root {
-  /* spacing, in 4px steps */
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -8,11 +6,9 @@
   --s5: 24px;
   --s6: 32px;
   --s7: 48px;
-  /* radii: controls, then menus, dialogs and panels */
   --r1: 6px;
   --r2: 10px;
   --r-full: 999px;
-  /* type scale */
   --t-xs: 12px;
   --t-s: 13px;
   --t-m: 14.5px;
@@ -125,7 +121,6 @@ textarea {
   background: var(--bg);
 }
 
-/* Every keyboard stop shows the ring; rules further down may swap in their own. */
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -253,7 +248,6 @@ ul.repos li {
   flex: 0 0 5rem;
 }
 
-/* Inbox and Issues; the Project switcher is in the top bar. */
 .inbox > section {
   max-width: 72rem;
   margin: 0 auto;
@@ -268,7 +262,6 @@ ul.repos li {
   margin-right: auto;
 }
 
-/* The Inbox board (#47): three lanes of cards; details in a popover, actions in "⋯". */
 .inbox > section:has(.board) {
   max-width: none;
 }
@@ -315,7 +308,6 @@ ul.repos li {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-/* An Issue card's title opens its peek. */
 .card .issue-chip {
   max-width: 100%;
   padding: 0;
@@ -329,7 +321,6 @@ ul.repos li {
   overflow-wrap: anywhere;
 }
 
-/* Long titles stop at two lines; the full title is in the tooltip and the workspace. */
 .card .pr-title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -370,9 +361,8 @@ ul.repos li {
   font-size: 0.95em;
 }
 
-/* The verdict line never wraps, so the card never grows. When it runs out of room, text chips
-   shrink with an ellipsis (full text in the tooltip): GitHub's state first, down to its mark,
-   then the Review's state, then Impact, down to its square. Must-fix, CI and the menu never shrink. */
+/* Never wraps, so the card never grows: text chips shrink with an ellipsis (full text in
+   the tooltip), GitHub's state first; must-fix, CI and the menu never shrink. */
 .card-foot {
   display: flex;
   align-items: center;
@@ -458,7 +448,6 @@ ul.repos li {
   border-radius: 2px;
 }
 
-/* The focal point: open must-fix Findings. On .chip. */
 .chip.mfx {
   border-radius: var(--r1);
   background: var(--red);
@@ -467,7 +456,6 @@ ul.repos li {
   white-space: nowrap;
 }
 
-/* A Stale verdict stays readable but quiet: hollow mark, outlined count. */
 .ichip.quiet,
 .mfx.quiet {
   color: var(--muted);
@@ -483,7 +471,6 @@ ul.repos li {
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
-/* CI failing: outlined, so it doesn't compete with the solid must-fix badge. On .chip. */
 .chip.cifail {
   gap: var(--s1);
   background: none;
@@ -640,7 +627,6 @@ ul.prs li {
   padding: 0.5rem 0;
 }
 
-/* A Stack parent outside the Inbox: greyed, only opens on GitHub. */
 ul.prs li.ghost button {
   border: none;
   background: none;
@@ -833,8 +819,6 @@ kbd {
   background: var(--raise);
 }
 
-/* Review workspace tour (ticket #16, layout B v3) */
-
 .ws-head .titleline {
   display: flex;
   flex-wrap: wrap;
@@ -857,7 +841,6 @@ kbd {
   font-size: var(--t-s);
 }
 
-/* One step per row: time, what, detail. */
 .run-log {
   margin: 0.5rem 0;
   padding: 0;
@@ -942,7 +925,6 @@ button.primary {
 /* Text on amber needs the darker fill (white on --amber is 3.65:1); the square mark keeps --amber. */
 .size.impact-amber { background: var(--amber-ink); }
 
-/* The workspace fills the window: header bar, then rail | page | Findings panes. */
 .workspace > :not(.ws-head, .tour) {
   margin-inline: 18px;
 }
@@ -1003,13 +985,11 @@ button.primary {
   color: var(--muted);
 }
 
-/* Section titles wrap in full rather than lose words beside the count. */
 .rtitle {
   min-width: 0;
   line-height: 1.3;
 }
 
-/* Rail count of open Findings: muted unless the Section holds a must-fix. */
 .rcount {
   flex: none;
   margin-left: auto;
@@ -1058,7 +1038,6 @@ button.primary {
   min-height: calc(100vh - var(--nav-h));
 }
 
-/* Fills the page so the pager sits at the bottom of the pane. */
 .page > .column {
   flex: 1;
 }
@@ -1105,7 +1084,6 @@ button.primary {
   letter-spacing: 0.05em;
 }
 
-/* The Overview's must-fix count: the card's badge, larger (.ichip and .mfx are with the Inbox card). */
 .vline .mfx {
   align-self: center;
   height: 26px;
@@ -1113,7 +1091,6 @@ button.primary {
   font-size: var(--t-m);
 }
 
-/* The Overview's verdict block: Impact, merge confidence, must-fix Findings; the summary follows. */
 .verdict {
   margin: 0 0 var(--s5);
   padding: var(--s4);
@@ -1553,7 +1530,6 @@ pre.suggest {
   }
 }
 
-/* Findings pane (ticket #17) */
 .fpane {
   position: sticky;
   top: var(--nav-h);
@@ -1652,7 +1628,6 @@ pre.suggest {
   margin-top: 0.75rem;
 }
 
-/* Stack line and linked Issues in the workspace header. */
 .stack-line {
   display: flex;
   gap: 1rem;
@@ -1734,12 +1709,10 @@ pre.suggest {
   font-size: var(--t-s);
 }
 
-/* Size chip tinted by the Review's Impact (ticket #14) */
 .size.red { background: var(--fail); color: var(--bg); }
 .size.amber { background: var(--amber-ink); color: var(--bg); }
 .size.green { background: var(--ok); color: var(--bg); }
 
-/* Chat tab */
 .chat {
   display: flex;
   flex-direction: column;
@@ -1770,7 +1743,6 @@ pre.suggest {
   font-size: 0.85em;
 }
 
-/* Ask about a selected diff range: floats above the diff until used or dismissed. */
 .askbar {
   position: fixed;
   bottom: 1rem;
@@ -1906,7 +1878,6 @@ pre.suggest {
   font: inherit;
 }
 
-/* Run timeline, notices, file order (ticket #18) */
 .timeline {
   display: inline-flex;
   align-items: center;
@@ -2010,7 +1981,6 @@ pre.suggest {
   font-size: var(--t-xs);
   font-weight: 600;
 }
-/* Post to GitHub preview (ticket #29) */
 dialog.post {
   width: min(46rem, calc(100vw - 32px));
   max-height: 85vh;
@@ -2030,7 +2000,6 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
 .post-error { color: var(--fail); white-space: pre-wrap; }
 .posted { color: var(--ok); border-color: var(--ok); }
 
-/* Issues with several repos: a repo sidebar beside the board, as in Settings. */
 .inbox.with-side {
   --issues-side-w: 220px;
   position: relative;
@@ -2094,7 +2063,7 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
   }
 }
 
-/* Shared controls (#41): Base UI parts styled here. Menus and dialogs are portalled to <body>. */
+/* Base UI menus and dialogs are portalled to <body>. */
 .count {
   font-size: var(--t-xs);
   font-variant-numeric: tabular-nums;
@@ -2220,7 +2189,6 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
   margin: 0;
 }
 
-/* Settings and the dialogs it opens get the new control look; other screens follow in later issues. */
 :is(.settings, .dialog, .setup) :is(button, select, input) {
   height: var(--control-h);
   padding: 0 var(--s3);
@@ -2445,7 +2413,6 @@ li.list-row:hover {
   font-size: inherit;
 }
 
-/* Up and down sit together as one control, apart from Remove. */
 .lane-moves {
   display: flex;
   gap: var(--s1);
@@ -2578,7 +2545,6 @@ li.list-row:hover {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
 
-/* Sidebar resize handles: in the grid, over the sidebar's inner edge. */
 .resizer {
   position: absolute;
   top: 0;
@@ -2605,7 +2571,6 @@ body.resizing {
   }
 }
 
-/* Findings pane: title only until opened. */
 .ffold {
   margin: 4px 0;
   border: 1px solid var(--line);
@@ -2660,7 +2625,6 @@ pre.fev {
   overflow: auto;
 }
 
-/* Repo setup: newly found repos, one row each, at the top of the Inbox and Settings → Repositories. */
 .setup-notice {
   margin: var(--s2) 0;
   padding: var(--s1) var(--s3);
@@ -2690,7 +2654,6 @@ li.warn span {
   color: var(--amber-ink);
 }
 
-/* First-launch setup and the gh block: one reading column of hairline-separated parts. */
 .setup {
   max-width: 44rem;
   margin: 0 auto;
@@ -2786,7 +2749,6 @@ li.warn span {
   font-size: inherit;
 }
 
-/* One-time page hints: the Inbox notice's layout in Blue Wash with an info icon, so they read as hints. */
 .setup-notice.hint {
   background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
@@ -2807,7 +2769,6 @@ li.warn span {
   margin: var(--s2) var(--s3) 0;
 }
 
-/* How lgtm works: one place per row, its name beside what it does. */
 .how dl {
   margin: var(--s6) 0 0;
 }

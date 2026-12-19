@@ -1,5 +1,3 @@
-//! Runs: one generation of a Review, from inputs to the prompt to the agent's teardown.
-
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -27,27 +25,21 @@ use crate::{
     store::Store,
 };
 
-/// How long the agent may take to exit on its own once `finalize` succeeded.
 const GRACE: Duration = Duration::from_secs(10);
 /// Read from the base branch, in this order.
 const GUIDANCE_FILES: [&str; 3] = ["CLAUDE.md", "REVIEW.md", "AGENTS.md"];
 pub const LARGE_DIFF_LINES: u64 = 3000;
 
-/// How a Run ended.
 #[derive(Default)]
 pub struct Outcome {
     pub finalized: bool,
-    /// `STOP`, `TIMEOUT` or `EXIT` when the Run was cut short; 0 otherwise.
     pub halted: u8,
-    /// The Run's timeout, for the message.
     pub timeout: Duration,
     pub error: Option<String>,
     pub usage: Option<Usage>,
     pub rate_limit: Option<RateLimit>,
 }
 
-/// Queues a Run of PR `pr` (its Review made on first use) and returns its id. A PR with a
-/// Run already queued keeps that one, moved ahead when `manual`; one running is refused.
 pub fn enqueue(conn: &Connection, pr: &str, model: &str, effort: Option<&str>, manual: bool, now: &str) -> Result<i64, String> {
     conn.execute("INSERT INTO reviews (pr_id) VALUES (?1) ON CONFLICT (pr_id) DO NOTHING", [pr]).map_err(err)?;
     let review: i64 = conn.query_row("SELECT id FROM reviews WHERE pr_id = ?1", [pr], |r| r.get(0)).map_err(err)?;
@@ -79,11 +71,9 @@ pub fn enqueue(conn: &Connection, pr: &str, model: &str, effort: Option<&str>, m
     }
 }
 
-/// A queued Run as it starts: (review id, PR id, model alias, effort).
+/// (review id, PR id, model alias, effort).
 pub type Claimed = (i64, String, String, Option<String>);
 
-/// Marks `run` (or, with None, the queue's next: manual first, then oldest) Running.
-/// `manual_only` skips automatic Runs (auto-review paused). None when there is no such queued Run.
 pub fn claim(conn: &Connection, run: Option<i64>, manual_only: bool, now: &str) -> Result<Option<(i64, Claimed)>, String> {
     let id = conn
         .query_row(
@@ -105,7 +95,6 @@ pub fn claim(conn: &Connection, run: Option<i64>, manual_only: bool, now: &str) 
     .map_err(err)
 }
 
-/// Takes a queued Run off the queue; nothing of it is kept.
 pub fn cancel(conn: &Connection, run: i64) -> Result<(), String> {
     match conn.execute("DELETE FROM runs WHERE id = ?1 AND state = 'queued'", [run]).map_err(err)? {
         0 => Err("that review is no longer queued".into()),
@@ -113,8 +102,7 @@ pub fn cancel(conn: &Connection, run: i64) -> Result<(), String> {
     }
 }
 
-/// At launch: a Run left Running by the last session (a quit, a crash) is Interrupted. It
-/// is never resumed.
+/// An Interrupted Run is never resumed.
 pub fn recover(conn: &Connection, now: &str) -> Result<usize, String> {
     conn.execute(
         "UPDATE runs SET state = 'interrupted', ended_at = ?1, error = 'the app quit while it ran' WHERE state = 'running'",
@@ -125,9 +113,6 @@ pub fn recover(conn: &Connection, now: &str) -> Result<usize, String> {
 
 type RowRun = (i64, String, Option<String>, Option<String>, Option<i64>, Option<String>, Option<String>, bool);
 
-/// What PR `pr`'s Inbox row shows: its queued or running Run, else its shown Review. Stale
-/// compares the shown Run's heads with `polled`, the PR as the last poll saw it.
-/// `paused_until`: when automatic Runs may start again, while the guard holds them.
 pub fn row(conn: &Connection, pr: &str, polled: Option<&Pr>, paused_until: Option<i64>) -> Result<Option<RowReview>, String> {
     let pick = |states: &str, order: &str| -> Result<Option<RowRun>, String> {
         conn.query_row(
@@ -187,13 +172,10 @@ pub fn row(conn: &Connection, pr: &str, polled: Option<&Pr>, paused_until: Optio
     }))
 }
 
-/// Why a Run was cut short, as the flag `drive` watches holds it (0: it wasn't).
 pub const STOP: u8 = 1;
 pub const TIMEOUT: u8 = 2;
 pub const EXIT: u8 = 3;
 
-/// What the Run diffs and reviews, recorded before the agent starts; the diff's Changes
-/// become the Run's manifest.
 pub struct Started<'a> {
     pub diff: &'a PrDiff,
     pub parent_head: Option<&'a str>,
@@ -230,8 +212,6 @@ pub fn record_start(store: &mut Store, run: i64, s: &Started) -> Result<(), Stri
     tx.commit().map_err(err)
 }
 
-/// Ends the Run: Complete when it finalized; Interrupted by the timeout or the app quitting;
-/// else Incomplete (stopped, failed, or the agent quit early). What it submitted is kept.
 /// A Run no longer Running (a later launch recovered it) is left as it is.
 pub fn finish(conn: &Connection, run: i64, out: &Outcome, now: &str) -> Result<(), String> {
     let error = match (&out.error, &out.usage) {
@@ -269,7 +249,6 @@ pub fn finish(conn: &Connection, run: i64, out: &Outcome, now: &str) -> Result<(
     Ok(())
 }
 
-/// The prompt, model and effort the agent is about to get.
 pub fn set_prompt(conn: &Connection, run: i64, prompt: &str, model: &Model, effort: Option<&str>) -> Result<(), String> {
     conn.execute(
         "UPDATE runs SET prompt = ?2, model_id = ?3, effort = ?4, model_name = ?5 WHERE id = ?1",
@@ -279,8 +258,7 @@ pub fn set_prompt(conn: &Connection, run: i64, prompt: &str, model: &Model, effo
         .map_err(err)
 }
 
-/// The repo's guidance files as they are on the base branch (`base_ref`), each under a
-/// `### <path>` heading; `@import`s are left as written. Empty when there are none.
+/// `@import`s are left as written.
 pub fn guidance(spawner: &Spawner, worktree: &Path, base_ref: &str, token: &str) -> String {
     let mut out = String::new();
     for file in GUIDANCE_FILES {
@@ -294,7 +272,6 @@ pub fn guidance(spawner: &Spawner, worktree: &Path, base_ref: &str, token: &str)
     out
 }
 
-/// The Change manifest as the prompt lists it: one Change per line, ID first.
 pub fn manifest(diff: &PrDiff) -> String {
     diff.changes
         .iter()
@@ -302,7 +279,6 @@ pub fn manifest(diff: &PrDiff) -> String {
         .collect()
 }
 
-/// The prompt's variables (see the prompt variables reference).
 pub struct Inputs<'a> {
     pub repo: &'a str,
     pub number: u64,
@@ -314,7 +290,6 @@ pub struct Inputs<'a> {
     pub guidance: &'a str,
     pub diff: &'a PrDiff,
     pub large_diff_lines: u64,
-    /// On a re-run, the earlier Findings to mark.
     pub prior: &'a [review::Finding],
 }
 
@@ -343,13 +318,10 @@ fn prior_var(f: &review::Finding) -> Value {
             "location": location, "title": f.title, "why": f.why })
 }
 
-/// The local socket for one Run's ReviewServer.
 pub fn socket(data_dir: &Path, run: i64) -> Result<(Listener, PathBuf), String> {
     mcp::listen(data_dir, &format!("run-{run}"))
 }
 
-/// Starts the agent with the Run recipe and serves its tool calls until it exits. Once
-/// `finalize` succeeds the agent gets `GRACE` to exit, then its process group is killed.
 #[allow(clippy::too_many_arguments)]
 pub fn drive(
     store: &Mutex<Store>,
@@ -422,8 +394,7 @@ pub fn drive(
     mcp::unlisten(socket);
 }
 
-/// Puts the agent's own tool calls (reads and searches) on the timeline. Calls to the
-/// review tools are recorded by the server, with their outcome.
+/// Calls to the review tools are recorded by the server, with their outcome.
 fn record_tools(store: &Mutex<Store>, run: i64, line: &Value, now: &(dyn Fn() -> String + Sync)) {
     if line["type"] != "assistant" {
         return;
@@ -437,8 +408,6 @@ fn record_tools(store: &Mutex<Store>, run: i64, line: &Value, now: &(dyn Fn() ->
     }
 }
 
-/// The model the CLI offers as `alias`. An alias it no longer offers falls back to
-/// `default`, with the warning to show.
 pub fn resolve<'a>(models: &'a [Model], alias: &str) -> Result<(&'a Model, Option<String>), String> {
     if let Some(m) = models.iter().find(|m| m.value == alias) {
         return Ok((m, None));

@@ -1,5 +1,3 @@
-//! A GitHub-like remote for acme/web built with the real git, and an Inbox that lists its PRs.
-
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -11,7 +9,6 @@ use serde_json::{Value, json};
 
 use super::Harness;
 
-/// Runs the real git for test setup (never through the app's PATH).
 pub fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .args(["-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"])
@@ -23,8 +20,6 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
-/// A working repo at `work/acme/web` whose branches the test commits on, pushed to the bare
-/// remote the app clones from.
 pub struct Remote {
     pub work: PathBuf,
 }
@@ -46,7 +41,6 @@ impl Remote {
         git(&self.work, &["checkout", "-q", "-B", branch, from]);
     }
 
-    /// Writes `files` (path, contents; None deletes) and commits them on the current branch.
     pub fn commit(&self, files: &[(&str, Option<&str>)]) {
         for (path, contents) in files {
             let p = self.work.join(path);
@@ -62,7 +56,6 @@ impl Remote {
         git(&self.work, &["commit", "-qm", "change"]);
     }
 
-    /// Pushes every branch, and `branch` as PR `number`'s `refs/pull/<n>/head` like GitHub does.
     pub fn push_pr(&self, number: u64, branch: &str) {
         git(&self.work, &["push", "-q", "-f", "origin", "--all"]);
         git(&self.work, &["push", "-q", "-f", "origin", &format!("{branch}:refs/pull/{number}/head")]);
@@ -83,8 +76,6 @@ pub fn pr_node(n: u64, base: &str, head: &str) -> Value {
     })
 }
 
-/// alice's Work Project holds acme/web, auto-review on, and her Inbox search returns `prs`
-/// (number, base, head).
 pub fn app_with_prs(h: &Harness, prs: &[(u64, &str, &str)]) -> App {
     h.gh_accounts(&[("alice", true)]);
     h.gh_fixture("reach", "api repos/acme/web ", "acme/web\n");

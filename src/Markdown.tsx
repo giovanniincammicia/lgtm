@@ -15,7 +15,6 @@ function html(text: string, inline: boolean): string {
   return DOMPurify.sanitize(raw, PURIFY);
 }
 
-/** Sanitized Markdown: a block (paragraphs, lists, code) or, with `inline`, one line. */
 export function Md({ text, inline, className }: { text: string; inline?: boolean; className?: string }) {
   const [error, setError] = useState<string | null>(null);
   // Links never navigate the app's window: the click goes to Rust, which opens only http(s) outside.

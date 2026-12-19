@@ -95,7 +95,6 @@ fn an_account_that_is_not_logged_in_never_falls_back_to_another() {
     let h = Harness::new();
     h.gh_fixture("version", "--version", "gh version 2.81.0 (fake)\n");
     h.gh_accounts(&[("alice", true), ("bob", false)]);
-    // bob shows in the status but his token can no longer be read.
     h.gh_fixture_err("token-bob", "auth token --hostname github.com --user bob", "no oauth token found for bob\n");
 
     let checks = h.app().doctor();

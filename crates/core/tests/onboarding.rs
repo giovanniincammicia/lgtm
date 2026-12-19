@@ -1,5 +1,3 @@
-//! Onboarding: one-time page hints, and the one-time first-Project notice.
-
 mod support;
 
 use support::Harness;

@@ -1,8 +1,7 @@
 name: Release
 
-# release-please keeps a Release PR open on main; merging it tags v* and creates a draft
-# GitHub Release. Events made with GITHUB_TOKEN start no other workflow, so the installers
-# are built here, in a second job, and uploaded to that draft with latest.json.
+# Events made with GITHUB_TOKEN start no other workflow, so the installers are built here,
+# in a second job, and uploaded to release-please's draft Release with latest.json.
 on:
   push:
     branches: [main]
