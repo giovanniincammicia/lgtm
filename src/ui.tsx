@@ -230,3 +230,49 @@ export function Resizer({ name, edge, min = 160, max = 800 }: { name: string; ed
     />
   );
 }
+
+const ICONS = {
+  inbox: <path d="M2 9h3.5l1 2h3l1-2H14M2 9l1.5-6h9L14 9v4H2z" />,
+  issues: (
+    <>
+      <circle cx="8" cy="8" r="6" />
+      <circle cx="8" cy="8" r="1.2" fill="currentColor" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M2 4h3m3 0h6M2 8h7m3 0h2M2 12h2m3 0h7" />
+      <circle cx="6.5" cy="4" r="1.5" />
+      <circle cx="10.5" cy="8" r="1.5" />
+      <circle cx="5.5" cy="12" r="1.5" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M6.3 6.3a1.8 1.8 0 1 1 2.5 1.6c-.5.3-.8.7-.8 1.3M8 11.3v.01" />
+    </>
+  ),
+  panel: <path d="M2.5 3h11v10h-11zM6.5 3v10" />,
+  menu: <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />,
+};
+
+export function Icon({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <svg
+      className="icon-svg"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {ICONS[name]}
+    </svg>
+  );
+}
