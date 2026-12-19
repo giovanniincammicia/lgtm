@@ -5,7 +5,8 @@ import { ModelPicker, type ModelChoice } from "./RunPanel";
 import { Doctor } from "./Doctor";
 import { PromptsSection } from "./Prompts";
 import { RepoSetupNotice } from "./RepoSetup";
-import { Field, Item, Modal, More, Resizer, Seg, Sep, Sub, Toggle } from "./ui";
+import { Field, Icon, Item, Modal, More, Resizer, Seg, Sep, Sub, Toggle } from "./ui";
+import { copyText } from "./Post";
 
 type Account = { login: string; active: boolean; ok: boolean };
 type Project = { id: number; name: string; account: string; account_available: boolean };
@@ -715,10 +716,16 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
         {r.name}
       </span>
       {r.clone ? (
-        <span className="clone" title={r.clone}>
+        <button
+          type="button"
+          className="clone"
+          title={`${r.clone}\nLinked local clone. Click to copy the path.`}
+          aria-label={`Copy clone path of ${r.name}`}
+          onClick={() => quiet(copyText(r.clone!))}
+        >
           <i className="cdot ok" />
-          <code>{r.clone}</code>
-        </span>
+          <Icon name="folder" />
+        </button>
       ) : r.cached ? (
         <span className="clone muted" title="Cache clone in the app's cache folder">
           <i className="cdot" />
