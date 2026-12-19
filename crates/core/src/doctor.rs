@@ -1,5 +1,3 @@
-//! The Doctor: setup checks that name every problem and its fix.
-
 use std::{
     io,
     path::PathBuf,
@@ -15,16 +13,13 @@ const MIN_GIT: (u32, u32) = (2, 25);
 /// gh 2.81 added `gh auth status --json`, which reads the accounts.
 const MIN_GH: (u32, u32) = (2, 81);
 
-/// One Doctor line: a named setup check, what it found, and how to fix it when it fails.
 #[derive(Debug, Clone, Serialize)]
 pub struct Check {
     pub name: String,
     pub ok: bool,
     pub detail: String,
-    /// Set when `ok` is false.
     pub fix: Option<String>,
-    /// lgtm can't be used until this passes: set only on a failed gh (missing, or no account
-    /// that works). Every other failure is a warning.
+    /// Set only on a failed gh (missing, or no working account); every other failure is a warning.
     pub blocks: bool,
 }
 
@@ -55,13 +50,10 @@ pub fn run(
     gh(spawner).into_iter().chain(rest).collect()
 }
 
-/// `claude` and its login: what Review and chat need.
 pub fn claude_checks(spawner: &Spawner) -> [Check; 2] {
     [claude(spawner, std::env::consts::OS), claude_login(spawner)]
 }
 
-/// The gh checks alone: the tool, then each account. They block when gh is missing or no
-/// account works; a broken account beside a working one is a warning.
 pub fn gh(spawner: &Spawner) -> Vec<Check> {
     let mut gh = tool(spawner, "gh", &install_gh(std::env::consts::OS)).blocking();
     if gh.ok && major_minor(&gh.detail, "gh version ") < MIN_GH {
@@ -77,14 +69,12 @@ pub fn gh(spawner: &Spawner) -> Vec<Check> {
     std::iter::once(gh).chain(accounts).collect()
 }
 
-/// The Doctor line for a login shell (`shell`, `why`) that could not give its PATH.
 pub fn login_shell((shell, why): &(String, String)) -> Check {
     let detail = format!("login shell {shell} {why}, so lgtm uses the PATH it was started with");
     Check::fail("PATH", detail, &startup_files(shell))
 }
 
-/// A tool missing while the login shell's PATH could not be read is more likely hidden than
-/// not installed: its check says so and points at the shell, keeping whether it blocks.
+/// A tool missing while the login shell's PATH was unreadable is more likely hidden than not installed.
 pub fn not_on_path(check: Check, (shell, why): &(String, String)) -> Check {
     if check.ok || !check.detail.ends_with("not found on PATH") {
         return check;
@@ -101,8 +91,6 @@ fn startup_files(shell: &str) -> String {
     )
 }
 
-/// How a newly installed tool reaches lgtm: Linux and macOS read the login shell's PATH at
-/// startup; Windows uses the PATH lgtm was started with.
 fn on_path(os: &str) -> &'static str {
     match os {
         "windows" => ", then restart lgtm so it sees the new PATH.",
@@ -173,8 +161,7 @@ fn roots(folders: Result<Vec<PathBuf>, String>) -> Check {
     }
 }
 
-/// Information only: an API-key login is supported, and the key stays in every child's
-/// environment, as the user set it.
+/// Information only: an API-key login is supported.
 fn api_key(set: bool) -> Check {
     let name = "ANTHROPIC_API_KEY";
     if set {
@@ -184,8 +171,7 @@ fn api_key(set: bool) -> Check {
     }
 }
 
-/// How `claude` is logged in. Only a subscription login has the 5-hour window the
-/// subscription guard watches.
+/// Only a subscription login has the 5-hour window the subscription guard watches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LoginKind {
@@ -193,12 +179,9 @@ pub enum LoginKind {
     ApiKey,
     Bedrock,
     Vertex,
-    /// Any other method `claude auth status` names.
     Other,
 }
 
-/// The login `claude auth status` reports, with its `authMethod` as printed; `None` when
-/// logged out or unreadable.
 fn login(spawner: &Spawner) -> Option<(LoginKind, String)> {
     let out = spawner.output("claude", &["auth", "status"]).ok().filter(|o| o.status.success())?;
     let status: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
@@ -243,7 +226,6 @@ fn tool(spawner: &Spawner, name: &str, fix: &str) -> Check {
     }
 }
 
-/// One check per github.com account: calls the API as that account and expects to be it.
 fn gh_accounts(spawner: &Spawner) -> Vec<Check> {
     let login = "Run `gh auth login` in a terminal.";
     let accounts = match github::accounts(spawner) {
@@ -285,13 +267,11 @@ fn git(spawner: &Spawner) -> Check {
     }
 }
 
-/// `2.39` from `<prefix>2.39.2.windows.1`; (0, 0) when unreadable.
 fn major_minor(v: &str, prefix: &str) -> (u32, u32) {
     let mut nums = v.trim_start_matches(prefix).split(['.', ' ']).map(|n| n.parse::<u32>().unwrap_or(0));
     (nums.next().unwrap_or(0), nums.next().unwrap_or(0))
 }
 
-/// First line of `<program> --version`, or why it could not be read.
 fn version(spawner: &Spawner, program: &str) -> Result<String, String> {
     explain(program, "--version", spawner.output(program, &["--version"]))
 }

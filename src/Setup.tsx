@@ -5,7 +5,6 @@ import { CheckList, useChecks } from "./Doctor";
 type PendingRepo = { repo: string; clone: string | null; tracked: boolean };
 type Cost = { text: string; guard_link: boolean };
 
-/** The Doctor's checks with what they mean for the app: only a failed gh blocks. */
 function useTools(command: "doctor" | "gh_checks") {
   const { checks, error, run } = useChecks(command);
   const blocked = !!checks?.some((c) => c.blocks);
@@ -29,7 +28,6 @@ function useTools(command: "doctor" | "gh_checks") {
           ) : (
             <p className="setup-says ok">Everything lgtm needs is ready.</p>
           )}
-          {/* The Repos folders have their own part of setup. */}
           <CheckList checks={checks.filter((c) => c.name !== "Repos folders")} />
         </>
       )}
@@ -37,14 +35,9 @@ function useTools(command: "doctor" | "gh_checks") {
   ) };
 }
 
-/**
- * The first-launch setup page: Tools (only a failed gh blocks), the Repos folders, and which
- * repos found in them get Auto-review. It never comes back; Settings keeps every choice.
- */
 export function Setup({ onDone }: { onDone: () => void }) {
   const tools = useTools("doctor");
   const [folders, setFolders] = useState([""]);
-  // The folders the found list was made from; null until a search.
   const [searched, setSearched] = useState<string[] | null>(null);
   const [found, setFound] = useState<PendingRepo[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -59,7 +52,6 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const given = folders.map((f) => f.trim()).filter(Boolean);
   const stale = searched === null || given.join("\n") !== searched.join("\n");
 
-  // Saves the folders and lists the clones found in them; returns what was found.
   const search = async () => {
     setError(null);
     await invoke("set_repos_folders", { roots: given });
@@ -76,7 +68,6 @@ export function Setup({ onDone }: { onDone: () => void }) {
     search().catch((e) => setError(String(e))).finally(() => setBusy(false));
   };
 
-  // Every repo found is added with its clone linked and no Project; only ticked ones get Auto-review.
   const finish = async () => {
     setBusy(true);
     setError(null);
@@ -189,7 +180,6 @@ export function Setup({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Shown at a later launch when gh fails: the app waits until it works again. */
 export function GhBlock({ onDone }: { onDone: () => void }) {
   const tools = useTools("gh_checks");
   return (

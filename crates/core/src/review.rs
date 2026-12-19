@@ -1,6 +1,4 @@
-//! Reviews: what a Run's agent may submit through the ReviewServer's tools (every call
-//! validated, every error worded so the agent can fix its call), and the Review the
-//! workspace reads back.
+//! Every ReviewServer tool call is validated, each error worded so the agent can fix its call.
 
 use std::{
     collections::BTreeMap,
@@ -66,10 +64,8 @@ impl RunState {
     }
 }
 
-/// A PR's Review as the workspace shows it: the Run it comes from and what that Run submitted.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Review {
-    /// The PR's node id.
     pub pr: String,
     pub run: Run,
     /// In explanation order.
@@ -83,8 +79,7 @@ pub struct Review {
     pub last_failed: Option<String>,
 }
 
-/// Where the user is in a Review's tour: the page open (`overview` or a Section id) and the
-/// pages seen so far. Kept per Review; starts over when another Run's Sections are shown.
+/// Kept per Review; starts over when another Run's Sections are shown.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Tour {
     pub page: String,
@@ -97,7 +92,6 @@ impl Default for Tour {
     }
 }
 
-/// Why `pr`'s Review can't be deleted now, if it can't: there is none, or a Run is queued or running.
 pub fn deletable(conn: &Connection, pr: &str) -> Result<(), String> {
     let busy: Option<bool> = conn
         .query_row(
@@ -115,8 +109,7 @@ pub fn deletable(conn: &Connection, pr: &str) -> Result<(), String> {
     }
 }
 
-/// Deletes `pr`'s Review with every Run, Section and Finding, and keeps auto-review off the
-/// PR from now on. Refused while a Run is queued or running.
+/// Also keeps auto-review off the PR from now on.
 pub fn delete(conn: &Connection, pr: &str) -> Result<(), String> {
     deletable(conn, pr)?;
     conn.execute("DELETE FROM reviews WHERE pr_id = ?1", [pr]).map_err(err)?;
@@ -124,7 +117,6 @@ pub fn delete(conn: &Connection, pr: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The stored tour, tagged with the Run whose Sections it walks.
 #[derive(Serialize, Deserialize)]
 struct StoredTour {
     run: i64,
@@ -132,7 +124,6 @@ struct StoredTour {
     tour: Tour,
 }
 
-/// Opens `page` of `pr`'s Review and records it as visited.
 pub fn visit(conn: &Connection, pr: &str, page: &str) -> Result<Tour, String> {
     let review = load(conn, pr)?.ok_or("This PR has no Review.")?;
     if page != "overview" && !review.sections.iter().any(|s| s.id == page) {
@@ -155,35 +146,27 @@ pub fn visit(conn: &Connection, pr: &str, page: &str) -> Result<Tour, String> {
 pub struct Run {
     pub id: i64,
     pub state: RunState,
-    /// The alias asked for, and the model it resolved to.
     pub model: String,
     pub model_id: Option<String>,
-    /// The model's name as the CLI gave it, e.g. "Opus 5.5".
     pub model_name: Option<String>,
     pub effort: Option<String>,
     pub head_sha: Option<String>,
     pub base_sha: Option<String>,
     pub started_at: Option<String>,
     pub ended_at: Option<String>,
-    /// Why it ended without finalizing, when known (a prompt that doesn't render, a crash).
     pub error: Option<String>,
-    /// The 2–4 sentence PR summary.
     pub summary: Option<String>,
     pub impact: Option<String>,
     pub impact_reason: Option<String>,
     pub merge_confidence: Option<i64>,
     pub merge_reasons: Vec<String>,
-    /// Changed files no Section explains in depth.
     pub uncovered_files: Vec<String>,
     pub tokens: Option<Tokens>,
     /// The CLI's list-price estimate, not a bill.
     pub cost_estimate_usd: Option<f64>,
-    /// The prompt came from the user's edited template.
     pub prompt_edited: bool,
-    /// The subscription windows as the Run left them.
     pub rate_limit: Option<RateLimit>,
-    /// The bundled diagram skill's version the Run used; None on a Run from before it was bundled
-    /// whose user hadn't installed it.
+    /// None on a Run from before the skill was bundled whose user hadn't installed it.
     pub diagram_version: Option<String>,
 }
 
@@ -198,15 +181,12 @@ pub struct Section {
     pub impact: Option<String>,
     pub impact_reason: Option<String>,
     pub changes: Vec<ChangeNote>,
-    /// Summed over its Changes.
     pub additions: u64,
     pub deletions: u64,
     pub size: Size,
     /// The sanitized diagram HTML, shown in a script-less sandboxed frame.
     pub diagram: Option<String>,
-    /// Why there is no diagram; None when there is one.
     pub no_diagram: Option<String>,
-    /// The same diagram drawn for the code before the PR; None when the agent drew none.
     pub diagram_before: Option<String>,
 }
 
@@ -253,11 +233,9 @@ pub struct Finding {
     pub section: Option<String>,
     /// Set once it went to GitHub; kept until the user removes it.
     pub posted: Option<Posted>,
-    /// Set once an Issue was created from it.
     pub issue: Option<IssueBadge>,
 }
 
-/// An Issue badge: the Issue created from the Finding.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct IssueBadge {
     pub number: i64,
@@ -265,7 +243,6 @@ pub struct IssueBadge {
     pub url: String,
 }
 
-/// A Posted badge: what GitHub made of the Finding, and the commit it was posted against.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Posted {
     /// `review_comment`, `pr_comment` or `issue`.
@@ -284,9 +261,8 @@ pub struct Anchor {
     pub end_line: Option<i64>,
 }
 
-/// The Section a Finding at `a` belongs to: the one whose Change is closest to its lines
-/// (0 when they overlap; a whole-file anchor is 0 from every Change in the file). Ties go
-/// to the earlier Section.
+/// Closest Change wins (0 when overlapping; a whole-file anchor is 0 from every Change in
+/// the file); ties go to the earlier Section.
 fn section_of(sections: &[Section], a: &Anchor) -> Option<String> {
     let distance = |c: &ChangeNote| -> i64 {
         let (Some(side), Some(start), Some(end)) = (a.side.as_deref(), a.start_line, a.end_line) else { return 0 };
@@ -301,8 +277,6 @@ fn section_of(sections: &[Section], a: &Anchor) -> Option<String> {
         .map(|(_, id)| id.clone())
 }
 
-/// The Review of `pr` the workspace shows: from its latest Complete Run, else its latest
-/// Incomplete one. None when it has neither.
 pub fn load(conn: &Connection, pr: &str) -> Result<Option<Review>, String> {
     let shown = conn
         .query_row(
@@ -328,14 +302,12 @@ pub fn load(conn: &Connection, pr: &str) -> Result<Option<Review>, String> {
     Ok(Some(review))
 }
 
-/// The Findings a re-run of `pr` must mark: those of the shown Review that a Run made and
-/// that aren't resolved, Ignored ones included (so a returning one stays Ignored).
+/// Ignored ones included, so a returning one stays Ignored.
 pub fn prior(conn: &Connection, pr: &str) -> Result<Vec<Finding>, String> {
     let findings = load(conn, pr)?.map(|r| r.findings).unwrap_or_default();
     Ok(findings.into_iter().filter(|f| !f.manual && !f.resolved).collect())
 }
 
-/// `pr`'s ended Runs, oldest first: the workspace's timeline.
 pub fn ended_runs(conn: &Connection, pr: &str) -> Result<Vec<Run>, String> {
     let mut stmt = conn
         .prepare(
@@ -347,7 +319,6 @@ pub fn ended_runs(conn: &Connection, pr: &str) -> Result<Vec<Run>, String> {
     ids.into_iter().filter_map(|id| run(conn, id).transpose()).collect()
 }
 
-/// The Review of `pr` as Run `id` left it; None when that Run isn't one of `pr`'s.
 pub fn load_run(conn: &Connection, pr: &str, id: i64) -> Result<Option<Review>, String> {
     let ours: bool = conn
         .query_row(
@@ -424,7 +395,6 @@ pub fn load_run(conn: &Connection, pr: &str, id: i64) -> Result<Option<Review>, 
             s.size = Size::of_section(s.additions + s.deletions);
             if s.diagram.is_none() && s.no_diagram.is_none() {
                 s.no_diagram = Some(match run.diagram_version {
-                    // Runs from before the skill was bundled, when it wasn't installed.
                     None => "Diagrams weren't available when this Review ran.".into(),
                     Some(_) => "The agent drew no diagram for this Section.".into(),
                 });
@@ -509,7 +479,6 @@ pub fn load_run(conn: &Connection, pr: &str, id: i64) -> Result<Option<Review>, 
     }))
 }
 
-/// One row of a Run's progress timeline.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Progress {
     /// RFC 3339, UTC.
@@ -518,12 +487,10 @@ pub struct Progress {
     /// `warning`, or `ended` (with why, when it didn't finish).
     pub phase: String,
     pub tool: Option<String>,
-    /// A Section's title, the file or pattern a tool looked at, a warning's text.
     pub detail: Option<String>,
     pub error: Option<String>,
 }
 
-/// A Run's progress so far, oldest first.
 pub fn progress(conn: &Connection, run: i64) -> Result<Vec<Progress>, String> {
     let mut stmt = conn
         .prepare("SELECT at, phase, tool, detail, error FROM run_events WHERE run_id = ?1 ORDER BY id")
@@ -535,7 +502,6 @@ pub fn progress(conn: &Connection, run: i64) -> Result<Vec<Progress>, String> {
     .map_err(|e| e.to_string())
 }
 
-/// Adds a row to a Run's progress timeline.
 pub fn record(conn: &Connection, run: i64, at: &str, phase: &str, tool: Option<&str>, detail: Option<&str>) {
     let _ = conn.execute(
         "INSERT INTO run_events (run_id, at, phase, tool, detail) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -543,7 +509,6 @@ pub fn record(conn: &Connection, run: i64, at: &str, phase: &str, tool: Option<&
     );
 }
 
-/// The prompt a Run's agent was given, exactly; None before it was rendered.
 pub fn prompt(conn: &Connection, run: i64) -> Result<Option<String>, String> {
     conn.query_row("SELECT prompt FROM runs WHERE id = ?1", [run], |r| r.get(0))
         .optional()
@@ -551,7 +516,6 @@ pub fn prompt(conn: &Connection, run: i64) -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// One Run as stored, None when there is no such Run.
 pub fn run(conn: &Connection, id: i64) -> Result<Option<Run>, String> {
     conn
         .query_row(
@@ -594,7 +558,6 @@ pub fn run(conn: &Connection, id: i64) -> Result<Option<Run>, String> {
         .map_err(err)
 }
 
-/// What the server knows about the Run it serves.
 pub struct RunInfo {
     pub run_id: i64,
     pub review_id: i64,
@@ -602,18 +565,15 @@ pub struct RunInfo {
     pub spawner: Arc<Spawner>,
     pub worktree: PathBuf,
     pub token: String,
-    /// On a re-run, the earlier Findings the agent must mark (row ids).
     pub prior: Vec<i64>,
 }
 
-/// One tool call's view: the store and the Run.
 pub struct Ctx<'a> {
     pub conn: &'a Connection,
     pub run: &'a RunInfo,
 }
 
-/// Serves the Run's agent on `stream` until it disconnects. Each call is logged as a Run
-/// event; once `finalize` succeeds, `finalized` holds when, and later calls are refused.
+/// Once `finalize` succeeds, later calls are refused.
 pub fn serve(
     stream: mcp::Stream,
     store: &Mutex<Store>,
@@ -627,7 +587,6 @@ pub fn serve(
         }
         let store = store.lock().unwrap();
         let reply = (tool.call)(store.conn(), run, args);
-        // A Section shows on the timeline as it arrives.
         let (phase, detail) = match tool.name {
             "add_section" if reply.is_ok() => ("section", args["title"].as_str()),
             _ => ("tool", None),
@@ -643,8 +602,7 @@ pub fn serve(
     });
 }
 
-/// The ReviewServer's tools. Schemas, enums and descriptions are fixed here; prompts only
-/// describe them. Add a tool by adding an entry.
+/// Schemas, enums and descriptions are fixed here; prompts only describe them.
 pub const TOOLS: &[Tool<RunInfo>] = &[
     Tool {
         name: "add_section",
@@ -892,7 +850,6 @@ fn add_finding(conn: &Connection, run: &RunInfo, args: &Value) -> Result<String,
     Ok(format!("Added Finding f{}.", cx.conn.last_insert_rowid()))
 }
 
-/// The anchor in `v`, checked against the diff's files and that side's line count.
 fn anchor(cx: &Ctx, v: &Value) -> Result<Anchor, String> {
     if !v.is_object() {
         return Err("`anchor` is required: {\"file\", \"side\", \"start_line\", \"end_line\"}, or just {\"file\"} for a whole file.".into());
@@ -1017,8 +974,6 @@ fn get_base_file(_: &Connection, run: &RunInfo, args: &Value) -> Result<String, 
     Ok(body)
 }
 
-/// The columns a Finding's copy on a re-run takes as they are: the agent's text and the
-/// user's work (Finding state, edits, Ignore reason, Posted/Issue badge).
 const CARRIED: &str = "review_id, kind, severity, pre_existing, category, confidence, title, why, evidence, proposed_code, \
     file, side, start_line, end_line, state, ignore_reason, edited, manual, edited_via_chat, \
     posted_kind, posted_id, posted_url, posted_commit, issue_number, issue_id, issue_url";
@@ -1052,8 +1007,7 @@ fn mark_prior_finding(conn: &Connection, run: &RunInfo, args: &Value) -> Result<
     Ok(format!("Marked {key} {result}."))
 }
 
-/// Brings the user's latest work on each earlier Finding to its copy in `run`: what they did
-/// while the Run ran counts too.
+/// What the user did while the Run ran counts too.
 pub fn carry_over(conn: &Connection, run: i64) -> Result<(), String> {
     conn.execute(
         "UPDATE findings SET (state, ignore_reason, kind, severity, pre_existing, title, why, edited, edited_via_chat,
@@ -1091,7 +1045,6 @@ fn set_section_diagram(conn: &Connection, run: &RunInfo, args: &Value) -> Result
         return Ok(format!("Set the before diagram of {key}."));
     }
     if let Err(e) = diagrams::check(&html) {
-        // Shown only while the Section has no accepted diagram.
         conn.execute("UPDATE sections SET no_diagram = ?2 WHERE id = ?1 AND diagram IS NULL", params![section, e])
             .map_err(err)?;
         return Err(e);
@@ -1159,7 +1112,6 @@ fn finalize(conn: &Connection, run: &RunInfo, _: &Value) -> Result<String, Strin
     Ok("The Review is finalized. You are done.".into())
 }
 
-/// The first open must_fix problem of this Run, as `f<id>`.
 fn open_must_fix(cx: &Ctx) -> Result<Option<String>, String> {
     cx.conn
         .query_row(
@@ -1174,7 +1126,6 @@ fn open_must_fix(cx: &Ctx) -> Result<Option<String>, String> {
         .map_err(err)
 }
 
-/// The `change_id` argument, once it is a Change of this Run's manifest.
 fn change_id<'a>(cx: &Ctx, args: &'a Value) -> Result<&'a str, String> {
     let id = text(args, "change_id")?;
     match cx.run.diff.changes.iter().any(|c| c.id == id) {
@@ -1184,7 +1135,6 @@ fn change_id<'a>(cx: &Ctx, args: &'a Value) -> Result<&'a str, String> {
     }
 }
 
-/// The row id of this Run's Section `key`.
 fn section(cx: &Ctx, key: &str) -> Result<i64, String> {
     cx.conn
         .query_row("SELECT id FROM sections WHERE run_id = ?1 AND key = ?2", params![cx.run.run_id, key], |r| r.get(0))
@@ -1193,7 +1143,6 @@ fn section(cx: &Ctx, key: &str) -> Result<i64, String> {
         .ok_or_else(|| format!("There is no Section {key:?}; use an id add_section returned, such as \"s1\"."))
 }
 
-/// An optional Impact with its required reason (`reason_key`).
 fn impact_pair<'a>(args: &'a Value, reason_key: &str) -> Result<(Option<&'a str>, Option<&'a str>), String> {
     match opt_choice(args, "impact", &IMPACTS)? {
         None => Ok((None, None)),

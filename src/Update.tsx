@@ -3,15 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 
 type Notice = { version: string; release_page: string | null };
 
-// One check per launch, however often the Inbox mounts; Later hides it until the next launch.
+// One check per launch, however often the Inbox mounts.
 let check: Promise<Notice | null> | null = null;
 let later = false;
 
-/**
- * The Inbox notice for a newer release: Update installs it and restarts, Later hides it. A
- * `.deb` or `.rpm` install links to the release page instead. Nothing shows when the
- * "Check for updates" setting is off or the check fails.
- */
 export function UpdateNotice() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);

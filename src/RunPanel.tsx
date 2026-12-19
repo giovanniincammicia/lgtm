@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-/** A model the installed CLI offers. */
 export type Model = {
   value: string;
   displayName: string;
@@ -34,14 +33,12 @@ type Run = {
   rate_limit: { status: string; unifiedWindows: Record<string, Window> } | null;
 };
 
-/** "Opus 5.5 · medium": what produced a Review. */
 export function modelLabel(run: { model: string; model_id: string | null; model_name?: string | null; effort: string | null }) {
   return `${run.model_name ?? run.model_id ?? run.model}${run.effort ? ` · ${run.effort}` : ""}`;
 }
 
 const key = (c: { model: string; effort: string | null }) => `${c.model}|${c.effort ?? ""}`;
 
-/** Every model × effort level the CLI offers, as one dropdown. */
 export function ModelPicker({
   value,
   onChange,
@@ -84,7 +81,6 @@ export function ModelPicker({
   );
 }
 
-/** [what happened, its detail]: the log's two columns after the time. */
 function step(p: Progress): [string, string | null] {
   if (p.phase === "started") return ["Agent started", null];
   if (p.phase === "section") return ["Section", p.detail];
@@ -95,7 +91,6 @@ function step(p: Progress): [string, string | null] {
 
 const fmt = (n: number) => n.toLocaleString();
 
-/** A Run's progress timeline, usage and prompt. Polls while `live`. */
 export function RunDetails({ runId, live }: { runId: number; live: boolean }) {
   const [progress, setProgress] = useState<Progress[]>([]);
   const [run, setRun] = useState<Run | null>(null);
@@ -117,7 +112,6 @@ export function RunDetails({ runId, live }: { runId: number; live: boolean }) {
     };
   }, [runId, live]);
 
-  // Follow the newest step while the Run works.
   useEffect(() => {
     if (live && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [live, progress.length]);

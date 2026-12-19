@@ -1,4 +1,3 @@
-//! The unreviewed-PR workspace beyond the diff itself: viewed marks and Open in editor.
 mod support;
 
 use std::{fs, path::Path, process::Command};
@@ -10,7 +9,6 @@ use support::{Harness, alive, kill, wait_for};
 const HEAD: &str = "1111111111111111111111111111111111111111";
 const NEW_HEAD: &str = "2222222222222222222222222222222222222222";
 
-/// alice's Work Project holds acme/web, and her Inbox holds its PR #7 (`PR_7`).
 fn setup(h: &Harness) -> App {
     h.gh_accounts(&[("alice", true)]);
     h.gh_fixture("reach", "api repos/acme/web ", "acme/web\n");
@@ -57,7 +55,6 @@ fn viewed_marks_are_kept_per_file_for_the_head_they_were_made_on() {
     assert!(app.set_viewed("PR_7", "HEAD", "a", true).is_err(), "only full commit ids");
 }
 
-/// Waits for the detached editor to record `n` calls.
 fn editor_calls(h: &Harness, n: usize) -> Vec<String> {
     for _ in 0..250 {
         if h.calls("editor").len() >= n {
@@ -160,7 +157,6 @@ fn open_in_editor_takes_a_quoted_program_path_with_spaces() {
     assert_eq!(editor_calls(&h, 1), [format!("2 -g {}:3 | {}", file.display(), clone.display())]);
 }
 
-/// Runs the real git for test setup (never through the app's PATH).
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git").args(["-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
     assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));

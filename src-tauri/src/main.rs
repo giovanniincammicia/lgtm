@@ -1,5 +1,3 @@
-//! Thin Tauri shell: environment setup, the window, and commands that wrap `App`.
-// A release build on Windows opens no console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::{path::PathBuf, sync::Arc};
@@ -241,8 +239,6 @@ async fn pr_diff(app: State<'_, Arc<App>>, id: String) -> Result<PrDiff, String>
     blocking(app, move |a| a.pr_diff(&id)).await
 }
 
-/// Queues a manual Review of the PR ahead of automatic ones; the default model and effort
-/// when None. The queue worker runs it and emits `runs-changed` as it starts and ends.
 #[tauri::command]
 async fn queue_review(
     app: State<'_, Arc<App>>,
@@ -253,7 +249,6 @@ async fn queue_review(
     blocking(app, move |a| a.queue_review(&id, model.as_deref(), effort.as_deref())).await
 }
 
-/// The models and effort levels the installed `claude` offers (for the Review button).
 #[tauri::command]
 async fn models(app: State<'_, Arc<App>>) -> Result<Vec<Model>, String> {
     blocking(app, App::models).await
@@ -274,7 +269,6 @@ fn run(app: State<'_, Arc<App>>, run: i64) -> Result<Option<Run>, String> {
     app.run(run)
 }
 
-/// A Run's progress timeline so far; the page polls it while the Run works.
 #[tauri::command]
 fn run_progress(app: State<'_, Arc<App>>, run: i64) -> Result<Vec<Progress>, String> {
     app.run_progress(run)
@@ -330,7 +324,6 @@ async fn install_update(handle: tauri::AppHandle) -> Result<(), String> {
     update::install(&handle).await
 }
 
-/// Quits after the user confirmed closing while a Run was in progress.
 #[tauri::command]
 fn quit(handle: tauri::AppHandle) {
     handle.exit(0);
@@ -341,25 +334,21 @@ async fn review(app: State<'_, Arc<App>>, id: String) -> Result<Option<Review>, 
     blocking(app, move |a| a.review(&id)).await
 }
 
-/// The PR's ended Runs, oldest first: the workspace's timeline.
 #[tauri::command]
 fn runs(app: State<'_, Arc<App>>, id: String) -> Result<Vec<Run>, String> {
     app.runs(&id)
 }
 
-/// The PR's Review as an earlier (or failed) Run left it, read-only.
 #[tauri::command]
 async fn review_at(app: State<'_, Arc<App>>, id: String, run: i64) -> Result<Option<Review>, String> {
     blocking(app, move |a| a.review_at(&id, run)).await
 }
 
-/// The diff a Run reviewed, from the commits it saved.
 #[tauri::command]
 async fn run_diff(app: State<'_, Arc<App>>, id: String, run: i64) -> Result<PrDiff, String> {
     blocking(app, move |a| a.run_diff(&id, run)).await
 }
 
-/// Opens a page of the Review's tour and marks it visited.
 #[tauri::command]
 fn visit(app: State<'_, Arc<App>>, id: String, page: String) -> Result<Tour, String> {
     app.visit(&id, &page)
@@ -444,13 +433,11 @@ async fn create_issue(app: State<'_, Arc<App>>, draft: i64) -> Result<lgtm_core:
     blocking(app, move |a| a.create_issue(draft)).await
 }
 
-/// The name of the Lane a Finding's Issue sits in now, read live for its badge.
 #[tauri::command]
 async fn issue_lane(app: State<'_, Arc<App>>, finding: i64) -> Result<String, String> {
     blocking(app, move |a| a.issue_lane(finding)).await
 }
 
-/// Which posted review threads are resolved on GitHub, read live for the Posted badges.
 #[tauri::command]
 async fn resolved_on_github(app: State<'_, Arc<App>>, id: String) -> Result<Vec<String>, String> {
     blocking(app, move |a| a.resolved_on_github(&id)).await
@@ -481,13 +468,11 @@ async fn open_on_github(app: State<'_, Arc<App>>, pr: String) -> Result<(), Stri
     blocking(app, move |a| a.open_on_github(&pr)).await
 }
 
-/// Opens a github.com page (e.g. a ghost Stack row whose PR isn't in the Inbox).
 #[tauri::command]
 async fn open_url(app: State<'_, Arc<App>>, url: String) -> Result<(), String> {
     blocking(app, move |a| a.open_url(&url)).await
 }
 
-/// Opens the NOTICE and licence files bundled with the app.
 #[tauri::command]
 async fn open_licences(handle: tauri::AppHandle, app: State<'_, Arc<App>>) -> Result<(), String> {
     let dir = handle.path().resource_dir().map_err(|e| e.to_string())?;
@@ -636,13 +621,11 @@ async fn set_chat_default(app: State<'_, Arc<App>>, model: String, effort: Optio
     blocking(app, move |a| a.set_chat_default(&model, effort.as_deref())).await
 }
 
-/// The PR's Threads, its PR Thread first; errs "Generate a review to chat about it" without a Review.
 #[tauri::command]
 fn threads(app: State<'_, Arc<App>>, id: String) -> Result<Vec<lgtm_core::Thread>, String> {
     app.threads(&id)
 }
 
-/// Opens the Thread about a Finding, Section, Change or diff range (`kind`, `item`).
 #[tauri::command]
 fn ask(app: State<'_, Arc<App>>, id: String, kind: String, item: String) -> Result<lgtm_core::Thread, String> {
     app.ask(&id, &kind, &item)
@@ -673,8 +656,7 @@ async fn set_thread_model(app: State<'_, Arc<App>>, thread: i64, model: String, 
     blocking(app, move |a| a.set_thread_model(thread, &model, effort.as_deref())).await
 }
 
-/// Sends a message and resolves when the reply ends; each message is emitted as
-/// `chat-message` [thread, message] as it arrives.
+/// Each message is emitted as `chat-message` [thread, message] as it arrives.
 #[tauri::command]
 async fn send_message(app: State<'_, Arc<App>>, handle: tauri::AppHandle, thread: i64, text: String) -> Result<(), String> {
     blocking(app, move |a| {
@@ -690,19 +672,17 @@ fn stop_turn(app: State<'_, Arc<App>>, thread: i64) -> Result<(), String> {
     app.stop_turn(thread)
 }
 
-/// Deletes a Thread; what its applied Proposals changed stays.
+/// What its applied Proposals changed stays.
 #[tauri::command]
 async fn delete_thread(app: State<'_, Arc<App>>, thread: i64) -> Result<(), String> {
     blocking(app, move |a| a.delete_thread(thread)).await
 }
 
-/// `claude --resume <id> --fork-session`, run from the Thread's worktree.
 #[tauri::command]
 fn thread_terminal_command(app: State<'_, Arc<App>>, thread: i64) -> Result<String, String> {
     app.thread_terminal_command(thread)
 }
 
-/// The workspace closed PR `id`: its idle Thread sessions end.
 #[tauri::command]
 fn leave_pr(app: State<'_, Arc<App>>, id: String) {
     app.leave_pr(&id)
@@ -762,11 +742,9 @@ fn main() {
             })?;
             let app = Arc::new(app);
             handle.manage(app.clone());
-            // The Run queue's one worker, for the app's lifetime.
             let events = handle.handle().clone();
             let chats = app.clone();
             std::thread::spawn(move || app.work_queue(&|| drop(events.emit("runs-changed", ()))));
-            // Idle Thread sessions end after 10 minutes; checked each minute.
             std::thread::spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
                 chats.end_idle_chats();
@@ -901,7 +879,7 @@ fn main() {
             thread_terminal_command,
             leave_pr
         ])
-        // Closing while a Run is in progress asks first; the page calls `quit` on yes.
+        // The page calls `quit` once the user confirms.
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event
                 && window.state::<Arc<App>>().busy()
@@ -913,7 +891,6 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to build the window")
         .run(|handle, event| {
-            // Closing the only window exits the app; take every child group down with it.
             if let RunEvent::Exit = event
                 && let Some(app) = handle.try_state::<Arc<App>>()
             {

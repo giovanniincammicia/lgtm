@@ -4,7 +4,6 @@ use lgtm_core::{PickerRepo, Repo};
 use serde_json::json;
 use support::{Harness, remote::pr_node};
 
-/// alice can reach acme/web and acme/api; bob can reach bob/dots.
 fn setup() -> Harness {
     let h = Harness::new();
     h.gh_accounts(&[("alice", true), ("bob", false)]);
@@ -73,7 +72,6 @@ fn a_repo_belongs_to_at_most_one_project_and_only_one_whose_account_reaches_it()
     let home = app.create_project("Home", "bob").unwrap();
     app.add_repo(work, "acme/web").unwrap();
 
-    // Greyed out in another Project's picker, and adding it there is refused.
     assert_eq!(app.repo_picker(oss).unwrap()[0], picker("acme/web", Some(work)));
     assert!(app.add_repo(oss, "acme/web").unwrap_err().contains("Work"));
 
@@ -95,7 +93,6 @@ fn removing_a_repo_or_deleting_its_project_moves_it_and_its_reviews_to_no_projec
     app.add_repo(work, "acme/web").unwrap();
     app.add_repo(work, "acme/api").unwrap();
 
-    // A Review (queued) of a PR in each repo.
     let mut api = pr_node(8, "main", "feature");
     api["id"] = json!("PR_8");
     api["url"] = json!("https://github.com/acme/api/pull/8");

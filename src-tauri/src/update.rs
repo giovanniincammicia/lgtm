@@ -1,28 +1,23 @@
-//! The update check: at launch the Inbox asks whether the release's `latest.json` names a newer
-//! version. It never installs on its own; the user picks Update or Later.
+//! Never installs on its own; the user picks Update or Later.
 
 use serde::Serialize;
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_updater::UpdaterExt;
 
-/// Where `.deb` and `.rpm` installs are sent, since the updater can't replace a package install.
+/// The updater can't replace a `.deb` or `.rpm` install, so those are sent here.
 const RELEASE_PAGE: &str = "https://github.com/giovanniincammicia/lgtm/releases/latest";
 
-/// A newer release. `release_page` is set when this install updates through its package
-/// manager instead (`.deb`, `.rpm`): the notice links there rather than offering Update.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct UpdateNotice {
     pub version: String,
     pub release_page: Option<String>,
 }
 
-/// True when this install came from a `.deb` or `.rpm`.
 pub fn package_install() -> bool {
     use tauri::utils::{config::BundleType, platform::bundle_type};
     matches!(bundle_type(), Some(BundleType::Deb | BundleType::Rpm))
 }
 
-/// The newer release, if any. With `on` false (the "Check for updates" setting) it makes no request.
 pub async fn notice<R: Runtime>(app: &AppHandle<R>, on: bool, package_install: bool) -> Result<Option<UpdateNotice>, String> {
     if !on {
         return Ok(None);
@@ -31,7 +26,6 @@ pub async fn notice<R: Runtime>(app: &AppHandle<R>, on: bool, package_install: b
     Ok(update.map(|u| UpdateNotice { version: u.version, release_page: package_install.then(|| RELEASE_PAGE.into()) }))
 }
 
-/// Downloads, verifies and installs the newer release, then restarts into it.
 pub async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
     let Some(update) = update else { return Err("no newer version to install".into()) };
@@ -51,7 +45,6 @@ mod tests {
         },
     };
 
-    /// Serves `body` as every response on a local port; returns the `latest.json` URL and the request count.
     fn serve(body: String) -> (String, Arc<AtomicUsize>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/latest.json", listener.local_addr().unwrap());
@@ -76,7 +69,6 @@ mod tests {
         (url, hits)
     }
 
-    /// A mock app at version 0.1.0 whose updater reads `endpoint`.
     fn app(endpoint: &str) -> tauri::App<tauri::test::MockRuntime> {
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
         context.config_mut().version = Some("0.1.0".into());
@@ -88,7 +80,6 @@ mod tests {
         tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap()
     }
 
-    /// The fixture `latest.json` with its version set to `version`.
     fn latest(version: &str) -> String {
         let fixture = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/latest.json")).unwrap();
         fixture.replace("\"0.2.0\"", &format!("\"{version}\""))

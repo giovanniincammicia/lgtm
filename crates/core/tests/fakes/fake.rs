@@ -1,7 +1,3 @@
-//! The test harness's fake programs in one binary, so they run on every OS: it acts as the
-//! program it is installed as (`<root>/bin/gh`, `claude`, `git`, `editor`, the opener...),
-//! and records its calls under `<root>`, two levels above its own path.
-
 use std::{
     env, fs,
     io::{BufRead, BufReader, Read, Write},
@@ -31,18 +27,15 @@ fn main() {
             append(&root, "editor.calls", &format!("{} {} | {}", args.len(), args.join(" "), cwd.display()));
             0
         }
-        // An editor left open: records its pid, then stays.
         "stay-open" => {
             fs::write(root.join("editor.pid"), format!("{}\n", std::process::id())).unwrap();
             thread::sleep(Duration::from_secs(300));
             0
         }
-        // The system opener: xdg-open on Linux gets the target as its argument; the `open`
-        // crate's powershell on Windows gets it in OPEN_RS_TARGET.
+        // The `open` crate's powershell on Windows passes the target in OPEN_RS_TARGET.
         "xdg-open" | "powershell" => {
             let target = env::var("OPEN_RS_TARGET").unwrap_or_else(|_| args.join(" "));
             append(&root, "opener.calls", &target);
-            // Fails like an unhandled scheme does.
             if root.join("fixtures/opener.fail").exists() { 4 } else { 0 }
         }
         other => {
@@ -53,8 +46,7 @@ fn main() {
     exit(code);
 }
 
-/// Where this fake was started from, as a shell finds it: `argv0` itself when it names a
-/// folder, else the first PATH match. Not `current_exe`, which follows the symlink.
+/// As a shell finds it, not `current_exe`, which follows the symlink to the real binary.
 fn own_path(argv0: &Path) -> PathBuf {
     if argv0.parent().is_some_and(|p| !p.as_os_str().is_empty()) {
         return argv0.to_path_buf();
@@ -85,13 +77,9 @@ fn after<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).map(String::as_str)
 }
 
-/// Answers from `<root>/fixtures/gh/*.{match,out,err}`: a fixture matches when its text
-/// appears in "GH_TOKEN=<token> <args>", so fixtures can answer per account. A fixture with
-/// an .err file prints its .out to stdout (as gh does for GraphQL partial errors), the .err
-/// to stderr, and exits 1.
+/// A fixture with an .err still prints its .out, as gh does for GraphQL partial errors.
 fn gh(root: &Path, args: &[String]) -> i32 {
     let mut line = args.join(" ");
-    // A request body on stdin (`--input -`) is part of the call: recorded and matched with the args.
     if format!(" {line} ").contains(" --input - ") {
         let mut body = String::new();
         std::io::stdin().read_to_string(&mut body).unwrap();
@@ -125,8 +113,7 @@ fn gh(root: &Path, args: &[String]) -> i32 {
     1
 }
 
-/// Records every call to `<root>/git.calls`. With `<root>/fixtures/git.version` it prints
-/// that version; otherwise it runs the real git, the first one on PATH after `<root>/bin`.
+/// The real git is the first one on PATH after the fakes' own dir.
 fn git(root: &Path, args: &[String]) -> i32 {
     append(root, "git.calls", &args.join(" "));
     if let Some(v) = read(&root.join("fixtures/git.version")) {
@@ -142,11 +129,8 @@ fn git(root: &Path, args: &[String]) -> i32 {
     Command::new(real).args(args).status().unwrap().code().unwrap_or(1)
 }
 
-/// Replays `<root>/fixtures/claude.jsonl`, or acts as a review Run's or a chat Thread's MCP
-/// client when scripted.
 fn claude(root: &Path, args: &[String]) -> i32 {
     append(root, "claude.calls", &args.join(" "));
-    // One record per spawn: cwd RS argv (US-separated) RS the isolation-relevant env (US-separated).
     let mut env: Vec<String> = env::vars()
         // Windows may keep its own spelling, `Path`, for the PATH the app set.
         .map(|(k, v)| (if k.eq_ignore_ascii_case("PATH") { "PATH".into() } else { k }, v))
@@ -172,7 +156,6 @@ fn claude(root: &Path, args: &[String]) -> i32 {
         grandchild(root, &serde_json::from_str(&hook).unwrap());
     }
     let fixture = |f: &str| root.join("fixtures").join(f);
-    // With fixtures/claude.handle-uri.fail, the CLI's link handler fails like an unknown flag does.
     if args.first().is_some_and(|a| a == "--handle-uri") && fixture("claude.handle-uri.fail").exists() {
         return 1;
     }
@@ -208,16 +191,12 @@ fn claude(root: &Path, args: &[String]) -> i32 {
         print!("{t}");
         std::io::stdout().flush().unwrap();
     }
-    // Whatever the app wrote to stdin (prompt, control messages), kept per spawn.
     let mut stdin = Vec::new();
     std::io::stdin().read_to_end(&mut stdin).unwrap();
     fs::write(root.join(format!("claude.stdin.{n}")), stdin).unwrap();
     0
 }
 
-/// `<root>/claude.grandchild` ({"cwd": "<part of the cwd>", "wait": bool}): when the cwd
-/// matches, starts a long-lived grandchild, writes its pid to `<root>/grandchild.pid`, and
-/// with `wait` blocks on it.
 fn grandchild(root: &Path, hook: &Value) {
     let cwd = env::current_dir().unwrap();
     if !cwd.to_string_lossy().contains(hook["cwd"].as_str().unwrap_or("")) {
@@ -244,7 +223,6 @@ fn sleep(step: &Value) {
     thread::sleep(Duration::from_secs_f64(step["sleep"].as_f64().unwrap()));
 }
 
-/// The app's MCP server, spawned from `--mcp-config` as the CLI would.
 struct Mcp {
     name: String,
     _child: Child,
@@ -289,7 +267,6 @@ impl Mcp {
         self.rpc("tools/list", json!({}))["result"]["tools"].clone()
     }
 
-    /// Calls `tool`: (is an error, the result's text, the raw reply).
     fn call(&mut self, tool: &str, args: &Value) -> (bool, String, Value) {
         let reply = self.rpc("tools/call", json!({"name": tool, "arguments": args}));
         let result = &reply["result"];
@@ -300,14 +277,8 @@ impl Mcp {
     }
 }
 
-/// A review Run: an MCP client driven by `<root>/fixtures/claude.script`, a JSON list of steps:
-///   {"call": "<tool>", "args": {...}}  calls an app tool; the reply goes to <root>/claude.mcp.jsonl
-///   {"emit": {...}}                    prints one stream-json line
-///   {"exit": n}                        exits at once with code n (a crash or early quit)
-///   {"sleep": seconds}                 waits (to outlive the app's grace period)
-/// After the last step it prints a result line and exits 0.
 fn run(root: &Path, n: &str, args: &[String]) -> i32 {
-    // The Run's prompt; the app closes stdin after it.
+    // The app closes stdin after the prompt.
     let mut prompt = Vec::new();
     std::io::stdin().read_to_end(&mut prompt).unwrap();
     fs::write(root.join(format!("claude.stdin.{n}")), prompt).unwrap();
@@ -339,23 +310,8 @@ fn run(root: &Path, n: &str, args: &[String]) -> i32 {
     0
 }
 
-/// A chat Thread: a long-lived stream-json session driven by `<root>/fixtures/chat.script`,
-/// and the MCP client of the app's chat server. The script is a JSON list of turns; each user
-/// message on stdin plays the next turn. A turn is a list of steps:
-///   {"text": "..."}                     prints an assistant text block
-///   {"call": "<tool>", "args": {...}}   prints the tool_use, calls the app's chat tool, prints
-///                                       its tool_result; the reply goes to <root>/chat.mcp.jsonl
-///   {"ask": "<tool>", "input": {...}}   asks the app's permission (can_use_tool) and waits for
-///                                       the answer, kept in <root>/chat.permissions.jsonl
-///   {"wait_interrupt": true}            blocks until the app sends `interrupt`, then ends the
-///                                       turn as the CLI does (error_during_execution)
-///   {"sleep": seconds}
-/// Every stdin line is appended to <root>/claude.stdin.<n>. A turn not interrupted ends with a
-/// success result line. Like the CLI, `total_cost_usd` is the session's running total (kept
-/// across `--resume`) while `usage` is the turn's own.
-///
-/// `--resume <id>` continues session <id>: its next turn is the script's next one. With
-/// <root>/fixtures/chat.resume_fails present it fails as the CLI does for an unknown session.
+/// Like the CLI, `total_cost_usd` is the session's running total (kept across `--resume`)
+/// while `usage` is the turn's own.
 fn chat(root: &Path, n: &str, args: &[String]) -> i32 {
     let resume = after(args, "--resume");
     let session = resume.map_or(format!("chat-{n}"), str::to_owned);

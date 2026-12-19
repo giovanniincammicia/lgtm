@@ -179,7 +179,6 @@ fn a_failed_login_shell_lookup_is_named_with_its_shell_and_reason_and_no_reinsta
         assert!(!fix.contains("Install"), "{fix}");
     }
 
-    // A lookup that worked adds no line.
     assert!(h.app().doctor().iter().all(|c| c.name != "PATH"));
 }
 

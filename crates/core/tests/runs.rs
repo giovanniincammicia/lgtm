@@ -1,7 +1,3 @@
-//! The Run queue and lifecycle: one Run at a time, oldest first, manual Review jumping ahead;
-//! Cancel, Stop, timeout, app exit and the next launch's recovery; the review state on
-//! Inbox rows.
-
 mod support;
 
 use std::time::{Duration, Instant};
@@ -16,7 +12,6 @@ use support::{
 const INIT: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"models":[{"value":"opus","resolvedModel":"claude-opus-5-5","displayName":"Opus","supportedEffortLevels":["low","medium","high"]}]}}}
 "#;
 
-/// PRs 7, 8 and 9 on acme/web, each a one-file change; every Run's agent follows `script`.
 fn three_prs() -> (Harness, App) {
     let h = Harness::new();
     let r = Remote::new(&h);
@@ -33,7 +28,6 @@ fn three_prs() -> (Harness, App) {
     (h, app)
 }
 
-/// The PR numbers whose Runs started an agent, in start order.
 fn agent_starts(h: &Harness) -> Vec<String> {
     h.claude_spawns()
         .iter()
@@ -42,14 +36,12 @@ fn agent_starts(h: &Harness) -> Vec<String> {
         .collect()
 }
 
-/// The review state the PR's Inbox row shows; None reads "Not reviewed".
 fn row(app: &App, pr: &str) -> Option<RowState> {
     let inbox = app.inbox().unwrap();
     let pr = inbox.projects.iter().flat_map(|p| &p.groups).flat_map(|g| &g.prs).find(|p| p.id == pr).unwrap().clone();
     pr.review.map(|r| r.state)
 }
 
-/// Waits until the PR's row reads Running.
 fn until_running(app: &App, pr: &str) {
     let start = Instant::now();
     while row(app, pr) != Some(RowState::Running) {

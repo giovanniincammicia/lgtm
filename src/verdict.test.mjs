@@ -1,10 +1,7 @@
-// Run with `pnpm test` (node --test; Node strips verdict.ts's types itself).
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { failedNotice, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
-
-// --- The Inbox card's verdict line (#111) ---
 
 const reviewed = (o = {}) => ({
   state: "reviewed",
@@ -25,14 +22,11 @@ test("no Review and no GitHub state shows nothing", () => {
   assert.deepEqual(verdictLine({ review: null, ciFailing: false }), []);
 });
 
-// --- The card's Review action while claude is unavailable (#106) ---
-
 test("the Review action starts a Run unless it cancels a queued one or stops a running one", () => {
   assert.equal(startsRun(null), true);
   assert.equal(startsRun(reviewed()), true);
   assert.equal(startsRun(reviewed({ state: "queued" })), false);
   assert.equal(startsRun(reviewed({ state: "running" })), false);
-  // "Review now" starts the queued Run the subscription guard holds.
   assert.equal(startsRun(reviewed({ state: "queued" }), true), true);
 });
 
@@ -45,7 +39,6 @@ test("a Review shows its Impact in words, then the must-fix count, hidden at 0",
 test("the Review's state comes before its verdict, in names that don't clash with GitHub", () => {
   const queued = { ...reviewed(), state: "queued", impact: null, mustFix: 0 };
   assert.deepEqual(labels(verdictLine({ review: queued, ciFailing: false })), ["Review queued"]);
-  // Running keeps the earlier verdict, behind the ring.
   const running = reviewed({ state: "running", impact: "amber", mustFix: 2 });
   assert.deepEqual(labels(verdictLine({ review: running, ciFailing: false })), ["Reviewing", "Medium impact", "2 must-fix"]);
   assert.equal(verdictLine({ review: running, ciFailing: false })[0].kind, "reviewing");
@@ -117,8 +110,6 @@ test("every chip has an accessible name and a tooltip that say what it is", () =
 test("10 or more must-fix keeps the exact count", () => {
   assert.deepEqual(labels(verdictLine({ review: reviewed({ mustFix: 12 }), ciFailing: false })), ["High impact", "12 must-fix"]);
 });
-
-// --- The Overview's verdict block, rail counts and notice (#112) ---
 
 const f = (id, severity, more = {}) => ({ id, severity, kind: severity ? "problem" : "improvement", state: "open", resolved: false, section: "s1", ...more });
 const review = (findings, run = {}) => ({ run: { state: "complete", impact: "amber", ...run }, findings });

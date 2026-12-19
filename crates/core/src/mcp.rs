@@ -1,8 +1,3 @@
-//! The app's private MCP servers, over stdio as the CLI sees them. The CLI spawns a tiny
-//! relay (`relay`) that connects to a local socket the app listens on for one Run or
-//! Thread, so tool calls land in the app's own state: a Unix socket on Linux and macOS, a
-//! named pipe on Windows. Newline-delimited JSON-RPC.
-
 use std::{
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
@@ -13,8 +8,7 @@ pub use interprocess::local_socket::{Listener, Stream};
 use interprocess::local_socket::{GenericFilePath, ListenerOptions, ToFsName, traits::Stream as _};
 use serde_json::{Value, json};
 
-/// Listens for one of the app's MCP servers as `name`. Returns the listener and the address
-/// the relay connects to. Only this user can connect.
+/// Only this user can connect.
 pub fn listen(data_dir: &Path, name: &str) -> Result<(Listener, PathBuf), String> {
     let path = address(data_dir, name)?;
     let fs_name = path.as_path().to_fs_name::<GenericFilePath>().map_err(|e| format!("socket {}: {e}", path.display()))?;
@@ -33,8 +27,7 @@ pub fn listen(data_dir: &Path, name: &str) -> Result<(Listener, PathBuf), String
     Ok((listener, path))
 }
 
-/// `<data>/sockets/<name>.sock`, in a folder only the user can open. Kept short: macOS caps a
-/// socket path at 104 bytes.
+/// Kept short: macOS caps a socket path at 104 bytes.
 #[cfg(unix)]
 fn address(data_dir: &Path, name: &str) -> Result<PathBuf, String> {
     use std::os::unix::fs::PermissionsExt;
@@ -56,13 +49,10 @@ fn address(_data_dir: &Path, name: &str) -> Result<PathBuf, String> {
     Ok(PathBuf::from(format!(r"\\.\pipe\lgtm-{}-{n}-{name}", std::process::id())))
 }
 
-/// Connects to the app's socket at `path`.
 pub fn connect(path: &Path) -> std::io::Result<Stream> {
     Stream::connect(path.to_fs_name::<GenericFilePath>()?)
 }
 
-/// Ends a connection the app accepted, from the app's side: a read blocked on it returns,
-/// and the relay sees the end.
 pub fn hang_up(stream: &Stream) {
     #[cfg(unix)]
     {
@@ -82,14 +72,12 @@ pub fn hang_up(stream: &Stream) {
     }
 }
 
-/// Removes what `listen` left behind: the socket file (a pipe goes with its listener).
 pub fn unlisten(path: &Path) {
     if cfg!(unix) {
         let _ = std::fs::remove_file(path);
     }
 }
 
-/// One tool: its name, the description and input schema the agent sees, all fixed in code.
 pub struct Tool<C> {
     pub name: &'static str,
     pub description: &'static str,
@@ -99,7 +87,6 @@ pub struct Tool<C> {
     pub call: fn(&rusqlite::Connection, &C, &Value) -> Result<String, String>,
 }
 
-/// Serves one client connection until it closes. `call` runs each `tools/call` by name.
 pub fn serve<C>(stream: Stream, server: &str, tools: &[Tool<C>], mut call: impl FnMut(&Tool<C>, &Value) -> Result<String, String>) {
     let mut out = &stream;
     for line in BufReader::new(&stream).lines().map_while(Result::ok) {
@@ -143,8 +130,6 @@ pub fn serve<C>(stream: Stream, server: &str, tools: &[Tool<C>], mut call: impl 
     }
 }
 
-/// The relay the CLI runs as its stdio MCP server: copies stdin to the socket at `path` and
-/// the socket to stdout, until either side closes.
 pub fn relay(path: &str) -> std::io::Result<()> {
     let sock = Arc::new(connect(Path::new(path))?);
     let to_app = sock.clone();

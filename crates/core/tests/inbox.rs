@@ -4,7 +4,6 @@ use lgtm_core::{Inbox, InboxProject, Size, Status};
 use serde_json::{Value, json};
 use support::Harness;
 
-/// A search-result PR node: open, not mine, nothing requested or reviewed, unless `extra` says so.
 fn pr(n: u64, repo: &str, extra: Value) -> Value {
     let mut node = json!({
         "id": format!("PR_{repo}_{n}"), "number": n, "title": format!("PR {n}"),
@@ -31,7 +30,6 @@ fn page(nodes: &[Value]) -> String {
     .to_string()
 }
 
-/// `gh api graphql` as `login` answers with these PRs.
 fn search(h: &Harness, login: &str, nodes: &[Value]) {
     h.gh_fixture(&format!("search-{login}"), &format!("GH_TOKEN=gho_{login} api graphql"), &page(nodes));
 }
@@ -40,7 +38,6 @@ fn requested(login: &str) -> Value {
     json!({ "nodes": [{ "requestedReviewer": { "__typename": "User", "login": login } }] })
 }
 
-/// (status, PR numbers) per shown group.
 fn groups(p: &InboxProject) -> Vec<(Status, Vec<u64>)> {
     p.groups.iter().map(|g| (g.status, g.prs.iter().map(|pr| pr.number).collect())).collect()
 }
@@ -74,7 +71,6 @@ fn prs_are_sorted_into_status_groups_in_the_fixed_order_with_empty_groups_hidden
             pr(9, web, json!({ "viewerDidAuthor": true, "reviewDecision": "APPROVED", "mergeable": "CONFLICTING" })),
             // A re-request after my review puts it back in Needs my review; most recently updated first.
             pr(10, web, json!({ "reviewRequests": requested("alice"), "viewerLatestReview": { "state": "APPROVED", "submittedAt": null, "commit": null } })),
-            // Requested from someone else only.
             pr(11, web, json!({ "reviewRequests": requested("dave") })),
         ],
     );
@@ -138,7 +134,6 @@ fn a_pr_seen_by_two_accounts_appears_once_through_the_first_account() {
     // Three searches per account (authored, review requested, reviewed), each with its own token.
     let with_token: Vec<_> = h.gh_tokens().into_iter().filter(|t| !t.is_empty()).collect();
     assert_eq!(with_token, ["gho_alice", "gho_alice", "gho_alice", "gho_bob", "gho_bob", "gho_bob"]);
-    // Repos first seen in the Inbox are known from then on, under "No Project".
     let repos: Vec<_> = app.repos().unwrap().into_iter().map(|r| (r.name, r.project)).collect();
     assert_eq!(repos, [("acme/web".to_owned(), None), ("bob/dots".to_owned(), None)]);
 }
@@ -230,7 +225,6 @@ fn the_sidebar_lists_projects_then_no_project_with_needs_my_review_counts_and_re
     assert_eq!(h.app().inbox().unwrap().selected, None);
     app.select_project(Some(work)).unwrap();
     assert_eq!(h.app().inbox().unwrap().selected, Some(work));
-    // A deleted Project falls back to the first entry.
     app.delete_project(work).unwrap();
     assert_eq!(h.app().inbox().unwrap().selected, Some(oss));
 }
@@ -251,7 +245,6 @@ fn at_startup_the_last_polled_data_shows_with_its_poll_time_before_any_gh_call()
     assert_eq!(groups(project(&inbox, "No Project")), [(Status::OtherInvolvement, vec![1])]);
     assert_eq!(h.calls("gh").len(), calls);
 
-    // A failed poll keeps the old data; a good one replaces it.
     h.gh_fixture_err("search-alice", "GH_TOKEN=gho_alice api graphql", "HTTP 502: Bad Gateway\n");
     assert!(app.poll_inbox().unwrap_err().contains("502"));
     assert_eq!(app.inbox().unwrap(), inbox);
@@ -286,7 +279,7 @@ fn the_poll_interval_is_two_minutes_until_changed_in_settings() {
     assert!(app.set_poll_minutes(0).is_err());
 }
 
-/// Fields making a PR sit on `parent` by a same-repo chain (PR n's head branch is `b{n}`).
+/// PR n's head branch is `b{n}`.
 fn on(parent: u64, repo: &str) -> Value {
     json!({ "baseRefName": format!("b{parent}"), "baseRef": { "associatedPullRequests": { "nodes": [{
         "id": format!("PR_{repo}_{parent}"), "number": parent,
@@ -294,7 +287,6 @@ fn on(parent: u64, repo: &str) -> Value {
     }] } } })
 }
 
-/// Merges JSON objects, later keys winning.
 fn with(parts: &[Value]) -> Value {
     let mut out = json!({});
     for p in parts {
@@ -308,7 +300,6 @@ fn with(parts: &[Value]) -> Value {
 /// (depth, PR number, ghost)
 type Line = (usize, u64, bool);
 
-/// The rows of each shown group.
 fn trees(p: &InboxProject) -> Vec<(Status, Vec<Line>)> {
     p.groups
         .iter()
@@ -436,7 +427,6 @@ fn each_row_gets_an_s_m_l_size_chip_from_its_changed_lines() {
 
     let sizes: Vec<_> = (1..=5).map(|n| row(&inbox, n).size).collect();
     assert_eq!(sizes, [Some(Size::S), Some(Size::M), Some(Size::M), Some(Size::L), Some(Size::S)]);
-    // The cached Inbox shown at startup carries them too.
     assert_eq!(row(&h.app().inbox().unwrap(), 4).size, Some(Size::L));
 }
 
@@ -495,7 +485,6 @@ fn a_pr_opens_on_github_in_the_default_browser() {
     }
     assert_eq!(h.calls("opener").len(), 1);
 
-    // Any http(s) page opens, not only GitHub's.
     app.open_url("https://docs.example/guide?x=1#y").unwrap();
     app.open_url("http://example.com/plain").unwrap();
     for _ in 0..100 {
@@ -509,13 +498,12 @@ fn a_pr_opens_on_github_in_the_default_browser() {
     assert_eq!(opened, ["http://example.com/plain", "https://docs.example/guide?x=1#y"]);
 }
 
-/// A closing reference as the poll query returns it.
 fn closing(repo: &str, n: u64, title: &str) -> Value {
     json!({ "number": n, "title": title, "state": "OPEN", "url": format!("https://github.com/{repo}/issues/{n}"),
         "repository": { "nameWithOwner": repo }, "labels": { "nodes": [{ "name": "bug", "color": "d73a4a" }] } })
 }
 
-/// Polls `nodes` as alice, then stops answering the search so later graphql calls need their own fixture.
+/// Then stops answering the search, so later graphql calls need their own fixture.
 fn polled(h: &Harness, nodes: &[Value]) -> lgtm_core::App {
     h.gh_accounts(&[("alice", true)]);
     search(h, "alice", nodes);
@@ -525,13 +513,11 @@ fn polled(h: &Harness, nodes: &[Value]) -> lgtm_core::App {
     app
 }
 
-/// (repo, number, title) of each linked Issue.
 fn linked(app: &lgtm_core::App, id: &str) -> Vec<(String, u64, String)> {
     let issues = app.linked_issues(id).unwrap();
     issues.into_iter().map(|i| (i.repository.name_with_owner, i.number, i.title)).collect()
 }
 
-/// Fields giving a PR's repo a default branch.
 fn default_branch(repo: &str) -> Value {
     json!({ "repository": { "nameWithOwner": repo, "defaultBranchRef": { "name": "main" } } })
 }
@@ -611,7 +597,6 @@ fn an_issue_peek_loads_its_body_only_when_opened_as_the_account_that_reached_the
     assert!(h.gh_writes().is_empty());
 }
 
-/// (number, opens in the app) of a Stack line link.
 fn link(l: &lgtm_core::StackLink) -> (u64, bool) {
     (l.number, l.pr.is_some())
 }

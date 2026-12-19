@@ -37,13 +37,9 @@ type Proposal = {
 const KIND: Record<string, string> = { finding: "Finding", section: "Section", change: "Change", range: "Lines" };
 const label = (t: Thread) => (t.kind === "pr" ? "This PR" : `${KIND[t.kind] ?? t.kind} · ${t.label}`);
 
-/** The thread an Ask opened; `n` changes on every Ask so asking the same item again refocuses it. */
+/** `n` changes on every Ask so asking the same item again refocuses it. */
 export type Asked = { id: number; n: number };
 
-/**
- * Ask on an item of the shown Review: `ask(kind, item)` opens its Thread in the Chat tab.
- * `ask` is absent on a read-only (earlier) version.
- */
 export const AskContext = createContext<{ ask?: (kind: string, item: string) => void; asked: Asked | null }>({ asked: null });
 
 function spend(t: Thread) {
@@ -54,7 +50,6 @@ function spend(t: Thread) {
   return `${tokens} tokens · ≈ $${(t.cost_estimate_usd ?? 0).toFixed(2)} est.`;
 }
 
-/** The Chat tab: the PR's Threads (PR Thread first) and the open one's conversation. */
 export function ChatPane({ prId, asked, onReviewChanged }: { prId: string; asked: Asked | null; onReviewChanged?: () => void }) {
   const [threads, setThreads] = useState<Thread[] | null>(null);
   const [open, setOpen] = useState<number | null>(asked?.id ?? null);
@@ -240,7 +235,6 @@ function value(v: unknown) {
   return String(v).replace(/_/g, " ");
 }
 
-/** A change the Thread suggested to the Review: nothing happens until Apply. */
 function ProposalCard({ p, decide }: { p: Proposal; decide: (cmd: "apply_proposal" | "discard_proposal", id: number) => void }) {
   const title =
     p.kind === "finding" ? "Add a Finding" : p.kind === "ignore" ? `Ignore Finding f${p.finding}` : `Edit Finding f${p.finding}`;
@@ -274,7 +268,6 @@ function ProposalCard({ p, decide }: { p: Proposal; decide: (cmd: "apply_proposa
   );
 }
 
-/** The exact model, effort and spend; between replies a picker changes the model (the conversation carries on). */
 function ThreadHeader({ thread, onChanged }: { thread: Thread; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);

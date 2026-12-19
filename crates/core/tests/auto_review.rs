@@ -1,7 +1,3 @@
-//! Auto-review: a Run is queued when a PR first shows up in Needs my review or Mine
-//! (non-draft), or a draft turns ready; never for PRs from before the repo was first seen,
-//! never for a repo switched off, and paused while the 5-hour window is past the guard.
-
 mod support;
 
 use chrono::Duration;
@@ -12,7 +8,6 @@ use support::{
     remote::{Remote, app_with_prs, pr_node},
 };
 
-/// Fake `gh`'s Inbox search returns `nodes` from now on.
 fn search(h: &Harness, nodes: &[Value]) {
     let page = json!({ "data": { "search": {
         "issueCount": nodes.len(), "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": nodes
@@ -20,7 +15,6 @@ fn search(h: &Harness, nodes: &[Value]) {
     h.gh_fixture("search", "api graphql", &page.to_string());
 }
 
-/// PR `n` on acme/web with `extra` fields over the defaults (someone else's, nothing asked of alice).
 fn pr(n: u64, extra: Value) -> Value {
     let mut node = pr_node(n, "main", &format!("b{n}"));
     node.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
@@ -31,7 +25,6 @@ fn requested() -> Value {
     json!({ "reviewRequests": { "nodes": [{ "requestedReviewer": { "__typename": "User", "login": "alice" } }] } })
 }
 
-/// Polls again a minute later.
 fn poll_later(h: &Harness, app: &App) {
     *h.now.lock().unwrap() += Duration::minutes(1);
     app.poll_inbox().unwrap();
@@ -129,8 +122,6 @@ fn a_pr_whose_review_i_deleted_is_not_auto_reviewed() {
     assert_eq!(state(&app, 2), None);
 }
 
-/// PRs 7, 8 and 9 on acme/web, each a one-file change, whose Runs' agent reports the 5-hour
-/// window at `utilization`, resetting in an hour.
 fn three_prs(utilization: f64) -> (Harness, App) {
     let h = Harness::new();
     let r = Remote::new(&h);

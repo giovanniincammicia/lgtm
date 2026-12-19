@@ -4,13 +4,10 @@ import { invoke } from "@tauri-apps/api/core";
 type IssueDraft = { id: number; finding: number; account: string; repo: string; title: string; body: string };
 
 export type IssueBadge = { number: number; id: string; url: string };
-/** A created Issue, and Triage opened on it or why it could not open; null when the setting says do nothing. */
 export type CreatedIssue = { issue: IssueBadge; triage: { Ok: Launch } | { Err: string } | null };
 
-/** How Triage opened; with "copy" nothing could open on this system and the user runs `command`. */
 export type Launch = { via: "desktop" | "terminal" | "copy"; command: string };
 
-/** Where a Triage launch opened, as a phrase. With "copy" the command goes on the clipboard. */
 export function launched(l: Launch): Promise<string> {
   if (l.via === "desktop") return Promise.resolve("opened in the desktop app.");
   if (l.via === "terminal") return Promise.resolve("opened in a terminal.");
@@ -20,10 +17,7 @@ export function launched(l: Launch): Promise<string> {
   );
 }
 
-/**
- * "Create issue": the preview of a Finding's stored Issue draft. Every change is saved
- * locally as it is made; Create sends only the stored draft, by its id.
- */
+/** Every edit is saved locally as made; Create sends only the stored draft, by its id. */
 export function CreateIssueButton({ finding, onCreated }: { finding: number; onCreated: (created: CreatedIssue) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<IssueDraft | null>(null);

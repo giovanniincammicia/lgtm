@@ -3,7 +3,6 @@ import type { Review } from "./Tour";
 
 export type Run = Review["run"];
 
-/** "18 Oct 14:02 · a1b2c3d · claude-opus-5-5": what a timeline dot stands for. */
 export function runLabel(r: Run) {
   const when = r.started_at
     ? new Date(r.started_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
@@ -11,10 +10,6 @@ export function runLabel(r: Run) {
   return [when, r.head_sha?.slice(0, 7), r.model_id ?? r.model].filter(Boolean).join(" · ");
 }
 
-/**
- * One dot per ended Run, oldest first; red when it didn't finish. `shown` is the Run on
- * screen, `latest` the one the Review shows by default; clicking a dot shows that Run.
- */
 export function RunTimeline({
   runs,
   shown,
@@ -43,7 +38,6 @@ export function RunTimeline({
   );
 }
 
-/** Warnings behind one ⚠ with a count; they open on hover or focus instead of pushing content down. */
 export function Notices({ items }: { items: ReactNode[] }) {
   if (items.length === 0) return null;
   return (

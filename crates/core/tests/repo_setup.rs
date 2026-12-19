@@ -1,7 +1,3 @@
-//! Repo setup: new repos start with auto-review off, and each newly found repo (a PR's repo
-//! first tracked through the Inbox, or a clone of an untracked repo under the Repos folders)
-//! is asked about once, until set up or skipped.
-
 mod support;
 
 use std::{fs, path::Path, process::Command};
@@ -13,8 +9,6 @@ use support::{Harness, remote::pr_node};
 const INIT: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"models":[{"value":"opus","resolvedModel":"claude-opus-5-5","displayName":"Opus","description":"Opus 5.5 · Best for everyday, complex tasks"}]}}}
 "#;
 
-/// alice reaches acme/web, acme/api and acme/new; bob reaches nothing. `~/Projects` is the
-/// Repos folder.
 fn setup() -> Harness {
     let h = Harness::new();
     h.app().set_repos_folders(&[h.home().join("Projects")]).unwrap();
@@ -27,7 +21,6 @@ fn setup() -> Harness {
     h
 }
 
-/// Fake `gh`'s Inbox search returns one PR on each of `repos`.
 fn search(h: &Harness, repos: &[&str]) {
     let nodes: Vec<Value> = repos
         .iter()
@@ -158,7 +151,6 @@ fn skip_keeps_the_defaults_and_an_untracked_clone_becomes_untracked() {
     assert!(app.repos().unwrap().iter().all(|r| r.name != "acme/new"));
     assert!(app.clone_proposals().unwrap().iter().all(|p| p.repo != "acme/new"), "untracked");
 
-    // A skipped repo whose PRs leave the Inbox and come back is not asked about again.
     search(&h, &[]);
     app.poll_inbox().unwrap();
     search(&h, &["acme/web"]);

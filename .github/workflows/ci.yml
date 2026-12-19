@@ -1,6 +1,5 @@
 name: CI
 
-# A branch runs once (as its PR), and a newer push to a PR cancels the older run.
 on:
   push:
     branches: [main]
@@ -46,9 +45,8 @@ jobs:
       - run: cargo test --workspace --locked --no-fail-fast
 
   installers:
-    # Builds every installer and checks each carries LICENSE, NOTICE and THIRD-PARTY-LICENSES (as .txt).
     name: installers (${{ matrix.os }})
-    # Most of CI's minutes: only on main or by hand (Actions → CI → Run workflow), never on PRs.
+    # Most of CI's minutes: only on main or by hand, never on PRs.
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     strategy:
@@ -128,7 +126,6 @@ jobs:
             target/**/release/bundle/nsis/*.exe
 
   licenses:
-    # Fails on a GPL, unknown or otherwise disallowed licence, then builds THIRD-PARTY-LICENSES.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

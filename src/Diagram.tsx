@@ -18,14 +18,11 @@ const FONTS = [
 ].join("");
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-/** A Section diagram: sanitized HTML in a script-less sandboxed frame, or why there is none.
- *  With `before`, "Compare with current" shows the pre-PR diagram beside it, fullscreen. */
 export function Diagram({ html, reason, before }: { html: string | null; reason: string | null; before: string | null }) {
   const [zoom, setZoom] = useState(2);
   const [source, setSource] = useState(false);
   const [compare, setCompare] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  // Leaving fullscreen (Esc included) ends the comparison.
   useEffect(() => {
     const off = () => document.fullscreenElement || setCompare(false);
     document.addEventListener("fullscreenchange", off);

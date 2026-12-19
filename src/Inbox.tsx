@@ -10,7 +10,6 @@ import { UpdateNotice } from "./Update";
 import { FirstProjectNotice, Hint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 
-// A drawn line: one of the group's PRs, or a ghost parent outside the Inbox; indented by Stack depth.
 type Row = {
   depth: number;
   id: string;
@@ -40,10 +39,6 @@ export function typing(target: EventTarget | null): boolean {
   );
 }
 
-/**
- * The Inbox. `onOpen` (Enter) opens the workspace; `v` and the row button queue a Review,
- * or cancel a queued one, or stop a running one.
- */
 export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [selected, setSelected] = useState<number | null | undefined>(
@@ -89,7 +84,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
   const onReview = useCallback(
     (pr: Pr, now = false) => {
       const r = pr.review;
-      // The `v` key lands here too: say why instead of queuing a Run that can't finish.
       if (claudeDown && startsRun(r, now)) return setError(claudeDown);
       // queue_review on a queued PR makes its Run manual, so it skips the subscription guard.
       const call = now
@@ -104,7 +98,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     [reload, claudeDown],
   );
 
-  // Review states change as the queue runs.
   useEffect(() => {
     const off = listen("runs-changed", reload);
     return () => {
@@ -112,7 +105,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     };
   }, [reload]);
 
-  // Cached data first, so the page is useful before the first poll returns.
   useEffect(() => {
     invoke<Inbox>("inbox")
       .then(show, (e) => setError(String(e)))
@@ -142,7 +134,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
   const groups = (current?.groups ?? [])
     .map((g) => {
       const prs = g.prs.filter((pr) => matches(pr, filter));
-      // A filter hides ghost rows and the rows of PRs it filtered out.
       const rows = g.rows.filter((r) =>
         r.ghost ? !filter.trim() : prs.some((pr) => pr.id === r.id),
       );
@@ -153,7 +144,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     title: l.title,
     groups: l.statuses.flatMap((s) => groups.filter((g) => g.status === s)),
   }));
-  // Card ids per lane in display order, what j/k/h/l walk.
   const ids = lanes.map((l) => l.groups.flatMap((g) => g.prs.map((pr) => pr.id)));
   const focusedPr =
     groups.flatMap((g) => g.prs).find((pr) => pr.id === focused) ?? null;
@@ -171,7 +161,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     [],
   );
 
-  // Latest values for the one keydown listener.
   const keys = useRef({
     ids,
     focusedPr,
@@ -207,7 +196,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
       if (k.palette || e.metaKey || e.ctrlKey || e.altKey || typing(e.target))
         return;
       const el = e.target instanceof HTMLElement ? e.target : null;
-      // Keys belong to an open menu or dialog; Enter on a focused button presses it.
       if (el?.closest('[role="menu"], [role="dialog"]')) return;
       if (e.key === "Enter" && el?.closest("button")) return;
       const move = (key: "j" | "k" | "h" | "l") => {
@@ -373,7 +361,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
   );
 }
 
-/** `cmd+k`: find any PR across Projects and jump to it. */
 function Palette({
   inbox,
   onPick,

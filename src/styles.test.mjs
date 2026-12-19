@@ -1,4 +1,3 @@
-// Run with `pnpm test`. Contrast and focus checks on styles.css (#108).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,7 +12,7 @@ const dark = { ...light, ...props(css.match(/prefers-color-scheme: dark\)\s*{\s*
 const resolve = (vars, v) => (v.startsWith("var(") ? resolve(vars, vars[v.slice(4, -1)]) : v);
 
 const luminance = (hex) => {
-  if (hex.length === 4) hex = hex.replace(/[\da-f]/gi, "$&$&"); // #fff
+  if (hex.length === 4) hex = hex.replace(/[\da-f]/gi, "$&$&");
   const [r, g, b] = hex.match(/[\da-f]{2}/gi).map((c) => {
     const s = parseInt(c, 16) / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -43,14 +42,12 @@ test("amber text uses the ink, never the fill", () => {
   assert.deepEqual(css.match(/(?<![-\w])color:\s*var\(--(amber|warn)\)/g), null);
 });
 
-// The declared value of `prop` in the rule whose selector is exactly `selector`.
 const decl = (selector, prop) => {
   const rule = css.match(new RegExp(`(?:^|})\\s*${selector.replaceAll(".", "\\.")}\\s*{([^}]*)}`, "m"));
   return rule?.[1].match(new RegExp(`(?<![-\\w])${prop}:\\s*([^;}]+)`))?.[1].trim();
 };
 
 test("text on an amber fill reads at 4.5:1, light and dark (#115)", () => {
-  // [the rule that sets the fill, the rule that sets the text colour]
   const chips = [
     [".size.impact-amber", ".impact-amber"],
     [".size.amber", ".size.amber"],

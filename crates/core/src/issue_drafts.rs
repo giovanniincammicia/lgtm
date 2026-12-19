@@ -1,6 +1,4 @@
-//! Create issue from a Finding: the stored draft the preview shows and edits, and the Issue
-//! badge a created Issue leaves. The GitHub call itself is made by `App::create_issue`, only
-//! from a stored draft.
+//! GitHub is called only from a stored draft, by `App::create_issue`.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -12,9 +10,7 @@ use crate::review::{self, Finding, IssueBadge};
 pub struct IssueDraft {
     pub id: i64,
     pub finding: i64,
-    /// The account that creates it (the Project's).
     pub account: String,
-    /// owner/name: the PR's repo.
     pub repo: String,
     pub title: String,
     pub body: String,
@@ -24,7 +20,6 @@ fn err(e: rusqlite::Error) -> String {
     e.to_string()
 }
 
-/// The PR node id Finding `finding` belongs to.
 pub fn pr_of_finding(conn: &Connection, finding: i64) -> Result<String, String> {
     conn.query_row(
         "SELECT pr_id FROM reviews JOIN findings f ON f.review_id = reviews.id WHERE f.id = ?1",
@@ -36,7 +31,6 @@ pub fn pr_of_finding(conn: &Connection, finding: i64) -> Result<String, String> 
     .ok_or_else(|| format!("There is no Finding {finding}."))
 }
 
-/// The Finding draft `id` is for.
 pub fn finding_of(conn: &Connection, id: i64) -> Result<i64, String> {
     conn.query_row("SELECT finding_id FROM issue_drafts WHERE id = ?1", [id], |r| r.get(0))
         .optional()
@@ -44,7 +38,6 @@ pub fn finding_of(conn: &Connection, id: i64) -> Result<i64, String> {
         .ok_or_else(|| format!("There is no Issue draft {id}; open the preview again."))
 }
 
-/// Finding `finding`'s Issue draft, made on first use, from the Finding as shown now.
 pub fn draft(conn: &Connection, finding: i64, account: &str, repo: &str, pr_url: &str) -> Result<IssueDraft, String> {
     let pr = pr_of_finding(conn, finding)?;
     let review = review::load(conn, &pr)?.ok_or("This PR has no Review.")?;
@@ -70,7 +63,6 @@ pub fn draft(conn: &Connection, finding: i64, account: &str, repo: &str, pr_url:
     })
 }
 
-/// Why it was flagged, a permalink at the reviewed commit, and the PR it was found in.
 fn default_body(f: &Finding, repo: &str, commit: &str, pr_url: &str) -> String {
     let lines = match (f.anchor.start_line, f.anchor.end_line) {
         (Some(s), Some(e)) if s == e => format!("#L{s}"),
@@ -81,14 +73,12 @@ fn default_body(f: &Finding, repo: &str, commit: &str, pr_url: &str) -> String {
     format!("{}\n\n{permalink}\n\nFlagged while reviewing {pr_url}", f.why)
 }
 
-/// Stores the preview as the user left it.
 pub fn save(conn: &Connection, id: i64, title: &str, body: &str) -> Result<(), String> {
     finding_of(conn, id)?;
     conn.execute("UPDATE issue_drafts SET title = ?2, body = ?3 WHERE id = ?1", params![id, title, body]).map_err(err)?;
     Ok(())
 }
 
-/// Refuses what should not reach GitHub, before GitHub is asked anything.
 pub fn check(conn: &Connection, d: &IssueDraft) -> Result<(), String> {
     if d.title.trim().is_empty() {
         return Err("Write a title: GitHub needs one to create an Issue.".into());
@@ -99,7 +89,6 @@ pub fn check(conn: &Connection, d: &IssueDraft) -> Result<(), String> {
     }
 }
 
-/// The number of the Issue created from Finding `finding`, if any.
 pub fn issue_number(conn: &Connection, finding: i64) -> Result<Option<i64>, String> {
     conn.query_row("SELECT issue_number FROM findings WHERE id = ?1", [finding], |r| r.get(0))
         .optional()
@@ -107,7 +96,6 @@ pub fn issue_number(conn: &Connection, finding: i64) -> Result<Option<i64>, Stri
         .ok_or_else(|| format!("There is no Finding {finding}."))
 }
 
-/// After GitHub created the Issue: the Finding's Issue badge, and the draft is gone.
 pub fn created(conn: &mut Connection, d: &IssueDraft, issue: &IssueBadge) -> Result<(), String> {
     let tx = conn.transaction().map_err(err)?;
     tx.execute(

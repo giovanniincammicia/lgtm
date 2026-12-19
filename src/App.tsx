@@ -9,8 +9,6 @@ import { HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
 import { TopSlot } from "./ui";
 
-// Asked once per page load: true until setup is finished (quitting mid-setup shows it again).
-// A later launch checks gh instead.
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
   .catch(() => false)
   .then((first) =>
@@ -23,18 +21,15 @@ export function App() {
   const [page, setPage] = useState<Page>("inbox");
   const [open, setOpen] = useState<OpenPr | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // The Settings category to open at; `n` remounts Settings when a link asks again.
+  // `n` remounts Settings when a link asks again.
   const [settingsAt, setSettingsAt] = useState<{ category?: string; newProject?: string[]; n: number }>({ n: 0 });
-  // Setup on the first launch, the gh block when gh fails at a later one, else the app.
   const [shown, setShown] = useState<"wait" | "setup" | "blocked" | "app">("wait");
-  // The ? page over setup or the gh block, which can't be left for the app's own tabs.
   const [help, setHelp] = useState(false);
 
   useEffect(() => {
     gate.then(setShown);
   }, []);
 
-  // A link elsewhere (openSettings) jumps to a Settings category.
   useEffect(() => {
     const go = (e: Event) => {
       setOpen(null);
@@ -46,8 +41,7 @@ export function App() {
     return () => window.removeEventListener("lgtm-settings", go);
   }, []);
 
-  // Closing the window while a review runs asks first, in the page (the webview may not
-  // show a native confirm); quitting marks it interrupted.
+  // Asked in the page: the webview may not show a native confirm.
   const quitDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const off = listen("confirm-quit", () => {
@@ -94,7 +88,6 @@ export function App() {
       onClick={() => {
         setOpen(null);
         setPage(p);
-        // The new-Project dialog opens once per link, not on every later visit to Settings.
         setSettingsAt((s) => ({ ...s, newProject: undefined }));
       }}
     >

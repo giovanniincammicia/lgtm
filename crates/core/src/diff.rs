@@ -1,5 +1,4 @@
-//! A PR's diff as git builds it in the PR's worktree: head against the merge base with its
-//! base branch, noise stripped, cut into Changes with stable IDs. Every count comes from here.
+//! Every diff count in the app comes from here.
 
 use std::path::Path;
 
@@ -9,12 +8,9 @@ use crate::{repos::git, spawn::Spawner};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PrDiff {
-    /// The merge base the diff starts from.
     pub base: String,
     pub head: String,
-    /// git's unified patch of the kept files.
     pub patch: String,
-    /// Kept files, in the patch's order.
     pub files: Vec<DiffFile>,
     pub changes: Vec<Change>,
     pub stripped: Vec<Stripped>,
@@ -25,30 +21,26 @@ pub struct PrDiff {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DiffFile {
     pub path: String,
-    /// The path before a rename or copy.
     pub prev_path: Option<String>,
     pub additions: u64,
     pub deletions: u64,
 }
 
-/// One block of adjacent changed lines. Line numbers are 1-based; `old_start`/`new_start` are
-/// where the block starts on each side even when that side has no lines.
+/// Line numbers are 1-based; `old_start`/`new_start` are where the block starts on each side
+/// even when that side has no lines.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Change {
-    /// Derived from the file and the changed lines, so a Change keeps its ID while its
-    /// content is unchanged, wherever it moves.
+    /// Must stay the same while the Change's content is unchanged, wherever it moves.
     pub id: String,
     pub file: String,
     pub old_start: u64,
     pub new_start: u64,
     pub additions: u64,
     pub deletions: u64,
-    /// The Change's `+`/`-` lines as in the patch (the agent's `get_change`).
     #[serde(skip)]
     pub text: String,
 }
 
-/// A changed file left out of the diff, and why.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Stripped {
     pub path: String,
@@ -70,7 +62,6 @@ const DIFF: &[&str] = &[
     "--src-prefix=a/", "--dst-prefix=b/",
 ];
 
-/// The diff of the worktree's HEAD against its merge base with `base_ref`.
 pub fn build(spawner: &Spawner, worktree: &Path, base_ref: &str, token: Option<&str>) -> Result<PrDiff, String> {
     let head = git(spawner, worktree, &["rev-parse", "HEAD"], None)?.trim().to_owned();
     let base = git(spawner, worktree, &["merge-base", base_ref, &head], None)
@@ -80,7 +71,6 @@ pub fn build(spawner: &Spawner, worktree: &Path, base_ref: &str, token: Option<&
     between(spawner, worktree, base, head, token)
 }
 
-/// The diff from `base` to `head` (commits the worktree has), as `build` cuts it.
 pub fn between(spawner: &Spawner, worktree: &Path, base: String, head: String, token: Option<&str>) -> Result<PrDiff, String> {
     let names = git(spawner, worktree, &[DIFF, &["-z", "--name-status", &base, &head]].concat(), token)?;
     let attrs = match name_status(&names) {
@@ -148,8 +138,6 @@ const GENERATED_SUFFIXES: &[&str] = &[
     ".freezed.dart",
 ];
 
-/// Why `path` is noise, if it is. The repo's `linguist-generated` / `linguist-vendored`
-/// attributes (`check-attr -z` output split on NUL in `attrs`) win over the built-in rules either way.
 fn noise(worktree: &Path, path: &str, attrs: &[&str]) -> Option<Noise> {
     let name = path.rsplit('/').next().unwrap_or(path);
     if LOCKFILES.contains(&name) {
@@ -172,7 +160,6 @@ fn noise(worktree: &Path, path: &str, attrs: &[&str]) -> Option<Noise> {
     generated.then_some(Noise::Generated)
 }
 
-/// The head version starts with a code generator's marker. A deleted file has none.
 fn has_generated_marker(file: &Path) -> bool {
     use std::io::Read;
     let mut head = [0u8; 1024];
@@ -181,7 +168,6 @@ fn has_generated_marker(file: &Path) -> bool {
     text.lines().take(5).any(|l| l.contains("@generated") || l.contains("DO NOT EDIT"))
 }
 
-/// (path, previous path) per entry of `--name-status -z` output.
 fn name_status(out: &str) -> Vec<(String, Option<String>)> {
     let mut fields = out.split('\0').filter(|f| !f.is_empty());
     let mut files = Vec::new();
@@ -197,7 +183,6 @@ fn name_status(out: &str) -> Vec<(String, Option<String>)> {
     files
 }
 
-/// The patch cut into one block per file.
 fn split_patch(patch: &str) -> Vec<&str> {
     let mut starts: Vec<usize> = patch.match_indices("\ndiff --git ").map(|(i, _)| i + 1).collect();
     if patch.starts_with("diff --git ") {
@@ -206,8 +191,6 @@ fn split_patch(patch: &str) -> Vec<&str> {
     starts.iter().enumerate().map(|(i, &s)| &patch[s..starts.get(i + 1).copied().unwrap_or(patch.len())]).collect()
 }
 
-/// The Changes in one file's patch block. `earlier` holds the PR's Changes so far, so an ID
-/// already taken gets a suffix.
 fn parse_changes(file: &str, block: &str, earlier: &[Change]) -> Vec<Change> {
     let mut changes: Vec<Change> = Vec::new();
     let (mut old, mut new) = (0u64, 0u64);
@@ -263,8 +246,7 @@ fn parse_changes(file: &str, block: &str, earlier: &[Change]) -> Vec<Change> {
     changes
 }
 
-/// The first old and new line numbers of a hunk, from the text after "@@ ". A side with no
-/// lines (`-0,0`) starts at line 1, where its first line would go.
+/// A side with no lines (`-0,0`) starts at line 1, where its first line would go.
 fn hunk_starts(header: &str) -> (u64, u64) {
     let mut nums = header.split(' ').take(2).map(|r| {
         let n: u64 = r[1..].split(',').next().unwrap_or("1").parse().unwrap_or(1);
@@ -273,7 +255,7 @@ fn hunk_starts(header: &str) -> (u64, u64) {
     (nums.next().unwrap_or(1), nums.next().unwrap_or(1))
 }
 
-/// 64-bit FNV-1a: fixed for good, so Change IDs stay the same across app versions.
+/// Fixed for good: Change IDs must stay the same across app versions.
 fn fnv1a(s: &str) -> u64 {
     s.bytes().fold(0xcbf29ce484222325, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
 }

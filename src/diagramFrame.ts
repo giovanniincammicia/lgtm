@@ -2,7 +2,7 @@
 // same-origin access, forms, popups and navigation.
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
 
-// The diagram skin (#65): the app's tokens under the names the agent writes. `link` is muted, dashed.
+// The app's tokens under the names the agent writes.
 const LIGHT = {
   paper: "#ffffff",
   "paper-2": "#f4f5f8",
@@ -31,8 +31,7 @@ const SKIN =
   `@media (prefers-color-scheme: dark){:root{${vars(DARK)}}}` +
   `html,body{margin:0}body{background:var(--paper);color:var(--ink);font-family:"Atkinson Hyperlegible Next",system-ui,sans-serif}`;
 
-/** The frame document for a sanitized diagram: the skin, `fonts` (`@font-face` rules) and
- *  `zoom`, with every svg drawn at its viewBox size so a 12px label is 12px at 100%. */
+/** Every svg is drawn at its viewBox size so a 12px label is 12px at 100% zoom. */
 export function frameDoc(body: string, zoom: number, fonts: string): string {
   // shortcut: a nested svg with a viewBox is sized the same way; the skill doesn't nest them.
   const sized = body.replace(/<svg\b[^>]*>/g, (tag) => {

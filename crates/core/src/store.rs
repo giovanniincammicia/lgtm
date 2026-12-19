@@ -1,5 +1,3 @@
-//! SQLite store: embedded forward-only migrations, a `.bak` around migrating launches, settings.
-
 use std::{fs, path::Path};
 
 use rusqlite::{Connection, OptionalExtension};
@@ -37,8 +35,6 @@ pub struct Store {
 }
 
 impl Store {
-    /// Opens `<data_dir>/lgtm.db`. A launch that has migrations to run first copies
-    /// the db to `lgtm.db.bak`; the next launch with nothing to migrate removes it.
     pub fn open(data_dir: &Path) -> Result<Store, String> {
         fs::create_dir_all(data_dir).map_err(|e| format!("create {}: {e}", data_dir.display()))?;
         let db = data_dir.join("lgtm.db");
@@ -72,12 +68,10 @@ impl Store {
         Ok(Store { conn })
     }
 
-    /// The connection, for modules that own their tables' SQL (reviews and Runs).
     pub(crate) fn conn(&self) -> &Connection {
         &self.conn
     }
 
-    /// `conn` for a transaction.
     pub(crate) fn conn_mut(&mut self) -> &mut Connection {
         &mut self.conn
     }
@@ -100,7 +94,7 @@ impl Store {
             .map_err(err)
     }
 
-    /// (id, name, account), by name.
+    /// (id, name, account).
     pub fn projects(&self) -> Result<Vec<(i64, String, String)>, String> {
         let mut stmt = self.conn.prepare("SELECT id, name, account FROM projects ORDER BY name").map_err(err)?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(err)?;
@@ -126,7 +120,6 @@ impl Store {
         self.conn.execute("DELETE FROM projects WHERE id = ?1", [id]).map(drop).map_err(err)
     }
 
-    /// Every repo, by name.
     pub fn repos(&self) -> Result<Vec<RepoRow>, String> {
         let mut stmt = self
             .conn
@@ -146,9 +139,6 @@ impl Store {
             .ok_or_else(|| format!("no project {id}"))
     }
 
-    /// Puts `name` in `project` (None = "No Project"), adding the repo on first sight.
-    /// `name`'s spelling replaces the stored one; `first_seen` and the flag are kept.
-    /// Adding a repo also takes it off the untracked list. New repos start with auto-review off.
     pub fn put_repo(&self, name: &str, project: Option<i64>, first_seen: &str) -> Result<(), String> {
         self.conn
             .execute(
@@ -160,8 +150,7 @@ impl Store {
         self.conn.execute("DELETE FROM untracked_repos WHERE name = ?1", [name]).map(drop).map_err(err)
     }
 
-    /// Forgets the repo (its Project, clone link and settings) and keeps it out of the Inbox and
-    /// the clone scan. Its PRs' Reviews are not deleted.
+    /// Its PRs' Reviews are not deleted.
     pub fn untrack_repo(&mut self, name: &str) -> Result<(), String> {
         let tx = self.conn.transaction().map_err(err)?;
         tx.execute("DELETE FROM repos WHERE name = ?1", [name]).map_err(err)?;
@@ -177,12 +166,10 @@ impl Store {
             .map_err(err)
     }
 
-    /// Marks `name`'s Repo setup done (or skipped): it is never asked about again.
     pub fn set_up(&self, name: &str) -> Result<(), String> {
         self.conn.execute("INSERT OR IGNORE INTO repos_set_up (name) VALUES (?1)", [name]).map(drop).map_err(err)
     }
 
-    /// Tracked repos whose Repo setup is still to do, by name.
     pub fn not_set_up(&self) -> Result<Vec<String>, String> {
         let mut stmt = self
             .conn
@@ -192,7 +179,6 @@ impl Store {
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
-    /// Project `id`'s Lane override (JSON); None when it uses the global list.
     pub fn project_lanes(&self, id: i64) -> Result<Option<String>, String> {
         self.conn
             .query_row("SELECT lanes FROM projects WHERE id = ?1", [id], |r| r.get(0))
@@ -215,10 +201,6 @@ impl Store {
         }
     }
 
-    /// Replaces the Inbox with `prs` (id, account, owner/name, JSON) polled at `now`. PRs no
-    /// longer in it keep their row, and PRs of untracked repos are skipped; repos seen for the
-    /// first time are added under "No Project",
-    /// and ones in no Project, without a linked clone and with no PR in the Inbox are dropped.
     pub fn save_inbox(&mut self, prs: &[(String, String, String, String)], now: &str) -> Result<(), String> {
         let tx = self.conn.transaction().map_err(err)?;
         tx.execute("UPDATE prs SET in_inbox = 0", []).map_err(err)?;
@@ -254,32 +236,26 @@ impl Store {
         tx.commit().map_err(err)
     }
 
-    /// The JSON of every PR the last poll returned.
     pub fn inbox(&self) -> Result<Vec<String>, String> {
         let mut stmt = self.conn.prepare("SELECT data FROM prs WHERE in_inbox = 1").map_err(err)?;
         let rows = stmt.query_map([], |r| r.get(0)).map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
-    /// The JSON of a PR from the Inbox cache (it may have left the Inbox since).
     pub fn pr(&self, id: &str) -> Result<Option<String>, String> {
         self.conn.query_row("SELECT data FROM prs WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(err)
     }
 
-    /// (id, account, JSON) of every cached PR the last poll did not return.
     pub fn left_inbox(&self) -> Result<Vec<(String, String, String)>, String> {
         let mut stmt = self.conn.prepare("SELECT id, account, data FROM prs WHERE in_inbox = 0").map_err(err)?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
-    /// Deletes the PR and, by cascade, everything hanging off it (viewed marks, its Review and
-    /// every row under that). `secure_delete` overwrites the freed pages.
     pub fn delete_pr(&self, id: &str) -> Result<(), String> {
         self.conn.execute("DELETE FROM prs WHERE id = ?1", [id]).map(drop).map_err(err)
     }
 
-    /// The PR's files marked viewed at `head`, by path.
     pub fn viewed_files(&self, pr: &str, head: &str) -> Result<Vec<String>, String> {
         let mut stmt =
             self.conn.prepare("SELECT file FROM viewed_marks WHERE pr_id = ?1 AND head = ?2 ORDER BY file").map_err(err)?;
@@ -287,7 +263,6 @@ impl Store {
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
-    /// Marks or unmarks `file` viewed at `head`, dropping the PR's marks made on any other head.
     pub fn set_viewed(&mut self, pr: &str, head: &str, file: &str, viewed: bool) -> Result<(), String> {
         let tx = self.conn.transaction().map_err(err)?;
         tx.execute("DELETE FROM viewed_marks WHERE pr_id = ?1 AND (head <> ?2 OR file = ?3)", [pr, head, file])

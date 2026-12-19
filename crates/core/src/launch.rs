@@ -1,6 +1,3 @@
-//! Launch: the triage prompts filled in, and the URLs and commands that open the user's own
-//! Claude Code session on them, in a repo's linked clone.
-
 use std::{path::Path, process::Command};
 
 use serde_json::json;
@@ -8,8 +5,6 @@ use serde_json::json;
 /// The terminal link caps `q` at this many characters.
 const LINK_CAP: usize = 5_000;
 
-/// Triage `template` (`triage_issue` with Issue `issue`, or `triage_queue` with None) filled
-/// in with the labels of `lanes`. Refused when it would not fit the link.
 pub fn prompt(template: &str, issue: Option<u64>, lanes: &[String]) -> Result<String, String> {
     let labels = lanes.iter().map(|l| format!("`{l}`")).collect::<Vec<_>>().join(", ");
     let text = crate::prompts::fill(template, &json!({ "issue": issue, "labels": labels }))?;
@@ -19,21 +14,17 @@ pub fn prompt(template: &str, issue: Option<u64>, lanes: &[String]) -> Result<St
     Ok(text)
 }
 
-/// Whether this OS honours the undocumented `folder=` of `claude://code/new` and
-/// `claude --handle-uri`. The release smoke checklist checks both on every OS; one that fails
-/// there is set false for that OS (`!cfg!(windows)`, say) and triage skips it (ADR 0004).
+/// `folder=` of `claude://code/new` and `claude --handle-uri` is undocumented: the release smoke
+/// checklist checks both on every OS, and one that fails is set false for that OS (ADR 0004).
 pub const DESKTOP_FOLDER_LINK: bool = true;
 pub const HANDLE_URI: bool = true;
 
-/// The desktop app's Code tab, prefilled (not sent) in `clone`: the system's openers for the
-/// link, first one present wins.
 pub fn desktop(prompt: &str, clone: &Path) -> Vec<Command> {
     let link = format!("claude://code/new?q={}&folder={}", encode(prompt), encode(&clone.to_string_lossy()));
     open::commands(link).into_iter().map(own_session).collect()
 }
 
-/// A terminal session through the CLI's own link handler, never through the system opener
-/// (`xdg-open` fails on it on COSMIC).
+/// Never through the system opener: `xdg-open` fails on it on COSMIC.
 pub fn terminal(prompt: &str, clone: &Path) -> Command {
     let mut cmd = Command::new("claude");
     cmd.arg("--handle-uri")
@@ -41,25 +32,21 @@ pub fn terminal(prompt: &str, clone: &Path) -> Command {
     own_session(cmd)
 }
 
-/// What "Copy command" puts on the clipboard: runs as-is in the user's shell.
 pub fn copy_command(prompt: &str, clone: &Path) -> String {
     let sh = Shell::HOST;
     sh.cd_then(clone, &sh.claude(prompt))
 }
 
-/// The shell a copied command is written for. cmd isn't supported.
+/// cmd isn't supported.
 #[derive(Clone, Copy)]
 pub enum Shell {
-    /// bash, zsh and friends (macOS and Linux).
     Posix,
-    /// Windows PowerShell 5.1 and PowerShell 7.
     PowerShell,
 }
 
 impl Shell {
     pub const HOST: Shell = if cfg!(windows) { Shell::PowerShell } else { Shell::Posix };
 
-    /// `s` as one literal word: nothing in it expands.
     pub fn quote(self, s: &str) -> String {
         match self {
             Shell::Posix => format!("'{}'", s.replace('\'', r"'\''")),
@@ -77,8 +64,8 @@ impl Shell {
         }
     }
 
-    /// `run` (already quoted) from inside `dir`, and only if the `cd` worked. PowerShell 5.1
-    /// has no `&&`, and `-LiteralPath` keeps `[` in folder names from being read as a wildcard.
+    /// PowerShell 5.1 has no `&&`, and `-LiteralPath` keeps `[` in folder names from being read
+    /// as a wildcard.
     pub fn cd_then(self, dir: &Path, run: &str) -> String {
         let dir = self.quote(&dir.to_string_lossy());
         match self {
@@ -87,9 +74,8 @@ impl Shell {
         }
     }
 
-    /// `claude` with `prompt` as its one argument, intact. PowerShell 5.1 hands `"` to a
-    /// program unescaped and 7.3+ escapes it itself, so the command pins the legacy behaviour
-    /// (in its own scope) and escapes `"` the way the program's argument parser expects.
+    /// PowerShell 5.1 hands `"` to a program unescaped and 7.3+ escapes it itself, so the command
+    /// pins the legacy behaviour (in its own scope) and escapes `"` for the program's parser.
     pub fn claude(self, prompt: &str) -> String {
         match self {
             Shell::Posix => format!("claude {}", self.quote(prompt)),
@@ -127,7 +113,6 @@ fn own_session(mut cmd: Command) -> Command {
     cmd
 }
 
-/// Percent-encodes everything but RFC 3986 unreserved characters.
 fn encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {

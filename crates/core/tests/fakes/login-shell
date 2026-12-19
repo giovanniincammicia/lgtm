@@ -1,5 +1,4 @@
 #!/bin/sh
-# Fake login shell: rc noise around the command, and its flags appended to PATH.
 echo "welcome banner"
 PATH="/home/me/.local/bin:/usr/bin:$1"
 eval "$2"

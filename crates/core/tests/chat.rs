@@ -1,6 +1,3 @@
-//! Chat: the PR Thread, its long-lived read-only session, the ChatServer's read tools (fake
-//! `claude` is their MCP client), Stop, and how chat turns share the worktree with Runs.
-
 mod support;
 
 use lgtm_core::{App, Message, Proposal, Thread};
@@ -10,7 +7,6 @@ use support::{
     remote::{Remote, app_with_prs},
 };
 
-/// The CLI's `initialize` reply: the models a Thread may pick.
 const INIT: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"models":[{"value":"opus","resolvedModel":"claude-opus-5-5","displayName":"Opus","supportedEffortLevels":["low","medium","high"]},{"value":"sonnet","resolvedModel":"claude-sonnet-5-5","displayName":"Sonnet","supportedEffortLevels":["low","medium","high"]},{"value":"haiku","resolvedModel":"claude-haiku-5-5","displayName":"Haiku"}]}}}
 "#;
 
@@ -20,7 +16,6 @@ struct Pr7 {
     changes: Vec<String>,
 }
 
-/// PR #7 on acme/web: `feature` adds a call to src/lib.rs and a new file.
 fn pr7() -> Pr7 {
     let h = Harness::new();
     let r = Remote::new(&h);
@@ -40,12 +35,10 @@ fn call(tool: &str, args: Value) -> Value {
 }
 
 impl Pr7 {
-    /// Generates a whole Review: two Sections, one Finding on src/lib.rs.
     fn review(&self) {
         self.rerun(&[]);
     }
 
-    /// Generates the Review again, marking earlier Findings `(id, result)`.
     fn rerun(&self, marks: &[(i64, &str)]) {
         let mut steps = vec![
             call("add_section", json!({"title": "Hook", "kind": "logic", "explanation": "Start calls the hook.",
@@ -57,7 +50,6 @@ impl Pr7 {
             let section = if i == 0 { "s1" } else { "s2" };
             steps.push(call("explain_change", json!({"change_id": id, "section_id": section, "note": "Wires the hook."})));
         }
-        // A re-run only carries the earlier Finding over.
         if marks.is_empty() {
             steps.push(call("add_finding", json!({"kind": "problem", "severity": "should_fix", "category": "correctness",
             "anchor": {"file": "src/lib.rs", "side": "new", "start_line": 1, "end_line": 1}, "confidence": 0.9,
@@ -74,7 +66,6 @@ impl Pr7 {
         self.app.run_review("PR_7", Some("opus"), Some("medium")).unwrap();
     }
 
-    /// Scripts the chat session: one list of steps per turn (see `chat` in `fakes/fake.rs`).
     fn chat_script(&self, turns: Value) {
         std::fs::write(self.h.path("fixtures/chat.script"), turns.to_string()).unwrap();
     }
@@ -83,7 +74,6 @@ impl Pr7 {
         self.app.threads("PR_7").unwrap().remove(0)
     }
 
-    /// Sends `text` and returns what streamed back while the turn ran.
     fn ask(&self, thread: i64, text: &str) -> Vec<Message> {
         let seen = std::sync::Mutex::new(Vec::new());
         self.app.send_message(thread, text, &|m: &Message| seen.lock().unwrap().push(m.clone())).unwrap();
@@ -380,12 +370,10 @@ fn changing_a_started_thread_s_model_resumes_its_conversation_on_the_new_model()
     assert_eq!(p.app.messages(thread).unwrap().len(), 4, "the conversation carries on");
 }
 
-/// The `claude` spawns of chat sessions, in order.
 fn chat_spawns(h: &Harness) -> Vec<support::Spawn> {
     h.claude_spawns().into_iter().filter(|s| s.argv.iter().any(|a| a == "mcp__chat")).collect()
 }
 
-/// `argv` without what differs per launch: the MCP config (its socket) and `--resume <id>`.
 fn launch_flags(argv: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let mut it = argv.iter();
@@ -399,7 +387,6 @@ fn launch_flags(argv: &[String]) -> Vec<String> {
     out
 }
 
-/// The session id the fake gave the first chat session: `chat-<its spawn number>`.
 fn first_session(h: &Harness) -> String {
     let n = h.claude_spawns().iter().position(|s| s.argv.iter().any(|a| a == "mcp__chat")).unwrap();
     format!("chat-{}", n + 1)
@@ -593,12 +580,10 @@ fn leaving_the_pr_ends_its_idle_sessions() {
 }
 
 impl Pr7 {
-    /// The Review's one Finding's id.
     fn finding(&self) -> i64 {
         self.app.review("PR_7").unwrap().unwrap().findings[0].id
     }
 
-    /// Posts Finding `f` as a PR comment (fake gh accepts it), so it carries the Posted badge.
     fn post_as_comment(&self, f: i64) {
         let add = json!({ "data": { "addComment": { "commentEdge": { "node": { "id": "IC_1", "url": "https://github.com/acme/web/pull/7#issuecomment-1" } } } } });
         self.h.gh_fixture("comment-add", "addComment(", &add.to_string());
@@ -606,7 +591,6 @@ impl Pr7 {
         self.app.post_comment(d.id).unwrap();
     }
 
-    /// Runs one turn in which the agent makes `calls`; returns the Thread and its Proposals.
     fn propose(&self, calls: Vec<Value>) -> (i64, Vec<Proposal>) {
         self.chat_script(json!([calls]));
         let thread = self.pr_thread().id;
@@ -732,8 +716,6 @@ fn bad_proposals_are_refused_back_to_the_agent() {
     }
 }
 
-// Ask: every Finding, Section, Change and diff range opens its own grounded Thread.
-
 #[test]
 fn ask_on_a_finding_opens_its_thread_and_asking_again_reopens_it() {
     let p = pr7();
@@ -751,7 +733,6 @@ fn ask_on_a_finding_opens_its_thread_and_asking_again_reopens_it() {
     assert!(p.app.ask("PR_7", "commit", "x").unwrap_err().contains("Ask"));
 }
 
-/// The chat prompt the Thread's session started with (its first stdin message).
 fn first_prompt(p: &Pr7) -> String {
     let spawn = p.h.claude_spawns().into_iter().last().unwrap();
     let first: Value = serde_json::from_str(spawn.stdin.lines().next().unwrap()).unwrap();

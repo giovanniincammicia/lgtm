@@ -1,5 +1,5 @@
-# cargo-about config for scripts/licenses.mjs. Order is preference: a dual-licensed crate
-# is listed under the first licence here it offers (so r-efi lands under MIT).
+# Order is preference: a dual-licensed crate is listed under the first licence here it offers
+# (so r-efi lands under MIT).
 accepted = [
   "MIT",
   "Apache-2.0",

@@ -1,19 +1,13 @@
-//! Section diagrams: the diagram-design skill bundled in `crates/core/diagram-design` (see its
-//! `UPSTREAM`), served to the Run's agent with its interactive choices fixed in code, and the
-//! diagrams it submits sanitized and checked.
-
 use std::{borrow::Cow, collections::HashSet};
 
 use crate::diagram_check;
 
-/// The bundled skill's upstream version and commit, recorded on every Run.
 pub const VERSION: &str = "2.6.164 (f6db0de)";
 
 const SKILL: &str = include_str!("../diagram-design/SKILL.md");
 const STYLE_GUIDE: &str = include_str!("../diagram-design/references/style-guide.md");
 const PRIMITIVES_CORE: &str = include_str!("../diagram-design/references/primitives-core.md");
 
-/// Every `references/type-*.md`, sorted by type. A test keeps this in step with the folder.
 const TYPES: [(&str, &str); 50] = [
     ("architecture", include_str!("../diagram-design/references/type-architecture.md")),
     ("architecture-delta", include_str!("../diagram-design/references/type-architecture-delta.md")),
@@ -67,8 +61,8 @@ const TYPES: [(&str, &str); 50] = [
     ("waterfall", include_str!("../diagram-design/references/type-waterfall.md")),
 ];
 
-/// What the skill's diagrams use, and nothing that can run, load or navigate: no `<script>`,
-/// `<foreignObject>`, `<a>`, `<link>`, `<iframe>` or form controls, no `on*` attributes.
+// Nothing that can run, load or navigate: no <script>, <foreignObject>, <a>, <link>, <iframe>, form
+// controls or on* attributes, and no href but a #fragment.
 const SVG_TAGS: [&str; 19] = [
     "svg", "g", "path", "rect", "line", "circle", "ellipse", "polygon", "polyline", "text", "tspan", "title", "desc",
     "defs", "marker", "pattern", "use", "clipPath", "symbol",
@@ -85,12 +79,10 @@ const ATTRIBUTES: [&str; 59] = [
     "xmlns", "href", "lang",
 ];
 
-/// The diagram with everything that could run or load stripped: scripts, event handlers,
-/// `<foreignObject>`, and any `href` that isn't a `#fragment` in the same document.
 pub fn sanitize(html: &str) -> String {
     ammonia::Builder::new()
         .tags(SVG_TAGS.into_iter().chain(HTML_TAGS).collect())
-        // `<style>` keeps its text; scripts go with their bodies.
+        // Not ammonia's default (script + style): diagrams need their <style> text.
         .clean_content_tags(HashSet::from(["script"]))
         .generic_attributes(ATTRIBUTES.into_iter().collect())
         .generic_attribute_prefixes(HashSet::from(["data-"]))
@@ -105,7 +97,7 @@ pub fn sanitize(html: &str) -> String {
         .to_string()
 }
 
-/// The skill's choices a Run can't ask about, fixed here. They override the skill's own text.
+/// They override the skill's own text.
 const FIXED: &str = "Fixed choices for every diagram in this Review. They override anything the guidance below says:
 - Skip the first-time setup gate and onboarding, and never ask the user anything: nobody can answer.
 - Output: one self-contained HTML document at size preset doc-inline, `viewBox=\"0 0 960 600\"`.
@@ -129,8 +121,6 @@ The skin: the app's own, and the only one. It replaces every skin, palette, font
 - Fonts, with no font link (the app supplies them): title `font-family=\"'Atkinson Hyperlegible Next', system-ui, sans-serif\"` weight 700; names the same family, 600; sublabels, eyebrows and arrow labels `'Atkinson Hyperlegible Mono', ui-monospace, monospace`; callouts the Next family italic 400.
 - Sizes in px, where one viewBox unit is one px: title 22, names 14, everything else 12. Nothing below 12. Set `font-size` on each `<text>` or its group so the check can measure the label, and size boxes for these sizes with the width budget.";
 
-/// What the agent needs to draw a `kind` diagram: the fixed choices, SKILL.md, the style guide,
-/// the core primitives and that type's reference.
 pub fn guide(kind: &str) -> Result<String, String> {
     // Only a listed type: the name never picks anything else.
     let Some((_, reference)) = TYPES.iter().find(|(t, _)| *t == kind) else {
@@ -147,7 +137,7 @@ pub fn guide(kind: &str) -> Result<String, String> {
     Ok(out)
 }
 
-/// Checks `html` (already sanitized) as one whole document. Err: the problems to fix.
+/// `html` must already be sanitized.
 pub fn check(html: &str) -> Result<(), String> {
     // `sanitize` keeps only the body; the check wants a whole document ending in `</html>`.
     let document = format!("<!doctype html><html><body>{html}</body></html>\n");
@@ -164,7 +154,6 @@ pub fn check(html: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// A one-box diagram drawn in the skin; `label` is the box's text element.
     fn skinned(label: &str) -> String {
         sanitize(&format!(
             r#"<svg viewBox="0 0 960 600" role="img" aria-labelledby="d-title d-desc"><title id="d-title">Box</title><desc id="d-desc">One box</desc>

@@ -1,7 +1,5 @@
-// The verdict line's chips and marks, kept apart so the Overview can share them (#111, #112).
 import { IMPACT, type Impact, type VerdictChip } from "./verdict";
 
-/** The GitHub mark: "this comes from GitHub", not from the Review. */
 export function GhMark() {
   return (
     <svg className="ghmark" viewBox="0 0 16 16" aria-hidden>
@@ -10,7 +8,6 @@ export function GhMark() {
   );
 }
 
-/** One chip of the verdict line. */
 export function VerdictChipView({ c }: { c: VerdictChip }) {
   switch (c.kind) {
     case "github":
@@ -56,7 +53,6 @@ export function VerdictChipView({ c }: { c: VerdictChip }) {
   }
 }
 
-/** Impact as words with a coloured mark, so it never relies on colour alone. `quiet`: a Stale verdict. */
 export function ImpactChip({ impact, title, quiet }: { impact: Impact; title?: string; quiet?: boolean }) {
   return (
     <span className={quiet ? "chip ichip quiet" : "chip ichip"} title={title}>

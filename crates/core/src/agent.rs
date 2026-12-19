@@ -1,6 +1,3 @@
-//! Agent: spawns `claude -p` with the isolation recipes (ADR 0002) and speaks stream-json and
-//! the control protocol over its stdin/stdout.
-
 use std::{
     collections::BTreeMap,
     io::{BufRead, BufReader, Read, Write},
@@ -15,10 +12,8 @@ use serde_json::{Value, json};
 
 use crate::spawn::Spawner;
 
-/// Flags every spawn shares: no user or project settings, hooks, plugins, skills or MCP
-/// servers, and only read tools (`--restricted` alone still lists the write tools). The CLI
-/// ships builtin plugins that load even from an empty env; the two that can be switched off
-/// are (the security one can't).
+/// `--restricted` alone still lists the write tools. Builtin plugins load even from an empty env;
+/// only these two can be switched off (the security one can't).
 const ISOLATION: [&str; 9] = [
     "--restricted",
     "--setting-sources",
@@ -62,14 +57,11 @@ const ENV: [(&str, &str); 3] = [
     ("DISABLE_ERROR_REPORTING", "1"),
 ];
 
-/// Said to the model when it calls a tool outside the allow-list; the turn goes on.
 const DENY: &str = "That tool is not available here: this session is read-only.";
 
-/// A model the installed CLI offers, from its `initialize` reply.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Model {
-    /// The alias passed to `--model` and stored in settings.
     pub value: String,
     pub display_name: String,
     pub resolved_model: String,
@@ -82,18 +74,15 @@ pub struct Model {
 }
 
 pub enum Recipe {
-    /// A review Run: one prompt, no prompts back, no session kept.
     Run,
     /// A chat Thread: stream-json in, a session kept for `--resume`, and every tool call
     /// outside the allow-list quietly denied.
     Thread,
-    /// A Thread relaunched on its kept session (`--resume <id>`) with the same flags.
     ResumeThread(String),
 }
 
 pub struct AgentSpec {
     pub recipe: Recipe,
-    /// The PR worktree.
     pub cwd: PathBuf,
     /// `--mcp-config` JSON. Its server must be named `review` for a Run, `chat` for a Thread.
     pub mcp_config: String,
@@ -101,20 +90,16 @@ pub struct AgentSpec {
     pub model: String,
     /// One of the model's `supported_effort_levels`, or `None` for the CLI's default.
     pub effort: Option<String>,
-    /// A Run's whole prompt, or a Thread's first message.
     pub prompt: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
-    /// The end of a turn.
     Result(Usage),
     RateLimit(RateLimit),
-    /// Any other stream-json line, as sent.
     Other(Value),
 }
 
-/// Usage from a turn's result line.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Usage {
     /// `success`, or an error kind such as `error_during_execution` after an interrupt.
@@ -138,7 +123,6 @@ pub struct Tokens {
     pub cache_read_input_tokens: u64,
 }
 
-/// The subscription windows from a `rate_limit_event`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RateLimit {
     pub status: String,
@@ -170,7 +154,6 @@ struct ResultLine {
 }
 
 impl Model {
-    /// The name a Review shows, e.g. "Opus 5.5": the description's lead, else the display name.
     pub fn name(&self) -> &str {
         match self.description.split_once(" · ") {
             Some((lead, _)) if !lead.is_empty() => lead,
@@ -179,7 +162,6 @@ impl Model {
     }
 }
 
-/// A running `claude` process.
 pub struct Agent {
     pid: u32,
     spawner: Arc<Spawner>,
@@ -189,12 +171,10 @@ pub struct Agent {
 }
 
 impl Agent {
-    /// Every line the process prints, parsed; ends when it exits.
     pub fn events(&self) -> &mpsc::Receiver<Event> {
         &self.events
     }
 
-    /// Sends a Thread its next user message.
     pub fn send(&self, text: &str) -> Result<(), String> {
         self.write(&json!({"type": "user", "message": {"role": "user", "content": text}}))
     }
@@ -209,7 +189,6 @@ impl Agent {
         self.spawner.kill(self.pid);
     }
 
-    /// Closes stdin and waits for the process to exit.
     pub fn close(mut self) -> Option<ExitStatus> {
         self.stdin.lock().unwrap().take();
         self.reader.take()?.join().ok().flatten()
@@ -298,8 +277,7 @@ fn event(v: Value) -> Event {
     parsed.unwrap_or(Event::Other(v))
 }
 
-/// Asks the CLI which models and effort levels it offers. Only `initialize` is sent, so no
-/// model turn runs.
+/// Only `initialize` is sent, so no model turn runs.
 pub fn models(spawner: &Arc<Spawner>, cwd: &Path) -> Result<Vec<Model>, String> {
     let mut args = vec!["-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json"];
     args.extend(ISOLATION);
@@ -321,8 +299,7 @@ pub fn models(spawner: &Arc<Spawner>, cwd: &Path) -> Result<Vec<Model>, String> 
     serde_json::from_value(reply["response"]["models"].clone()).map_err(|e| format!("claude's model list: {e}"))
 }
 
-/// Starts a Run or a Thread with its recipe, once `spec.effort` is known to be one the
-/// model supports (the CLI silently ignores any other value).
+/// `spec.effort` must be one the model supports: the CLI silently ignores any other value.
 pub fn start(spawner: &Arc<Spawner>, models: &[Model], spec: AgentSpec) -> Result<Agent, String> {
     let model = models
         .iter()

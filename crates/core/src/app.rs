@@ -35,7 +35,6 @@ use crate::{
     triage::{self, IssuesView, TriageRepo},
 };
 
-/// How a triage session was opened, and the command that opens it by hand.
 #[derive(Debug, Clone, Serialize)]
 pub struct Launch {
     /// "desktop", "terminal", or "copy" (nothing opened: the user runs `command`)
@@ -43,8 +42,7 @@ pub struct Launch {
     pub command: String,
 }
 
-/// A created Issue's badge, and Triage opened on it (or why it could not open); None when the
-/// setting says to do nothing.
+/// `triage` is None when the setting says to do nothing.
 #[derive(Debug, Clone, Serialize)]
 pub struct CreatedIssue {
     pub issue: IssueBadge,
@@ -57,22 +55,16 @@ pub type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
 pub struct AppConfig {
     pub data_dir: PathBuf,
     pub log_dir: PathBuf,
-    /// Cache clones and PR worktrees go under here.
     pub cache_dir: PathBuf,
-    /// Edited prompts go under here.
     pub config_dir: PathBuf,
-    /// The user's home: where Claude Code keeps its plugins.
     pub home: PathBuf,
     /// The PATH every child process gets (the login-shell PATH in the real app).
     pub path: OsString,
-    /// Where `path` came from, for the log.
     pub path_source: String,
-    /// The login shell and why its PATH could not be read, when `path` is the inherited one
-    /// because of that.
+    /// (shell, why) when its PATH could not be read and `path` is the inherited one.
     pub login_shell_failure: Option<(String, String)>,
     pub clock: Clock,
-    /// Whether ANTHROPIC_API_KEY is set in the environment children inherit. The Doctor
-    /// reports it as information; the app never strips it.
+    /// The app never strips it; the Doctor only reports it.
     pub anthropic_api_key: bool,
     /// Where cache clones come from, as `<this>owner/name.git`: `https://github.com/` in
     /// the real app.
@@ -82,28 +74,25 @@ pub struct AppConfig {
     pub mcp_relay: Vec<String>,
 }
 
-/// The model and effort a Review runs with by default.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ModelChoice {
-    /// A `Model::value`.
     pub model: String,
     pub effort: Option<String>,
     /// Set when the saved model is no longer offered and `default` stands in.
     pub warning: Option<String>,
 }
 
-/// A named group of repos read, posted and triaged by exactly one account.
+/// Read, posted and triaged by exactly one account.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Project {
     pub id: i64,
     pub name: String,
     pub account: String,
-    /// False when `gh` is no longer logged in to `account`; the Project then shows
-    /// "account unavailable" and nothing falls back to another account.
+    /// Nothing falls back to another account when `gh` is no longer logged in to `account`.
     pub account_available: bool,
 }
 
-/// A repo the app knows of. `project` None means it shows under "No Project".
+/// `project` None means it shows under "No Project".
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Repo {
     pub id: i64,
@@ -113,14 +102,11 @@ pub struct Repo {
     pub auto_review: bool,
     /// RFC 3339, UTC.
     pub first_seen: String,
-    /// The user's own clone, once a proposed link is confirmed. None: the cache clone.
+    /// None: the cache clone.
     pub clone: Option<PathBuf>,
-    /// A cache clone exists for it (made on first review when there's no linked clone).
     pub cached: bool,
 }
 
-/// A local clone found under the Repos folders that isn't linked yet: of a tracked repo without a
-/// linked clone, or (`tracked` false) of a repo not tracked yet.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CloneProposal {
     /// owner/name
@@ -129,8 +115,6 @@ pub struct CloneProposal {
     pub tracked: bool,
 }
 
-/// A newly found repo waiting on Repo setup: tracked through an Inbox PR, or (`tracked` false)
-/// a clone of a repo not tracked yet. `clone` is a local clone found for it, not linked yet.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PendingRepo {
     /// owner/name
@@ -139,23 +123,21 @@ pub struct PendingRepo {
     pub tracked: bool,
 }
 
-/// What turning auto-review on costs on the current login. `guard_link` when the sentence
-/// names the subscription guard, so the UI links to it.
+/// `guard_link` when the sentence names the subscription guard, so the UI links to it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AutoReviewCost {
     pub text: String,
     pub guard_link: bool,
 }
 
-/// One picker line: a repo the Project's account can reach, and the Project it is in now.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PickerRepo {
     pub name: String,
     pub project: Option<i64>,
 }
 
-/// The core service: everything the UI can do goes through here. Tauri commands are thin
-/// wrappers over these methods, and tests drive the same methods.
+/// Everything the UI can do goes through here: Tauri commands stay thin wrappers so tests
+/// drive the same methods.
 pub struct App {
     /// Shared with each Thread's ChatServer, which outlives any one call.
     store: Arc<Mutex<Store>>,
@@ -163,7 +145,6 @@ pub struct App {
     log: Arc<Log>,
     clock: Clock,
     data_dir: PathBuf,
-    /// The CLI's model list, read once per launch.
     models: Mutex<Option<Vec<Model>>>,
     cache_dir: PathBuf,
     config_dir: PathBuf,
@@ -174,37 +155,26 @@ pub struct App {
     mcp_relay: Vec<String>,
     /// Held while a cache clone is made or cleared, so two never race on one folder.
     cache: Mutex<()>,
-    /// Held while a PR worktree is fetched and checked out.
     worktrees: Mutex<()>,
-    /// Held while a Run runs: one at a time.
     queue: Mutex<()>,
-    /// The running Run, its PR and its halt flag (see `runs::STOP`).
     active: Mutex<Option<(i64, String, Arc<AtomicU8>)>>,
-    /// Set when the queue may have new work (or the app quits); wakes `work_queue`.
     wake: (Mutex<bool>, Condvar),
     quitting: AtomicBool,
-    /// Held while a review is being posted: one click, one post.
     posting: Mutex<()>,
     /// Threads with a turn in progress: their PR and Stop flag. A Run's worktree checkout
     /// waits on the condvar until no turn on its PR is in here.
     chat_turns: (Mutex<HashMap<i64, Turn>>, Condvar),
-    /// The live session of each Thread whose agent is up, between turns.
     sessions: Mutex<HashMap<i64, Session>>,
-    /// The last Repos folder scan and when it ran: every Inbox poll asks, so it is reused for
-    /// `RESCAN` and dropped when the Repos folders are saved.
     clones: Mutex<Option<(DateTime<Utc>, Clones)>>,
 }
 
-/// Clones found under the Repos folders, as (owner/name, path).
 type Clones = Vec<(String, PathBuf)>;
 
-/// How long a Repos folder scan is reused.
 const RESCAN: chrono::Duration = chrono::Duration::minutes(10);
 
 /// A chat turn in progress: its PR's node id and its Stop flag.
 type Turn = (String, Arc<AtomicBool>);
 
-/// A Thread's `claude` process and the ChatServer it calls.
 struct Session {
     /// The PR's node id.
     pr: String,
@@ -212,14 +182,11 @@ struct Session {
     _server: chat::Server,
     /// Relaunched with `--resume`: if it fails before answering, the Thread is restored.
     resumed: bool,
-    /// When its last turn ended, by the app's clock.
     idle_since: DateTime<Utc>,
 }
 
-/// How long a Thread's session may sit idle before its process is ended.
 const CHAT_IDLE: chrono::TimeDelta = chrono::TimeDelta::minutes(10);
 
-/// Said in a Thread whose kept session could not be resumed.
 const RESTORED: &str = "Conversation restored.";
 
 impl App {
@@ -271,7 +238,6 @@ impl App {
         self.store.lock().unwrap().set_setting(key, value)
     }
 
-    /// The github.com accounts `gh` is logged in to, read fresh on every call.
     pub fn accounts(&self) -> Result<Vec<Account>, String> {
         github::accounts(&self.spawner)
     }
@@ -323,7 +289,6 @@ impl App {
             .collect())
     }
 
-    /// Every repo the Project's account can reach, as GitHub lists them.
     pub fn repo_picker(&self, project: i64) -> Result<Vec<PickerRepo>, String> {
         let account = self.store.lock().unwrap().project_account(project)?;
         let out = github::gh_as(
@@ -342,8 +307,6 @@ impl App {
             .collect())
     }
 
-    /// Adds a picked or typed `owner/repo` to a Project.
-    /// Refused when the repo is already in another Project: that takes `move_repo`.
     pub fn add_repo(&self, project: i64, name: &str) -> Result<(), String> {
         if let Some(other) = self.repo(name)?.and_then(|r| r.project).filter(|&p| p != project) {
             let other = self.projects()?.into_iter().find(|p| p.id == other).map(|p| p.name).unwrap_or_default();
@@ -353,7 +316,6 @@ impl App {
         self.store.lock().unwrap().set_up(&name)
     }
 
-    /// Moves a repo into a Project (which must reach it) or, with None, to "No Project".
     /// Its Reviews follow the repo; nothing is deleted.
     pub fn move_repo(&self, name: &str, project: Option<i64>) -> Result<(), String> {
         match project {
@@ -365,7 +327,6 @@ impl App {
         }
     }
 
-    /// The repo's auto-review switch (Settings → Projects, or Repo setup); off for new repos.
     pub fn set_repo_auto_review(&self, name: &str, on: bool) -> Result<(), String> {
         let changed = self
             .store
@@ -384,8 +345,6 @@ impl App {
         Ok(self.repos()?.into_iter().find(|r| r.name.eq_ignore_ascii_case(name.trim())))
     }
 
-    /// Checks the Project's account can reach `name`, then puts the repo in that Project;
-    /// returns its name as GitHub spells it.
     fn put_repo(&self, project: i64, name: &str) -> Result<String, String> {
         let name = repo_name(name)?;
         let account = self.store.lock().unwrap().project_account(project)?;
@@ -403,10 +362,6 @@ impl App {
         }
     }
 
-    /// Polls every working account's Inbox search and returns the new Inbox. A PR seen by two
-    /// accounts is kept once, from the first account. An account whose search fails keeps the
-    /// PRs it had and is named in `poll_error`; when every search fails the poll fails and the
-    /// cache is left as it was.
     pub fn poll_inbox(&self) -> Result<Inbox, String> {
         let mut seen = std::collections::HashSet::new();
         let mut rows = Vec::new();
@@ -445,15 +400,12 @@ impl App {
         Ok(Inbox { poll_error, ..self.inbox()? })
     }
 
-    /// The PRs the last poll kept for `account`.
     fn cached_inbox(&self, account: &str) -> Result<Vec<Pr>, String> {
         let cached = self.store.lock().unwrap().inbox()?;
         let prs = cached.iter().map(|json| serde_json::from_str::<Pr>(json).map_err(|e| format!("cached PR: {e}")));
         Ok(prs.collect::<Result<Vec<_>, _>>()?.into_iter().filter(|pr| pr.account == account).collect())
     }
 
-    /// Deletes everything held about each PR that left the Inbox because it merged or closed
-    /// (or is gone from GitHub). One lookup per account.
     fn delete_ended(&self) -> Result<(), String> {
         let left = self.store.lock().unwrap().left_inbox()?;
         let mut accounts: Vec<&str> = left.iter().map(|r| r.1.as_str()).collect();
@@ -474,8 +426,7 @@ impl App {
         Ok(())
     }
 
-    /// Removes the PR's worktree and `refs/lgtm/<n>/` from its repo's source (never a
-    /// branch, remote or other worktree of the user's clone), then its rows.
+    /// Never touches a branch, remote or other worktree of the user's clone.
     fn delete_pr(&self, pr: &Pr) -> Result<(), String> {
         self.stop_pr_run(&pr.id);
         self.end_chat(&pr.id);
@@ -506,7 +457,6 @@ impl App {
         Ok(())
     }
 
-    /// The Inbox from the last poll's data, without calling GitHub.
     pub fn inbox(&self) -> Result<Inbox, String> {
         let paused = self.auto_review_paused()?;
         let store = self.store.lock().unwrap();
@@ -549,15 +499,13 @@ impl App {
         })
     }
 
-    /// The failing checks on an Inbox PR's head, asked as the account that reached it.
     pub fn failing_checks(&self, pr: &str) -> Result<Vec<FailingCheck>, String> {
         let pr = self.cached_pr(pr)?;
         github::failing_checks(&self.spawner, &pr.account, &pr.id)
     }
 
-    /// The Issues an Inbox PR is meant to close: GitHub's closing references, plus, when the PR
-    /// targets another branch than the default (where GitHub doesn't link them), the Issues its
-    /// body closes by keyword.
+    /// GitHub links closing Issues only for PRs into the default branch; for other bases the
+    /// body's closing keywords are read too.
     pub fn linked_issues(&self, id: &str) -> Result<Vec<ClosingIssue>, String> {
         let pr = self.cached_pr(id)?;
         let mut issues = pr.closing_issues_references.nodes.clone();
@@ -577,22 +525,18 @@ impl App {
         Ok(issues)
     }
 
-    /// Inbox PR `id`'s parent and children in its Stack, from the last poll's data.
     pub fn pr_stack(&self, id: &str) -> Result<StackLine, String> {
         let prs = self.store.lock().unwrap().inbox()?;
         let prs: Vec<Pr> = prs.iter().map(|j| serde_json::from_str(j).map_err(|e| format!("cached PR: {e}"))).collect::<Result<_, _>>()?;
         inbox::stack_line(&prs, id).ok_or_else(|| format!("PR {id} is not in the Inbox"))
     }
 
-    /// Issue `repo`#`number` linked from Inbox PR `id`, with its first body lines, asked as the
-    /// account that reached the PR. Fetched when the peek opens, never with the chips.
+    /// Fetched when the peek opens, never with the chips.
     pub fn issue_peek(&self, id: &str, repo: &str, number: u64) -> Result<IssuePeek, String> {
         let pr = self.cached_pr(id)?;
         github::issue_peek(&self.spawner, &pr.account, repo, number)
     }
 
-    /// Project `project`'s Issues view: every open Issue in its repos placed in its Lanes,
-    /// asked as its account.
     pub fn issues(&self, project: i64) -> Result<IssuesView, String> {
         let account = self.store.lock().unwrap().project_account(project)?;
         let lanes = self.board_lanes(Some(project))?;
@@ -626,7 +570,6 @@ impl App {
         }
     }
 
-    /// The Lanes a board in `project` shows: its override, or the global list.
     fn board_lanes(&self, project: Option<i64>) -> Result<Vec<String>, String> {
         let own = match project {
             Some(p) => self.lanes(Some(p))?,
@@ -638,13 +581,10 @@ impl App {
         })
     }
 
-    /// The Lanes `repo`'s board shows: its Project's, or the global list.
     fn repo_lanes(&self, repo: &str) -> Result<Vec<String>, String> {
         self.board_lanes(self.repo(repo)?.and_then(|r| r.project))
     }
 
-    /// The name of the Lane the Issue created from Finding `finding` sits in now, for its badge:
-    /// its labels read live as the Project's account.
     pub fn issue_lane(&self, finding: i64) -> Result<String, String> {
         let number = issue_drafts::issue_number(self.store.lock().unwrap().conn(), finding)?
             .ok_or("This Finding has no Issue.")?;
@@ -658,16 +598,11 @@ impl App {
         Ok(triage::title(&lanes, triage::lane_of(&issue.labels.nodes, &lanes)))
     }
 
-    /// Issue `repo`#`number` for the Issues view's peek, asked as Project `project`'s account.
     pub fn project_issue_peek(&self, project: i64, repo: &str, number: u64) -> Result<IssuePeek, String> {
         let account = self.store.lock().unwrap().project_account(project)?;
         github::issue_peek(&self.spawner, &account, repo, number)
     }
 
-    /// Opens the user's own Claude Code session in `repo`'s linked clone, prefilled to triage
-    /// Issue `issue` (or, with None, the repo's queue). Desktop app by default; the terminal
-    /// when the setting says so or the desktop link fails; the copy command when both fail
-    /// or are off on this OS (ADR 0004).
     pub fn triage(&self, repo: &str, issue: Option<u64>) -> Result<Launch, String> {
         let clone = self.triage_clone(repo)?;
         let prompt = self.triage_prompt(repo, issue)?;
@@ -689,14 +624,11 @@ impl App {
         Ok(Launch { via: "copy", command })
     }
 
-    /// The command "Copy command" offers for the same triage launch.
     pub fn triage_command(&self, repo: &str, issue: Option<u64>) -> Result<String, String> {
         let clone = self.triage_clone(repo)?;
         Ok(launch::copy_command(&self.triage_prompt(repo, issue)?, &clone))
     }
 
-    /// The triage prompt for Issue `issue` (or the queue), filled in with the labels of the
-    /// Lanes `repo`'s board shows.
     fn triage_prompt(&self, repo: &str, issue: Option<u64>) -> Result<String, String> {
         let name = if issue.is_some() { "triage_issue" } else { "triage_queue" };
         let (template, _) = prompts::template(&self.prompts_dir(), name)?;
@@ -704,7 +636,6 @@ impl App {
         launch::prompt(&template, issue, &lanes)
     }
 
-    /// Where triage opens: "desktop" (default) or "terminal".
     pub fn triage_target(&self) -> Result<String, String> {
         Ok(self.setting("triage_target")?.unwrap_or_else(|| "desktop".into()))
     }
@@ -721,9 +652,8 @@ impl App {
         repo.clone.filter(|c| c.is_dir()).ok_or_else(|| format!("Link a clone of {} first", repo.name))
     }
 
-    /// Starts the first opener this system has (see `start_opener`) and waits briefly for
-    /// its verdict: a non-zero exit is a failure. One still running after that has handed
-    /// off; it is left detached.
+    /// A non-zero exit is a failure; an opener still running after the wait has handed off and
+    /// is left detached.
     fn open_checked(&self, openers: Vec<std::process::Command>) -> Result<(), String> {
         let (program, mut child) = self.start_opener(openers)?;
         let until = Instant::now() + Duration::from_secs(5);
@@ -739,12 +669,11 @@ impl App {
         Ok(())
     }
 
-    /// Opens an Inbox PR on GitHub in the default browser. Returns once the opener started.
     pub fn open_on_github(&self, pr: &str) -> Result<(), String> {
         self.open_url(&self.cached_pr(pr)?.url)
     }
 
-    /// Opens a web page in the default browser. Only http(s): the URL may come from the page.
+    /// Only http(s): the URL may come from the page.
     pub fn open_url(&self, url: &str) -> Result<(), String> {
         let parsed = url::Url::parse(url).map_err(|e| format!("not a web link ({e}): {url}"))?;
         if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none_or(str::is_empty) {
@@ -754,9 +683,7 @@ impl App {
         Ok(())
     }
 
-    /// Opens the NOTICE and licence files bundled in `dir` (the app's resource folder), each in
-    /// the system's viewer. Opens none when any is missing. They ship as `.txt` because macOS
-    /// and Windows may have no app for a file without an extension.
+    /// `.txt` because macOS and Windows may have no app for a file without an extension.
     pub fn open_licences(&self, dir: &std::path::Path) -> Result<(), String> {
         let files = ["LICENSE.txt", "NOTICE.txt", "THIRD-PARTY-LICENSES.txt"].map(|f| dir.join(f));
         if let Some(missing) = files.iter().find(|f| !f.is_file()) {
@@ -768,8 +695,6 @@ impl App {
         Ok(())
     }
 
-    /// Starts the first of `openers` (the system's ways to open a link, from the `open` crate)
-    /// that exists here. An opener may outlive the app; quitting the app must not kill it.
     fn start_opener(&self, openers: Vec<std::process::Command>) -> Result<(String, std::process::Child), String> {
         let mut last = "this system has no opener for links".to_string();
         for mut cmd in openers {
@@ -784,7 +709,6 @@ impl App {
         Err(last)
     }
 
-    /// Starts `cmd` and returns without waiting on it.
     fn detach(&self, mut cmd: std::process::Command) -> Result<(), String> {
         let program = cmd.get_program().to_string_lossy().into_owned();
         cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
@@ -807,9 +731,8 @@ impl App {
         self.set_setting("editor_command", command)
     }
 
-    /// Opens `file` (a path in the PR's diff) at `line` in the editor, through the configured
-    /// command, from the repo's linked clone. The command is split on spaces outside double
-    /// quotes and run without a shell, so the path is always one argument.
+    /// Split on spaces outside double quotes and run without a shell, so the path is always one
+    /// argument.
     pub fn open_in_editor(&self, id: &str, file: &str, line: u64) -> Result<(), String> {
         let template = self.editor_command()?.ok_or("set the editor command in Settings first")?;
         let pr = self.pr(id)?;
@@ -842,13 +765,11 @@ impl App {
         Err(format!("PR {id} is not in the Inbox"))
     }
 
-    /// Remembers the sidebar entry shown (None = "No Project") for the next launch.
     pub fn select_project(&self, project: Option<i64>) -> Result<(), String> {
         let value = project.map_or("none".into(), |id| id.to_string());
         self.set_setting("inbox_project", &value)
     }
 
-    /// Minutes between Inbox polls while the window is open.
     pub fn set_poll_minutes(&self, minutes: u32) -> Result<(), String> {
         if !(1..=60).contains(&minutes) {
             return Err("the poll interval is 1 to 60 minutes".into());
@@ -877,7 +798,6 @@ impl App {
         self.set_setting("check_updates", if on { "on" } else { "off" })
     }
 
-    /// How long a Run may take before it is cut off as Interrupted; 20 by default.
     /// shortcut: a fractional stored value only serves tests; the Settings page saves whole minutes.
     pub fn run_timeout_minutes(&self) -> Result<f64, String> {
         Ok(self.setting("run_timeout_minutes")?.and_then(|v| v.parse().ok()).unwrap_or(20.0))
@@ -890,8 +810,7 @@ impl App {
         self.set_setting("run_timeout_minutes", &minutes.to_string())
     }
 
-    /// Auto-review pauses while the 5-hour subscription window is above this percent; 50 by
-    /// default. Subscription logins only: other logins report no such window, so never pause.
+    /// Subscription logins only: other logins report no such window, so never pause.
     pub fn subscription_guard(&self) -> Result<u32, String> {
         Ok(self.setting("subscription_guard")?.and_then(|v| v.parse().ok()).unwrap_or(50))
     }
@@ -903,8 +822,6 @@ impl App {
         self.set_setting("subscription_guard", &percent.to_string())
     }
 
-    /// While the 5-hour window, as the latest Run's agent reported it, is above the guard and
-    /// has not reset yet: when it resets (Unix seconds). Manual Runs and chat never wait on this.
     fn auto_review_paused(&self) -> Result<Option<i64>, String> {
         let guard = self.subscription_guard()? as f64 / 100.0;
         let latest: Option<String> = self
@@ -924,7 +841,6 @@ impl App {
         Ok(window.filter(|w| w.utilization > guard && (self.clock)().timestamp() < w.resets_at).map(|w| w.resets_at))
     }
 
-    /// Setup checks, each naming its fix when it fails.
     pub fn doctor(&self) -> Vec<Check> {
         let roots = self.repos_folders();
         let checks = crate::doctor::run(&self.spawner, roots, self.anthropic_api_key);
@@ -939,32 +855,26 @@ impl App {
         }
     }
 
-    /// The gh checks the app runs at every launch: a failed one blocks the app.
     pub fn gh_checks(&self) -> Vec<Check> {
         self.name_login_shell(crate::doctor::gh(&self.spawner))
     }
 
-    /// The claude checks alone: a failed one says why Review and chat are unavailable.
     pub fn claude_checks(&self) -> Vec<Check> {
         self.name_login_shell(crate::doctor::claude_checks(&self.spawner).into())
     }
 
-    /// How `claude` is logged in, or `None` when it is not.
     pub fn login_kind(&self) -> Option<crate::LoginKind> {
         crate::doctor::login_kind(&self.spawner)
     }
 
-    /// True until setup is finished, so the UI shows the setup page until then.
     pub fn first_launch(&self) -> Result<bool, String> {
         Ok(self.setting("launched")?.is_none())
     }
 
-    /// Setup is done: it never shows again.
     pub fn finish_setup(&self) -> Result<(), String> {
         self.set_setting("launched", "1")
     }
 
-    /// The page hints dismissed with "Got it", sorted: the `hints_dismissed` setting.
     pub fn dismissed_hints(&self) -> Result<Vec<String>, String> {
         match self.setting("hints_dismissed")? {
             Some(json) => serde_json::from_str(&json).map_err(|e| format!("hints_dismissed setting: {e}")),
@@ -972,7 +882,6 @@ impl App {
         }
     }
 
-    /// "Got it" on a page hint: it never shows again until `reset_hints`.
     pub fn dismiss_hint(&self, name: &str) -> Result<(), String> {
         let mut hints = self.dismissed_hints()?;
         if let Err(i) = hints.binary_search_by(|h| h.as_str().cmp(name)) {
@@ -981,13 +890,10 @@ impl App {
         self.set_setting("hints_dismissed", &serde_json::to_string(&hints).map_err(|e| e.to_string())?)
     }
 
-    /// "Show hints again": every page hint shows once more.
     pub fn reset_hints(&self) -> Result<(), String> {
         self.set_setting("hints_dismissed", "[]")
     }
 
-    /// The repos the one-time first-Project notice offers to group: every repo, once there are
-    /// two or more and none is in a Project. Empty when it should not show, or once dismissed.
     pub fn first_project_notice(&self) -> Result<Vec<String>, String> {
         if self.setting("first_project_notice")?.is_some() {
             return Ok(Vec::new());
@@ -1003,8 +909,6 @@ impl App {
         self.set_setting("first_project_notice", "dismissed")
     }
 
-    /// The Repos folders searched for local clones: the `scan_roots` setting (a JSON array of
-    /// paths), none by default.
     pub fn repos_folders(&self) -> Result<Vec<PathBuf>, String> {
         match self.setting("scan_roots")? {
             Some(json) => serde_json::from_str(&json).map_err(|e| format!("scan_roots setting: {e}")),
@@ -1022,7 +926,6 @@ impl App {
         Ok(())
     }
 
-    /// `repos::find_clones` over the Repos folders, reused for `RESCAN`.
     fn found_clones(&self) -> Result<Clones, String> {
         let now = (self.clock)();
         if let Some((at, found)) = &*self.clones.lock().unwrap()
@@ -1035,9 +938,7 @@ impl App {
         Ok(found)
     }
 
-    /// Clones under the Repos folders that aren't linked yet: of tracked repos with no linked
-    /// clone, and of repos not tracked (untracked ones are left out), whether or not they have
-    /// open PRs. Nothing is linked or added until the user confirms with `link_clone`.
+    /// Nothing is linked or added until the user confirms with `link_clone`.
     pub fn clone_proposals(&self) -> Result<Vec<CloneProposal>, String> {
         let repos = self.repos()?;
         let linked: Vec<&PathBuf> = repos.iter().filter_map(|r| r.clone.as_ref()).collect();
@@ -1061,14 +962,11 @@ impl App {
         Ok(proposals)
     }
 
-    /// Links the user's clone at `path` to `name`, once its `origin` is checked to be that repo.
-    /// A repo not tracked yet is added under "No Project", with no Repo setup to ask.
     pub fn link_clone(&self, name: &str, path: &Path) -> Result<(), String> {
         let name = self.link(name, path)?;
         self.store.lock().unwrap().set_up(&name)
     }
 
-    /// `link_clone` without marking Repo setup done; returns the repo's stored name.
     fn link(&self, name: &str, path: &Path) -> Result<String, String> {
         match repos::origin(&self.spawner, path) {
             Some(origin) if origin.eq_ignore_ascii_case(name.trim()) => {}
@@ -1087,7 +985,6 @@ impl App {
         Ok(name)
     }
 
-    /// Tracks the repo `path` is a clone of (its `origin`) and links the clone; returns the repo.
     pub fn add_local_repo(&self, path: &Path) -> Result<String, String> {
         if !path.is_absolute() {
             return Err(format!("\"{}\" is not an absolute path", path.display()));
@@ -1098,9 +995,6 @@ impl App {
         Ok(origin)
     }
 
-    /// Newly found repos still waiting on Repo setup, by name: repos first tracked through an
-    /// Inbox PR, and clones of untracked repos under the Repos folders. Each comes with the local
-    /// clone found for it, if any.
     pub fn pending_setups(&self) -> Result<Vec<PendingRepo>, String> {
         let tracked = self.store.lock().unwrap().not_set_up()?;
         let proposals = self.clone_proposals()?;
@@ -1116,8 +1010,6 @@ impl App {
         Ok(pending)
     }
 
-    /// Repo setup's Set up: puts `name` in `project` (None: left in "No Project"), links
-    /// `clone` when given, and sets its auto-review switch; then it is never asked about again.
     pub fn set_up_repo(&self, name: &str, project: Option<i64>, clone: Option<&Path>, auto_review: bool) -> Result<(), String> {
         let mut name = match project {
             Some(p) => self.put_repo(p, name)?,
@@ -1137,8 +1029,6 @@ impl App {
         self.store.lock().unwrap().set_up(&name)
     }
 
-    /// Repo setup's Skip: keeps the defaults (no Project, auto-review off, clone not linked) and
-    /// never asks again. A clone of a repo not tracked is marked untracked instead.
     pub fn skip_repo_setup(&self, name: &str) -> Result<(), String> {
         match self.repo(name)? {
             Some(r) => self.store.lock().unwrap().set_up(&r.name),
@@ -1146,15 +1036,12 @@ impl App {
         }
     }
 
-    /// The logged-in accounts that can reach `name`: the ones a new Project for it may use.
     pub fn repo_accounts(&self, name: &str) -> Result<Vec<String>, String> {
         let name = repo_name(name)?;
         let reach = |login: &str| github::gh_as(&self.spawner, login, &["api", &format!("repos/{name}"), "--jq", ".full_name"]);
         Ok(self.accounts()?.into_iter().filter(|a| reach(&a.login).is_ok()).map(|a| a.login).collect())
     }
 
-    /// The sentence beside an auto-review switch: what each new PR costs on the current login,
-    /// naming the review model.
     pub fn auto_review_cost(&self) -> Result<AutoReviewCost, String> {
         let choice = self.review_model()?;
         let model = self
@@ -1179,15 +1066,12 @@ impl App {
         Ok(AutoReviewCost { text, guard_link })
     }
 
-    /// Stops tracking a repo: it leaves its Project and drops out of the Inbox and clone scan
-    /// until it is added again. Its Reviews are not deleted.
+    /// Its Reviews are not deleted.
     pub fn untrack_repo(&self, name: &str) -> Result<(), String> {
         let repo = self.repo(name)?.ok_or_else(|| format!("no repo {}", name.trim()))?;
         self.store.lock().unwrap().untrack_repo(&repo.name)
     }
 
-    /// The local git source for `name`: its linked clone, or else its cache clone, made on
-    /// first use as the repo's Project account (gh's active account for "No Project").
     pub fn repo_source(&self, name: &str) -> Result<PathBuf, String> {
         let repo = self.repo(name)?.ok_or_else(|| format!("no repo {}", name.trim()))?;
         if let Some(clone) = repo.clone.filter(|c| c.is_dir()) {
@@ -1206,7 +1090,6 @@ impl App {
         Ok(path)
     }
 
-    /// Deletes every cache clone; each is made again when next needed.
     pub fn clear_cache(&self) -> Result<(), String> {
         let _held = self.cache.lock().unwrap();
         let dir = self.clones_dir();
@@ -1220,14 +1103,11 @@ impl App {
         self.cache_dir.join("clones")
     }
 
-    /// A PR from the Inbox cache.
     fn pr(&self, id: &str) -> Result<Pr, String> {
         let json = self.store.lock().unwrap().pr(id)?.ok_or_else(|| format!("no PR {id}"))?;
         serde_json::from_str(&json).map_err(|e| format!("cached PR: {e}"))
     }
 
-    /// The PR's worktree, brought to its current head (fetched now), and the token of the
-    /// account that reached the PR.
     fn pr_worktree(&self, pr: &Pr) -> Result<(PathBuf, String), String> {
         let name = &pr.repository.name_with_owner;
         let source = self.repo_source(name)?;
@@ -1251,8 +1131,7 @@ impl App {
         }
     }
 
-    /// The PR's diff, built locally from its freshly fetched head against the merge base with
-    /// its base branch (a stacked PR's base is its parent's head), noise stripped.
+    /// A stacked PR's base is its parent's head.
     pub fn pr_diff(&self, id: &str) -> Result<PrDiff, String> {
         let pr = self.pr(id)?;
         let (worktree, token) = self.pr_worktree(&pr)?;
@@ -1263,8 +1142,7 @@ impl App {
         self.cache_dir.join("worktrees").join(&pr.repository.name_with_owner).join(pr.number.to_string())
     }
 
-    /// `path` as it is at `commit` (a full SHA from the PR's diff), or None when it isn't
-    /// there. Reads the PR's worktree as `pr_diff` left it; fetches nothing new.
+    /// Reads the PR's worktree as `pr_diff` left it; fetches nothing new.
     pub fn pr_file(&self, id: &str, commit: &str, path: &str) -> Result<Option<String>, String> {
         commit_id(commit)?;
         let pr = self.pr(id)?;
@@ -1277,20 +1155,16 @@ impl App {
         repos::git(&self.spawner, &worktree, &["cat-file", "blob", &format!("{commit}:{path}")], Some(&token)).map(Some)
     }
 
-    /// The PR's files marked viewed at `head` (a full SHA from its diff).
     pub fn viewed_files(&self, id: &str, head: &str) -> Result<Vec<String>, String> {
         self.store.lock().unwrap().viewed_files(id, commit_id(head)?)
     }
 
-    /// Marks a file of the PR's diff viewed (or not) at `head`. Marks made on an older head
-    /// are cleared, so a new head starts unviewed.
     pub fn set_viewed(&self, id: &str, head: &str, file: &str, viewed: bool) -> Result<(), String> {
         let head = commit_id(head)?;
         self.pr(id)?;
         self.store.lock().unwrap().set_viewed(id, head, file, viewed)
     }
 
-    /// The models and effort levels the installed `claude` offers.
     pub fn models(&self) -> Result<Vec<Model>, String> {
         let mut cached = self.models.lock().unwrap();
         if cached.is_none() {
@@ -1299,8 +1173,6 @@ impl App {
         Ok(cached.clone().unwrap_or_default())
     }
 
-    /// The model and effort a Review runs with unless picked otherwise (setting; `opus` and
-    /// `medium` by default). A model the CLI no longer offers reads as `default`, with why.
     pub fn review_model(&self) -> Result<ModelChoice, String> {
         let alias = self.setting("review_model")?.unwrap_or_else(|| "opus".into());
         let effort = self.setting("review_effort")?.unwrap_or_else(|| "medium".into());
@@ -1309,26 +1181,19 @@ impl App {
         Ok(ModelChoice { model: model.value.clone(), effort: Some(effort).filter(|e| !e.is_empty()), warning })
     }
 
-    /// Sets the default model and effort (None: the CLI's default effort).
     pub fn set_review_model(&self, model: &str, effort: Option<&str>) -> Result<(), String> {
         self.set_setting("review_model", model)?;
         self.set_setting("review_effort", effort.unwrap_or(""))
     }
 
-    /// Spawns `claude` for a Run or a Thread with its isolation recipe.
     pub fn start_agent(&self, spec: AgentSpec) -> Result<Agent, String> {
         agent::start(&self.spawner, &self.models()?, spec)
     }
 
-    /// Queues a manual Review of PR `id` ahead of every automatic one and returns the Run's
-    /// id. A PR already queued is moved ahead instead; one being reviewed is refused.
-    /// `model`/`effort` default to the review settings.
     pub fn queue_review(&self, id: &str, model: Option<&str>, effort: Option<&str>) -> Result<i64, String> {
         self.enqueue(id, model, effort, true)
     }
 
-    /// Queues an automatic Review of PR `id` at the back, with the review settings. Refused
-    /// once the user deleted the PR's Review.
     pub fn queue_auto_review(&self, id: &str) -> Result<i64, String> {
         if !self.auto_review_allowed(id)? {
             return Err("its Review was deleted, so it is not reviewed automatically".into());
@@ -1354,13 +1219,10 @@ impl App {
         Ok(run)
     }
 
-    /// Takes a queued Run off the queue; the PR reads as it did before.
     pub fn cancel_run(&self, run: i64) -> Result<(), String> {
         runs::cancel(self.store.lock().unwrap().conn(), run)
     }
 
-    /// Stops the running Run: its agent is killed and it ends Incomplete, its partial
-    /// Review kept.
     pub fn stop_run(&self, run: i64) -> Result<(), String> {
         match &*self.active.lock().unwrap() {
             Some((id, _, halt)) if *id == run => {
@@ -1371,7 +1233,6 @@ impl App {
         }
     }
 
-    /// The PR's review state as its Inbox row shows it; None reads "Not reviewed".
     pub fn review_state(&self, id: &str) -> Result<Option<inbox::RowReview>, String> {
         let polled = self.pr(id).ok();
         let paused = self.auto_review_paused()?;
@@ -1386,37 +1247,26 @@ impl App {
         }
     }
 
-    /// True while a Run is running or a chat reply is being written (closing the window
-    /// then asks first).
     pub fn busy(&self) -> bool {
         self.active.lock().unwrap().is_some() || !self.chat_turns.0.lock().unwrap().is_empty()
     }
 
-    /// One Run as stored, in any state.
     pub fn run(&self, id: i64) -> Result<Option<review::Run>, String> {
         review::run(self.store.lock().unwrap().conn(), id)
     }
 
-    /// The exact prompt Run `run` was given ("View prompt"); `Run::prompt_edited` says
-    /// whether it came from the user's edited template.
     pub fn run_prompt(&self, run: i64) -> Result<Option<String>, String> {
         review::prompt(self.store.lock().unwrap().conn(), run)
     }
 
-    /// A Run's progress timeline so far: the agent starting, its tool calls, Sections as
-    /// they arrive, warnings and how it ended. Rows are written as they happen.
     pub fn run_progress(&self, run: i64) -> Result<Vec<review::Progress>, String> {
         review::progress(self.store.lock().unwrap().conn(), run)
     }
 
-    /// Runs the queue's next Run (manual first, then oldest) to its end and returns its id;
-    /// None when nothing is queued or the app is quitting.
     pub fn run_next(&self) -> Result<Option<i64>, String> {
         self.take(None, &|| {})
     }
 
-    /// Runs the queue until the app quits: one Run at a time, waiting when it is empty.
-    /// `on_change` is called as each Run starts and ends.
     pub fn work_queue(&self, on_change: &dyn Fn()) {
         while !self.quitting.load(Ordering::SeqCst) {
             match self.take(None, on_change) {
@@ -1435,16 +1285,12 @@ impl App {
         }
     }
 
-    /// Generates a Review of PR `id` now: queues it manually, then runs it to its end
-    /// (after any Run already running) and returns its id. A Run that can't get going (the
-    /// PR can't be fetched, the prompt doesn't render) ends Incomplete with the reason.
     pub fn run_review(&self, id: &str, model: Option<&str>, effort: Option<&str>) -> Result<i64, String> {
         let run = self.queue_review(id, model, effort)?;
         self.take(Some(run), &|| {})?;
         Ok(run)
     }
 
-    /// Claims `run` (or the queue's next) and runs it to its end, one Run at a time.
     fn take(&self, run: Option<i64>, on_start: &dyn Fn()) -> Result<Option<i64>, String> {
         let _one = self.queue.lock().unwrap();
         if self.quitting.load(Ordering::SeqCst) {
@@ -1561,7 +1407,6 @@ impl App {
         Ok(())
     }
 
-    /// The review prompt's variables for `pr`, whose worktree and diff are already built.
     fn review_vars(
         &self,
         pr: &Pr,
@@ -1589,24 +1434,18 @@ impl App {
         }))
     }
 
-    /// The PR's Review as the workspace shows it: its latest Complete Run, else its latest
-    /// Incomplete one; None before any Run ended.
     pub fn review(&self, id: &str) -> Result<Option<Review>, String> {
         review::load(self.store.lock().unwrap().conn(), id)
     }
 
-    /// The PR's ended Runs, oldest first: one timeline dot each.
     pub fn runs(&self, id: &str) -> Result<Vec<review::Run>, String> {
         review::ended_runs(self.store.lock().unwrap().conn(), id)
     }
 
-    /// The PR's Review as Run `run` left it, to view an earlier version (or a failed one's
-    /// partial Review) read-only; None when the Run isn't the PR's.
     pub fn review_at(&self, id: &str, run: i64) -> Result<Option<Review>, String> {
         review::load_run(self.store.lock().unwrap().conn(), id, run)
     }
 
-    /// The diff Run `run` of the PR reviewed, from the commits it saved, whatever was pushed since.
     pub fn run_diff(&self, id: &str, run: i64) -> Result<PrDiff, String> {
         let shown = self.review_at(id, run)?.ok_or("That version of the Review is not one of this PR's.")?.run;
         let (Some(base), Some(head)) = (shown.base_sha, shown.head_sha) else {
@@ -1617,32 +1456,26 @@ impl App {
         diff::between(&self.spawner, &self.worktree_dir(&pr), base, head, Some(&token))
     }
 
-    /// Opens `page` (`overview` or a Section id) of the PR's Review and marks it visited.
     pub fn visit(&self, id: &str, page: &str) -> Result<Tour, String> {
         review::visit(self.store.lock().unwrap().conn(), id, page)
     }
 
-    /// Ignores Finding `id`: it leaves the Section pages and the inline diff.
     pub fn ignore_finding(&self, id: i64) -> Result<(), String> {
         findings::set_state(self.store.lock().unwrap().conn(), id, "ignored", None)
     }
 
-    /// Undoes `ignore_finding`.
     pub fn reopen_finding(&self, id: i64) -> Result<(), String> {
         findings::set_state(self.store.lock().unwrap().conn(), id, "open", None)
     }
 
-    /// Rewrites Finding `id`'s text, kind or severity; it shows as "edited" from then on.
     pub fn edit_finding(&self, id: i64, edit: &FindingEdit) -> Result<(), String> {
         findings::edit(self.store.lock().unwrap().conn(), id, edit)
     }
 
-    /// Adds the user's own Finding to the PR's Review, tagged manual; returns its id.
     pub fn add_finding(&self, id: &str, finding: &NewFinding) -> Result<i64, String> {
         findings::add(self.store.lock().unwrap().conn(), id, finding)
     }
 
-    /// The account that posts on `pr`: its repo's Project's, else (No Project) the one that reached it.
     fn post_account(&self, pr: &Pr) -> Result<String, String> {
         let store = self.store.lock().unwrap();
         let name = &pr.repository.name_with_owner;
@@ -1651,7 +1484,6 @@ impl App {
         Ok(account.unwrap_or_else(|| pr.account.clone()))
     }
 
-    /// The PR, its posting account and whether the PR is that account's own.
     fn poster(&self, id: &str) -> Result<(Pr, String, bool), String> {
         let pr = self.pr(id)?;
         let account = self.post_account(&pr)?;
@@ -1659,8 +1491,7 @@ impl App {
         Ok((pr, account, own))
     }
 
-    /// The "Post to GitHub…" preview of the PR's Review, from its stored draft (made on first
-    /// use). Reads GitHub only to count commits pushed since the Run; writes nothing.
+    /// Reads GitHub only to count commits pushed since the Run; writes nothing.
     pub fn post_draft(&self, id: &str) -> Result<PostDraft, String> {
         let (pr, account, own) = self.poster(id)?;
         let mut d = posting::draft(self.store.lock().unwrap().conn(), id, &account, own)?;
@@ -1676,18 +1507,14 @@ impl App {
         Ok(d)
     }
 
-    /// Stores the preview as the user left it (verdict, body, each comment's text and tick).
     pub fn save_post_draft(&self, draft: i64, edit: &DraftEdit) -> Result<(), String> {
         let pr = posting::pr_of(self.store.lock().unwrap().conn(), draft)?;
         let (_, _, own) = self.poster(&pr)?;
         posting::save(self.store.lock().unwrap().conn(), draft, edit, own)
     }
 
-    /// Posts stored draft `draft` as one GitHub review (the user clicked Post in its preview):
-    /// a pending review pinned to the reviewed commit with the ticked inline comments, then
-    /// submitted with the verdict and body, as the Project's account. Refused, with nothing
-    /// written, while the account has a pending review on the PR. On failure the draft stays
-    /// and GitHub's error comes back as it is. Returns the review's URL.
+    /// Refused, with nothing written, while the account has a pending review on the PR.
+    /// On failure the draft stays and GitHub's error comes back as it is.
     pub fn post_review(&self, draft: i64) -> Result<String, String> {
         let _one = self.posting.try_lock().map_err(|_| "A review is already being posted.")?;
         let pr_id = posting::pr_of(self.store.lock().unwrap().conn(), draft)?;
@@ -1757,8 +1584,7 @@ impl App {
         Ok(url)
     }
 
-    /// Deletes the pending review a failed post of draft `draft` left on GitHub (the user
-    /// clicked "Delete pending review"). Refused for any review this app did not create.
+    /// Refused for any review this app did not create.
     pub fn delete_pending_review(&self, draft: i64) -> Result<(), String> {
         let _one = self.posting.try_lock().map_err(|_| "A review is being posted.")?;
         let pr_id = posting::pr_of(self.store.lock().unwrap().conn(), draft)?;
@@ -1770,29 +1596,21 @@ impl App {
         Ok(())
     }
 
-    /// "Copy Markdown": the PR's Review as Markdown (summary and its open Findings), or one
-    /// Finding. Writes nothing.
     pub fn review_markdown(&self, id: &str, finding: Option<i64>) -> Result<String, String> {
         let repo = self.pr(id)?.repository.name_with_owner;
         posting::markdown(self.store.lock().unwrap().conn(), id, &repo, finding)
     }
 
-    /// The "Post as comment" preview: the PR's Review (or one Finding of it) as one PR
-    /// comment, from its stored draft (made on first use). Writes nothing to GitHub.
     pub fn comment_draft(&self, id: &str, finding: Option<i64>) -> Result<CommentDraft, String> {
         let (pr, account, _) = self.poster(id)?;
         let repo = &pr.repository.name_with_owner;
         posting::comment_draft(self.store.lock().unwrap().conn(), id, repo, &account, finding)
     }
 
-    /// Stores the comment preview's text as the user left it.
     pub fn save_comment_draft(&self, draft: i64, body: &str) -> Result<(), String> {
         posting::save_comment(self.store.lock().unwrap().conn(), draft, body)
     }
 
-    /// Posts stored comment draft `draft` as one PR conversation comment (the user clicked
-    /// Post in its preview), as the Project's account; its Findings get the Posted badge.
-    /// On failure the draft stays and GitHub's error comes back as it is. Returns the URL.
     pub fn post_comment(&self, draft: i64) -> Result<String, String> {
         let _one = self.posting.try_lock().map_err(|_| "A review is already being posted.")?;
         let (pr_id, finding) = posting::comment_of(self.store.lock().unwrap().conn(), draft)?;
@@ -1808,8 +1626,6 @@ impl App {
         Ok(url.to_owned())
     }
 
-    /// The Create issue preview for Finding `finding`, from its stored draft (made on first
-    /// use): an Issue in the PR's repo, as the Project's account. Writes nothing to GitHub.
     pub fn issue_draft(&self, finding: i64) -> Result<IssueDraft, String> {
         let pr = issue_drafts::pr_of_finding(self.store.lock().unwrap().conn(), finding)?;
         let (pr, account, _) = self.poster(&pr)?;
@@ -1817,16 +1633,11 @@ impl App {
         issue_drafts::draft(self.store.lock().unwrap().conn(), finding, &account, repo, &pr.url)
     }
 
-    /// Stores the Create issue preview as the user left it.
     pub fn save_issue_draft(&self, draft: i64, title: &str, body: &str) -> Result<(), String> {
         issue_drafts::save(self.store.lock().unwrap().conn(), draft, title, body)
     }
 
-    /// Creates the Issue of stored draft `draft` (the user clicked Create in its preview), in
-    /// the PR's repo as the Project's account, and badges the Finding. On failure the draft
-    /// stays and GitHub's error comes back as it is. Then, when the setting says so, opens
-    /// Triage on the new Issue (by its number only); a triage that cannot open does not undo
-    /// the Issue.
+    /// A triage that cannot open does not undo the Issue.
     pub fn create_issue(&self, draft: i64) -> Result<CreatedIssue, String> {
         let (issue, repo) = self.create_issue_only(draft)?;
         if self.after_create_issue()? != "triage" {
@@ -1839,7 +1650,6 @@ impl App {
         Ok(CreatedIssue { issue, triage: Some(triage) })
     }
 
-    /// What creating an Issue from a Finding does next: "nothing" (default) or "triage".
     pub fn after_create_issue(&self) -> Result<String, String> {
         Ok(self.setting("after_create_issue")?.unwrap_or_else(|| "nothing".into()))
     }
@@ -1851,7 +1661,6 @@ impl App {
         self.set_setting("after_create_issue", then)
     }
 
-    /// The Issue and badge of `create_issue`, and its repo, holding the posting lock.
     fn create_issue_only(&self, draft: i64) -> Result<(IssueBadge, String), String> {
         let _one = self.posting.try_lock().map_err(|_| "Something is already being posted.")?;
         let finding = issue_drafts::finding_of(self.store.lock().unwrap().conn(), draft)?;
@@ -1875,20 +1684,15 @@ impl App {
         Ok((badge, d.repo))
     }
 
-    /// The ids of `pr`'s resolved review threads and their first comments, read live so a
-    /// Posted badge can say whether its thread is resolved on GitHub.
     pub fn resolved_on_github(&self, pr: &str) -> Result<Vec<String>, String> {
         let (pr, account, _) = self.poster(pr)?;
         github::resolved_threads(&self.spawner, &account, &pr.id)
     }
 
-    /// Clears a Finding's Posted badge (the user's call): it shows in the next preview again.
     pub fn remove_posted_badge(&self, finding: i64) -> Result<(), String> {
         posting::remove_badge(self.store.lock().unwrap().conn(), finding)
     }
 
-    /// Deletes the PR's Review (after the user confirmed): the PR reads Not reviewed and
-    /// auto-review leaves it alone from now on.
     pub fn delete_review(&self, id: &str) -> Result<(), String> {
         // Refused before chat ends, so a refusal leaves the Threads resumable; chat ends
         // before the rows go because it reads the Threads' kept sessions.
@@ -1899,11 +1703,8 @@ impl App {
         Ok(())
     }
 
-    /// Queues an automatic Run for each polled PR now first Mine or asking the account by name
-    /// for a review, not a draft. A request made only to one of its teams puts the PR in Needs
-    /// my review but starts no Run: a team can be asked on every PR of a repo. Each PR gets one
-    /// look: never PRs first seen with their repo (no backfill) or on the app's first poll, nor
-    /// a repo switched off, nor a PR already reviewed or deleted.
+    /// A team-only review request starts no Run: a team can be asked on every PR of a repo.
+    /// No backfill: never PRs first seen with their repo or on the app's first poll.
     fn auto_review(&self, first_poll: bool) -> Result<(), String> {
         let unchecked: Vec<(String, String, String)> = {
             let store = self.store.lock().unwrap();
@@ -1937,7 +1738,6 @@ impl App {
         Ok(())
     }
 
-    /// Whether auto-review may queue this PR: not once the user deleted its Review.
     pub fn auto_review_allowed(&self, id: &str) -> Result<bool, String> {
         self.store
             .lock()
@@ -1947,13 +1747,10 @@ impl App {
             .map_err(|e| format!("PR {id}: {e}"))
     }
 
-    /// The shipped default of prompt `name` (`review` or `chat`).
     pub fn default_prompt(&self, name: &str) -> Result<String, String> {
         prompts::default(name).map(str::to_owned)
     }
 
-    /// Checks a prompt template renders against a fixture PR carrying every variable: the
-    /// check a template passes before it is used or saved.
     pub fn check_prompt(&self, template: &str) -> Result<(), String> {
         prompts::check(template)
     }
@@ -1962,20 +1759,15 @@ impl App {
         self.config_dir.join("prompts")
     }
 
-    /// Prompt `name` (`review` or `chat`) as the editor shows it: the override, else the default.
     pub fn prompt(&self, name: &str) -> Result<Prompt, String> {
         prompts::load(&self.prompts_dir(), name)
     }
 
-    /// Saves `template` as prompt `name`'s override, based on the current shipped default.
-    /// Refuses a template that doesn't compile or render against the fixture PR; saving the
-    /// default itself removes the override. Returns the variables the default uses that
-    /// `template` dropped: a warning, the save still happens.
+    /// The returned variables are only a warning; the save still happens.
     pub fn save_prompt(&self, name: &str, template: &str) -> Result<Vec<String>, String> {
         prompts::save(&self.prompts_dir(), name, template, &self.longest_lanes()?)
     }
 
-    /// The global Lanes or a Project's own, whichever fills a triage prompt's labels longest.
     fn longest_lanes(&self) -> Result<Vec<String>, String> {
         let ids: Vec<i64> = self.store.lock().unwrap().projects()?.into_iter().map(|(id, ..)| id).collect();
         let mut lists = vec![self.board_lanes(None)?];
@@ -1986,18 +1778,14 @@ impl App {
         Ok(lists.into_iter().max_by_key(|l| l.iter().map(|s| s.chars().count() + 4).sum::<usize>()).unwrap_or_default())
     }
 
-    /// Deletes prompt `name`'s override; Runs use the shipped default again.
     pub fn reset_prompt(&self, name: &str) -> Result<(), String> {
         prompts::reset(&self.prompts_dir(), name)
     }
 
-    /// Dismisses the "default changed" badge: the override counts as based on today's default.
     pub fn dismiss_default_changed(&self, name: &str) -> Result<(), String> {
         prompts::dismiss_default_changed(&self.prompts_dir(), name)
     }
 
-    /// Renders `template` as prompt `name` with PR `id`'s real variables (fetching its
-    /// worktree like a Run does), guard included. Nothing is stored.
     pub fn preview_prompt(&self, name: &str, template: &str, id: &str) -> Result<String, String> {
         prompts::default(name)?;
         if prompts::LAUNCH.contains(&name) {
@@ -2010,7 +1798,6 @@ impl App {
         let prior = review::prior(self.store.lock().unwrap().conn(), id)?;
         let mut vars = self.review_vars(&pr, &worktree, &token, &base_ref, &diff, &prior)?;
         if name == "chat" {
-            // A Thread on the PR as a whole, with the Review's summary when there is one.
             let summary = self.review(id)?.and_then(|r| r.run.summary).unwrap_or_default();
             vars["pr_summary"] = summary.into();
             vars["item_kind"] = "pr".into();
@@ -2018,7 +1805,6 @@ impl App {
         prompts::render(template, &vars)
     }
 
-    /// The model and effort new Threads start on: `sonnet`/medium unless changed.
     pub fn chat_default(&self) -> Result<ModelChoice, String> {
         Ok(ModelChoice {
             model: self.setting("chat_model")?.unwrap_or_else(|| "sonnet".into()),
@@ -2033,7 +1819,6 @@ impl App {
         self.set_setting("chat_effort", effort.unwrap_or(""))
     }
 
-    /// Refuses a model the CLI doesn't offer, or an effort level that model doesn't take.
     fn check_model(&self, model: &str, effort: Option<&str>) -> Result<(), String> {
         let models = self.models()?;
         let m = models.iter().find(|m| m.value == model).ok_or_else(|| format!("claude has no model {model:?}"))?;
@@ -2045,8 +1830,6 @@ impl App {
         }
     }
 
-    /// PR `id`'s Threads, its PR Thread first (made on first use). Refused, with what the
-    /// Chat tab says, when the PR has no Review.
     pub fn threads(&self, id: &str) -> Result<Vec<Thread>, String> {
         let choice = self.chat_default()?;
         let store = self.store.lock().unwrap();
@@ -2073,8 +1856,6 @@ impl App {
         Ok(threads)
     }
 
-    /// Opens the Thread about one item of PR `id`'s shown Review (see `chat::ask` for the
-    /// kinds), on the chat default model when it is new.
     pub fn ask(&self, id: &str, kind: &str, item: &str) -> Result<Thread, String> {
         let choice = self.chat_default()?;
         let store = self.store.lock().unwrap();
@@ -2085,28 +1866,22 @@ impl App {
         Ok(t)
     }
 
-    /// What was said in Thread `thread`, oldest first.
     pub fn messages(&self, thread: i64) -> Result<Vec<Message>, String> {
         chat::messages(self.store.lock().unwrap().conn(), thread)
     }
 
-    /// Thread `thread`'s Proposals, oldest first.
     pub fn proposals(&self, thread: i64) -> Result<Vec<Proposal>, String> {
         chat::proposals(self.store.lock().unwrap().conn(), thread)
     }
 
-    /// Applies Proposal `id` to the Review; its Finding shows "edited via chat" from then on.
     pub fn apply_proposal(&self, id: i64) -> Result<(), String> {
         chat::apply(self.store.lock().unwrap().conn(), id)
     }
 
-    /// Discards Proposal `id`; the Review stays as it is.
     pub fn discard_proposal(&self, id: i64) -> Result<(), String> {
         chat::discard(self.store.lock().unwrap().conn(), id)
     }
 
-    /// Overrides Thread `thread`'s model. A started Thread's live session ends; the next
-    /// message resumes the conversation on the new model.
     pub fn set_thread_model(&self, thread: i64, model: &str, effort: Option<&str>) -> Result<(), String> {
         self.check_model(model, effort)?;
         if self.chat_turns.0.lock().unwrap().contains_key(&thread) {
@@ -2117,9 +1892,6 @@ impl App {
         Ok(())
     }
 
-    /// Sends `text` to Thread `thread` and returns once the reply ends (or is Stopped).
-    /// Each message (the user's, then the reply's text and tool calls) is stored and passed
-    /// to `on_message` as it arrives. The first message starts the Thread's session.
     pub fn send_message(&self, thread: i64, text: &str, on_message: &dyn Fn(&Message)) -> Result<(), String> {
         let text = text.trim();
         if text.is_empty() {
@@ -2147,7 +1919,6 @@ impl App {
         result
     }
 
-    /// Stops Thread `thread`'s reply; the Thread stays open for the next message.
     pub fn stop_turn(&self, thread: i64) -> Result<(), String> {
         match self.chat_turns.0.lock().unwrap().get(&thread) {
             Some((_, stop)) => {
@@ -2248,8 +2019,6 @@ impl App {
         Ok(())
     }
 
-    /// Brings Thread `thread`'s session up and hands it `message`: resumed when it has a kept
-    /// session, else started afresh; `restore` starts afresh from the stored messages instead.
     fn launch(&self, thread: i64, pr: &Pr, worktree: &Path, message: &str, restore: bool) -> Result<Session, String> {
         let kept = chat::kept(self.store.lock().unwrap().conn(), thread)?;
         let token = github::token(&self.spawner, &pr.account)?;
@@ -2274,8 +2043,6 @@ impl App {
         }
     }
 
-    /// Starts Thread `thread`'s session with the rendered chat prompt, followed by the first
-    /// message.
     fn start_session(&self, thread: i64, pr: &Pr, worktree: &Path, token: String, text: &str) -> Result<Session, String> {
         let (t, _) = chat::get(self.store.lock().unwrap().conn(), thread)?;
         let review = self.review(&pr.id)?.ok_or(chat::NO_REVIEW)?;
@@ -2300,8 +2067,6 @@ impl App {
         Ok(session)
     }
 
-    /// Spawns Thread `thread`'s agent with `recipe`, its ChatServer, and `first` as its first
-    /// message. Returns the session and the exact model and effort it runs on.
     fn spawn_thread(
         &self,
         thread: i64,
@@ -2335,21 +2100,17 @@ impl App {
         Ok((session, (resolved.resolved_model.clone(), effort)))
     }
 
-    /// Ends the processes of Thread sessions idle for 10 minutes; the next message resumes
-    /// them. Called every minute.
     pub fn end_idle_chats(&self) {
         let now = (self.clock)();
         // Dropping a Session closes its agent's stdin: the CLI exits on its own, session saved.
         self.sessions.lock().unwrap().retain(|_, s| now - s.idle_since < CHAT_IDLE);
     }
 
-    /// The user left PR `pr`: its idle Thread sessions end (a reply in progress finishes first).
     pub fn leave_pr(&self, pr: &str) {
         self.sessions.lock().unwrap().retain(|_, s| s.pr != pr);
     }
 
-    /// Deletes Thread `thread` with its messages, Proposals and kept CLI session; what an
-    /// applied Proposal changed stays. A deleted PR Thread comes back empty when next listed.
+    /// What an applied Proposal changed stays.
     pub fn delete_thread(&self, thread: i64) -> Result<(), String> {
         if self.chat_turns.0.lock().unwrap().contains_key(&thread) {
             return Err("This Thread is still replying: Stop it first.".into());
@@ -2363,7 +2124,6 @@ impl App {
         chat::delete(self.store.lock().unwrap().conn(), thread)
     }
 
-    /// The command that continues Thread `thread` in a terminal, on its own branch.
     pub fn thread_terminal_command(&self, thread: i64) -> Result<String, String> {
         let (_, pr) = chat::get(self.store.lock().unwrap().conn(), thread)?;
         let kept = chat::kept(self.store.lock().unwrap().conn(), thread)?;
@@ -2377,8 +2137,6 @@ impl App {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Ends PR `pr`'s chat sessions before its Threads go: replies in progress are Stopped,
-    /// idle agents killed with their ChatServers.
     fn end_chat(&self, pr: &str) {
         // The CLI keeps each session under the user's home; it goes with the Thread.
         if let Ok(found) = self.pr(pr) {
@@ -2398,8 +2156,6 @@ impl App {
         });
     }
 
-    /// Kills every child with what it started; the running Run ends Interrupted and queued ones
-    /// stay queued for the next launch. Called when the window closes.
     pub fn shutdown(&self) {
         self.quitting.store(true, Ordering::SeqCst);
         if let Some((_, _, halt)) = &*self.active.lock().unwrap() {
@@ -2412,22 +2168,19 @@ impl App {
     }
 }
 
-/// A full 40-hex commit SHA.
-/// Creates a pending review (no event) pinned to the reviewed commit, with its inline comments.
-// shortcut: the first 100 comments come back for badges; past that the rest link to the review.
 const CREATE_ISSUE: &str = "mutation($repo: ID!, $title: String!, $body: String) { \
     createIssue(input: { repositoryId: $repo, title: $title, body: $body }) { issue { id number url } } }";
 
+// shortcut: the first 100 comments come back for badges; past that the rest link to the review.
 const ADD_REVIEW: &str = "mutation($pr: ID!, $sha: GitObjectID!, $threads: [DraftPullRequestReviewThread]) { \
     addPullRequestReview(input: { pullRequestId: $pr, commitOID: $sha, threads: $threads }) { \
     pullRequestReview { id url comments(first: 100) { nodes { id url path } } } } }";
 
-/// Adds one file-level comment to the pending review.
 const ADD_FILE_THREAD: &str = "mutation($review: ID!, $path: String!, $body: String!) { \
     addPullRequestReviewThread(input: { pullRequestReviewId: $review, path: $path, body: $body, subjectType: FILE }) { \
     thread { id comments(first: 1) { nodes { id url } } } } }";
 
-/// Deletes a pending review; only ever one this app created.
+/// Only ever used on a review this app created.
 const DELETE_REVIEW: &str = "mutation($review: ID!) { \
     deletePullRequestReview(input: { pullRequestReviewId: $review }) { pullRequestReview { id } } }";
 
@@ -2455,7 +2208,7 @@ fn project_name(name: &str) -> Result<&str, String> {
     if name.is_empty() { Err("a project needs a name".into()) } else { Ok(name) }
 }
 
-/// `owner/repo`, trimmed. Only GitHub's name characters, so it can't reach another endpoint.
+/// Only GitHub's name characters, so it can't reach another endpoint.
 fn repo_name(name: &str) -> Result<&str, String> {
     let name = name.trim();
     let part = |p: &str| {
@@ -2467,7 +2220,6 @@ fn repo_name(name: &str) -> Result<&str, String> {
     }
 }
 
-/// Splits a command template on whitespace outside double quotes, dropping the quotes.
 /// Backslashes are literal, so Windows paths like `"C:\Program Files\x\code.cmd"` survive.
 fn split_command(command: &str) -> Result<Vec<String>, String> {
     let (mut args, mut arg, mut quoted, mut started) = (Vec::new(), String::new(), false, false);

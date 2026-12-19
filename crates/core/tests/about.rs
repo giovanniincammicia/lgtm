@@ -11,7 +11,6 @@ fn the_licences_link_opens_the_bundled_notice_and_licence_files() {
     std::fs::create_dir_all(&dir).unwrap();
     let app = h.app();
 
-    // A build without the files says which one is missing and opens nothing.
     let err = app.open_licences(&dir).unwrap_err();
     assert!(err.contains("LICENSE"), "{err}");
     assert!(h.calls("opener").is_empty());

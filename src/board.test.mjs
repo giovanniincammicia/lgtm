@@ -1,4 +1,3 @@
-// Run with `pnpm test` (node --test; Node strips board.ts's types itself).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LANES, laneOf, step } from "./board.ts";

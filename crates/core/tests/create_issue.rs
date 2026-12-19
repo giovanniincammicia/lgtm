@@ -1,6 +1,3 @@
-//! Create issue from a Finding: a stored draft the preview shows and edits, and the one call
-//! a click on Create makes. Fake `gh` records every write; nothing here reaches GitHub.
-
 mod support;
 
 use lgtm_core::App;
@@ -18,7 +15,6 @@ const ISSUE_URL: &str = "https://github.com/acme/web/issues/42";
 struct Pr7 {
     h: Harness,
     app: App,
-    /// The reviewed commit.
     head: String,
 }
 
@@ -31,7 +27,6 @@ fn call(tool: &str, args: Value) -> Value {
     json!({ "call": tool, "args": args })
 }
 
-/// PR #7 by carol in alice's Work Project, reviewed at its head with one Finding on lines 1–2.
 fn pr7() -> Pr7 {
     let h = Harness::new();
     let r = Remote::new(&h);
@@ -66,7 +61,6 @@ fn finding() -> Value {
 }
 
 impl Pr7 {
-    /// Runs a Review whose script adds `extra` between the Section and finalize.
     fn run(&self, extra: Vec<Value>) {
         let changes: Vec<String> = self.app.pr_diff("PR_7").unwrap().changes.into_iter().map(|c| c.id).collect();
         let mut steps = vec![call("add_section", json!({"title": "Hooks", "kind": "logic", "explanation": "x",
@@ -105,14 +99,12 @@ fn the_preview_prefills_the_title_and_a_body_with_why_permalink_and_pr_link_and_
 }
 
 impl Pr7 {
-    /// GitHub knows acme/web and creates Issue #42.
     fn github_accepts(&self) {
         self.h.gh_fixture("issue-repo", "repository(owner:", r#"{"data":{"repository":{"id":"R_web"}}}"#);
         let created = json!({ "data": { "createIssue": { "issue": { "id": "I_42", "number": 42, "url": ISSUE_URL } } } });
         self.h.gh_fixture("issue-create", "createIssue(", &created.to_string());
     }
 
-    /// Each write's GraphQL request body (fake gh logs it after the args).
     fn writes(&self) -> Vec<Value> {
         self.h
             .gh_writes()
@@ -183,7 +175,6 @@ fn a_rerun_carries_the_issue_badge_to_the_findings_copy() {
 }
 
 impl Pr7 {
-    /// alice's clone of acme/web, linked; the system opener is faked.
     fn link_clone(&self) {
         self.h.install_opener();
         let clone = self.h.path("My Projects/web");
@@ -193,7 +184,6 @@ impl Pr7 {
         self.app.link_clone("acme/web", &clone).unwrap();
     }
 
-    /// Waits for the detached opener to record its call.
     fn opener_calls(&self) -> Vec<String> {
         for _ in 0..100 {
             if !self.h.calls("opener").is_empty() {
@@ -204,7 +194,6 @@ impl Pr7 {
         self.h.calls("opener")
     }
 
-    /// Issue #42 on GitHub now carries `labels`.
     fn issue_labels(&self, labels: &[&str]) {
         let labels: Vec<Value> = labels.iter().map(|l| json!({ "name": l, "color": "ededed" })).collect();
         let issue = json!({ "number": 42, "title": "t", "state": "OPEN", "url": ISSUE_URL,

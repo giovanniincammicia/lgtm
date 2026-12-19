@@ -1,6 +1,5 @@
-//! GitHub, through `gh`. Accounts are read from `gh auth status` on every call, never
-//! stored. A call as an account gets that account's token in its own env (`GH_TOKEN`);
-//! the global active account is never switched.
+//! Accounts are read from `gh auth status` on every call, never stored; a call as an account
+//! gets its token via `GH_TOKEN`, and gh's global active account is never switched.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -21,7 +20,6 @@ pub struct Account {
     pub login: String,
     /// gh's active account in the user's terminal; the app never changes it.
     pub active: bool,
-    /// gh reports the stored token as working.
     pub ok: bool,
 }
 
@@ -38,19 +36,17 @@ pub fn accounts(spawner: &Spawner) -> Result<Vec<Account>, String> {
         .collect())
 }
 
-/// Runs `gh <args>` as `login`. Fails, never falls back, when `login` is not logged in.
+/// Fails, never falls back, when `login` is not logged in.
 pub fn gh_as(spawner: &Spawner, login: &str, args: &[&str]) -> Result<String, String> {
     gh(spawner, args, Some(&token(spawner, login)?))
 }
 
-/// `login`'s github.com token, for a child that must act as that account.
 pub fn token(spawner: &Spawner, login: &str) -> Result<String, String> {
     let token = gh(spawner, &["auth", "token", "--hostname", HOST, "--user", login], None)
         .map_err(|_| format!("account {login} unavailable: run `gh auth login`"))?;
     Ok(token.trim().to_owned())
 }
 
-/// The Inbox search: every open PR involving `login`, all pages.
 const INBOX_QUERY: &str = r#"query($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
     pageInfo { hasNextPage endCursor }
@@ -70,9 +66,7 @@ const INBOX_QUERY: &str = r#"query($q: String!, $endCursor: String) {
   }
 }"#;
 
-/// The PRs `login` authored, is asked to review, or has reviewed (not ones only commented on or
-/// mentioned in). One search each, since GitHub's search can't OR across qualifiers; a PR
-/// matching several is kept once. PRs come back with `account` = `login`.
+/// One search each, since GitHub's search can't OR across qualifiers.
 pub fn inbox_search(spawner: &Spawner, login: &str) -> Result<Vec<Pr>, String> {
     let mut prs: Vec<Pr> = Vec::new();
     for qualifier in ["author:@me", "review-requested:@me", "reviewed-by:@me"] {
@@ -114,8 +108,6 @@ fn search(spawner: &Spawner, login: &str, qualifier: &str) -> Result<Vec<Pr>, St
     Ok(prs)
 }
 
-/// Of the PRs `ids` (node ids), the ones merged, closed or gone (deleted, or out of `login`'s
-/// reach), in one query as `login`.
 pub fn ended_prs(spawner: &Spawner, login: &str, ids: &[String]) -> Result<Vec<String>, String> {
     let query = "query=query($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { id state } } }";
     let id_args: Vec<String> = ids.iter().map(|id| format!("ids[]={id}")).collect();
@@ -138,7 +130,6 @@ pub fn ended_prs(spawner: &Spawner, login: &str, ids: &[String]) -> Result<Vec<S
         .collect())
 }
 
-/// A check that failed on a PR's head, for the CI hover.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FailingCheck {
     pub name: String,
@@ -150,7 +141,7 @@ const CHECKS_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullReque
     ... on CheckRun { name conclusion detailsUrl }
     ... on StatusContext { context state targetUrl } } } } } } }"#;
 
-/// The failing checks of PR `id`, as `login`. Fetched on hover, not in the poll query.
+/// Fetched on hover, not in the poll query.
 // shortcut: first 100 checks only; page through `contexts` if a repo ever runs more.
 pub fn failing_checks(spawner: &Spawner, login: &str, id: &str) -> Result<Vec<FailingCheck>, String> {
     let (query, id) = (format!("query={CHECKS_QUERY}"), format!("id={id}"));
@@ -175,7 +166,6 @@ pub fn failing_checks(spawner: &Spawner, login: &str, id: &str) -> Result<Vec<Fa
         .collect())
 }
 
-/// PR `id`'s description, as `login`.
 pub fn pr_body(spawner: &Spawner, login: &str, id: &str) -> Result<String, String> {
     let query = "query=query($id: ID!) { node(id: $id) { ... on PullRequest { body } } }";
     let out = gh_as(spawner, login, &["api", "graphql", "-f", query, "-f", &format!("id={id}")])?;
@@ -185,8 +175,7 @@ pub fn pr_body(spawner: &Spawner, login: &str, id: &str) -> Result<String, Strin
 
 const ISSUE_FIELDS: &str = "number title state url repository { nameWithOwner } labels(first: 10) { nodes { name color } }";
 
-/// The Issues `refs` (owner/name, number) in one query as `login`, in order; numbers that are
-/// PRs, gone or out of reach are left out. Owner and name must be plain (see `closing_refs`).
+/// Owner and name must be plain (see `closing_refs`).
 pub fn issues(spawner: &Spawner, login: &str, refs: &[(String, u64)]) -> Result<Vec<ClosingIssue>, String> {
     let mut fields = String::new();
     for (i, (repo, n)) in refs.iter().enumerate() {
@@ -204,23 +193,18 @@ pub fn issues(spawner: &Spawner, login: &str, refs: &[(String, u64)]) -> Result<
         .collect())
 }
 
-/// What the Issue peek shows beyond its chip.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct IssuePeek {
     pub number: u64,
     pub title: String,
-    /// OPEN or CLOSED.
     pub state: String,
     pub url: String,
     pub labels: Vec<Label>,
     pub assignees: Vec<String>,
-    /// The body's first five lines.
     pub body: String,
-    /// The body goes on past them.
     pub more: bool,
 }
 
-/// Issue `repo`#`number`, as `login`, for the peek.
 pub fn issue_peek(spawner: &Spawner, login: &str, repo: &str, number: u64) -> Result<IssuePeek, String> {
     let (owner, name) = repo.split_once('/').ok_or_else(|| format!("not owner/name: {repo}"))?;
     let query = "query=query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { \
@@ -253,8 +237,7 @@ const ISSUE_SEARCH_QUERY: &str = r#"query($q: String!, $endCursor: String) {
   }
 }"#;
 
-/// Every open Issue in `repos` (owner/name), recently updated first, as `login`. Repos go in
-/// as few searches as GitHub's 256-character query limit allows.
+/// Repos go in as few searches as GitHub's 256-character query limit allows.
 // shortcut: GitHub's search returns at most 1,000 results per query; split the repos further if a Project ever has more open Issues.
 pub fn issue_search(spawner: &Spawner, login: &str, repos: &[String]) -> Result<Vec<TriageIssue>, String> {
     const BASE: &str = "is:issue is:open archived:false sort:updated-desc";
@@ -291,8 +274,7 @@ pub fn issue_search(spawner: &Spawner, login: &str, repos: &[String]) -> Result<
     Ok(issues)
 }
 
-/// The pending review `login` has on PR `id` (only its author can see one): its id and
-/// when it was started. Read-only.
+/// Only its author can see a pending review.
 pub fn pending_review(spawner: &Spawner, login: &str, id: &str) -> Result<Option<(String, String)>, String> {
     let query = "query=query($id: ID!) { node(id: $id) { ... on PullRequest { \
         reviews(states: [PENDING], first: 1) { nodes { id createdAt } } } } }";
@@ -303,14 +285,12 @@ pub fn pending_review(spawner: &Spawner, login: &str, id: &str) -> Result<Option
     Ok(nodes.first().map(|n| (s(n, "id"), s(n, "createdAt"))))
 }
 
-/// How many commits `head` is ahead of `base` in `repo`, as `login`. Read-only.
 pub fn ahead_by(spawner: &Spawner, login: &str, repo: &str, base: &str, head: &str) -> Result<u64, String> {
     let path = format!("repos/{repo}/compare/{base}...{head}");
     let out = gh_as(spawner, login, &["api", &path, "--jq", ".ahead_by"])?;
     out.trim().parse().map_err(|_| format!("compare: not a count: {}", out.trim()))
 }
 
-/// The node id of `repo` (owner/name), as `login`. Read-only.
 pub fn repo_id(spawner: &Spawner, login: &str, repo: &str) -> Result<String, String> {
     let (owner, name) = repo.split_once('/').ok_or_else(|| format!("{repo} is not owner/name"))?;
     let query = "query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }";
@@ -319,8 +299,7 @@ pub fn repo_id(spawner: &Spawner, login: &str, repo: &str) -> Result<String, Str
     page.pointer("/data/repository/id").and_then(Value::as_str).map(str::to_owned).ok_or_else(|| format!("{login} cannot see {repo}"))
 }
 
-/// Sends one GraphQL mutation as `login`; the request goes on stdin so nested inputs keep
-/// their JSON types. Returns `data`, or GitHub's error as it gave it.
+/// The request goes on stdin so nested inputs keep their JSON types.
 pub fn mutate(spawner: &Spawner, login: &str, query: &str, variables: Value) -> Result<Value, String> {
     let body = serde_json::json!({ "query": query, "variables": variables }).to_string();
     let token = token(spawner, login)?;
@@ -375,12 +354,9 @@ fn run(spawner: &Spawner, args: &[&str], token: Option<&str>) -> Result<(bool, S
     Ok((out.status.success(), text(&out.stdout), text(&out.stderr)))
 }
 
-/// A comment already on a PR, as the review prompt lists it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PrComment {
-    /// GitHub login, `[bot]` appended for bots.
     pub author: String,
-    /// `path:line` or `path:start-end` for an inline comment; empty for a PR-level one.
     pub location: String,
     pub body: String,
     #[serde(skip)]
@@ -391,8 +367,7 @@ const RESOLVED_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullReq
   reviewThreads(first: 100) { nodes { id isResolved comments(first: 1) { nodes { id } } } }
 } } }"#;
 
-/// The ids of PR `id`'s resolved review threads and of each one's first comment: a Posted
-/// badge holds one or the other.
+/// A Posted badge holds one or the other.
 // shortcut: first 100 threads; page through them if PRs ever carry more.
 pub fn resolved_threads(spawner: &Spawner, login: &str, id: &str) -> Result<Vec<String>, String> {
     let (query, id) = (format!("query={RESOLVED_QUERY}"), format!("id={id}"));
@@ -415,8 +390,6 @@ const CONTEXT_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullRequ
     author { __typename login } body path line startLine originalLine createdAt } } } }
 } } }"#;
 
-/// PR `id`'s description and the human and bot comments on it (PR comments, review bodies,
-/// inline review comments), oldest first, as `login`.
 // shortcut: first 100 of each kind (50 per review thread); page through them if PRs ever carry more.
 pub fn pr_context(spawner: &Spawner, login: &str, id: &str) -> Result<(String, Vec<PrComment>), String> {
     let (query, id) = (format!("query={CONTEXT_QUERY}"), format!("id={id}"));

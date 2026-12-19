@@ -35,18 +35,12 @@ export type Finding = {
   state: "open" | "ignored";
   manual: boolean;
   edited: boolean;
-  /** Changed by an applied Proposal. */
   edited_via_chat: boolean;
-  /** Why an applied ignore Proposal ignored it. */
   ignore_reason: string | null;
-  /** A re-run found it fixed. */
   resolved: boolean;
-  /** On a re-run: how this Run left it. Null on a first Run and for manual Findings. */
   marker: "new" | "still_open" | "resolved" | null;
   section: string | null;
-  /** The Posted badge: what GitHub made of it. */
   posted: { kind: string; id: string; url: string; commit: string } | null;
-  /** The Issue badge: the Issue created from it. */
   issue: { number: number; id: string; url: string } | null;
 };
 
@@ -89,17 +83,13 @@ export type Review = {
   };
   sections: Section[];
   unexplained: ChangeNote[];
-  /** Must fix, should fix, improvement; then most confident first. */
   findings: Finding[];
   tour: Tour;
-  /** A Run newer than `run` ended so; the Review shown is the earlier one. */
   last_failed: "incomplete" | "interrupted" | null;
 };
 
-/** What a diff line carries inline: a Change note or a Finding card. */
 export type Ann = { kind: "note"; text: string | null; section?: string; change: string } | { kind: "finding"; finding: Finding };
 
-/** Opens the Thread about `kind` `item`; nothing on a read-only version. */
 export function AskButton({ kind, item, className }: { kind: string; item: string; className?: string }) {
   const { ask } = useContext(AskContext);
   return ask ? (
@@ -129,7 +119,6 @@ export function SevChip({ f }: { f: Finding }) {
   return <span className={`sev ${f.severity ?? "imp"}`}>{f.severity ? SEVERITY[f.severity] : "Improvement"}</span>;
 }
 
-/** A Finding as a dense card, inline in the diff or in a list. */
 export function FindingCard({
   f,
   focusable,
@@ -138,7 +127,6 @@ export function FindingCard({
 }: {
   f: Finding;
   focusable?: boolean;
-  /** Under a summary that already shows severity and title. */
   noHead?: boolean;
   children?: ReactNode;
 }) {
@@ -180,10 +168,7 @@ export function FindingCard({
   );
 }
 
-/**
- * "Issue #N · <Lane>": the Lane read live when shown and when the window regains focus (triage runs elsewhere).
- * While the Issue sits in Triage, a Triage button beside it opens a session on it.
- */
+/** The Lane is re-read on window focus: triage runs outside the app. */
 function IssueBadge({ finding, issue }: { finding: number; issue: { number: number; url: string } }) {
   const [lane, setLane] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -245,7 +230,6 @@ export function Annotation({ a }: { a: Ann }) {
   );
 }
 
-/** One Section's notes and Findings for one file, anchored at a Change's last line. */
 function annotations(s: Section, findings: Finding[], file: string): DiffLineAnnotation<Ann>[] {
   const out: DiffLineAnnotation<Ann>[] = [];
   for (const c of s.changes.filter((c) => c.file === file && c.note)) {
@@ -269,7 +253,6 @@ function findingAnnotations(findings: Finding[], file: string): DiffLineAnnotati
     }));
 }
 
-/** Every Section's Changes in `file`, each with its Section chip and note, and the file's Findings. */
 function fileAnnotations(sections: Section[], findings: Finding[], file: string): DiffLineAnnotation<Ann>[] {
   const out: DiffLineAnnotation<Ann>[] = [];
   for (const s of sections)
@@ -293,12 +276,6 @@ const KEYS: [string, string][] = [
   ["Esc", "Close help"],
 ];
 
-/**
- * A Review as a tour: Overview, then one Section per page, the diff behind a toggle; or, in
- * file order, one changed file per page. `renderDiff` draws one file with its inline
- * annotations; `layout` is the Unified/Split toggle. A `readOnly` tour (an earlier Run)
- * records no progress.
- */
 export function ReviewTour({
   prId,
   review,
@@ -315,10 +292,8 @@ export function ReviewTour({
   files: FileDiffMetadata[] | null;
   renderDiff: (f: FileDiffMetadata, ann: DiffLineAnnotation<Ann>[]) => ReactNode;
   layout: ReactNode;
-  /** A Finding changed: reload the Review. */
   onChanged: () => void;
   readOnly?: boolean;
-  /** The failed re-run notice's actions: open that Run read-only, and re-run; each shows only when given. */
   onViewFailed?: () => void;
   onRerun?: () => void;
 }) {
@@ -328,12 +303,9 @@ export function ReviewTour({
   const [showDiff, setShowDiff] = useState<Record<string, boolean>>({});
   const [help, setHelp] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Set by a must-fix link: the Section page offers Back, and the Finding's inline card gets focus once drawn.
   const [back, setBack] = useState(false);
   const [target, setTarget] = useState<number | null>(null);
-  // Bumped by "and N more": the pane filters to must-fix.
   const [mustOnly, setMustOnly] = useState(0);
-  // Close hides it for this visit; a re-run that fails while the workspace is open shows it again.
   const [closed, setClosed] = useState(false);
   useEffect(() => setClosed(false), [review.last_failed]);
   const notice = closed ? null : failedNotice(review.last_failed, review.run.started_at, Date.now());
@@ -344,7 +316,6 @@ export function ReviewTour({
   const at = Math.max(0, pages.indexOf(tour.page));
   const section = review.sections.find((s) => s.id === pages[at]);
   const title = (page: string) => review.sections.find((s) => s.id === page)?.title ?? "Overview";
-  // Ignored and resolved Findings stay out of the pages and the inline diff.
   const open = review.findings.filter(isOpen);
   const v = verdict(review);
 
@@ -366,7 +337,6 @@ export function ReviewTour({
       ? paths.length > 0 && openFile(paths[Math.max(0, Math.min(paths.length - 1, fileAt + d))])
       : go(pages[Math.max(0, Math.min(pages.length - 1, at + d))]);
 
-  // A must-fix link: its Section with the diff shown, then the inline card centred and focused.
   const jump = (f: Finding) => {
     setByFile(false);
     if (f.section) {
@@ -394,7 +364,6 @@ export function ReviewTour({
     return () => clearInterval(t);
   }, [target]);
 
-  // Latest `step` for the one keydown listener.
   const stepRef = useRef(step);
   stepRef.current = step;
   useEffect(() => {
@@ -479,7 +448,6 @@ export function ReviewTour({
               <ul>
                 <li>
                   <span className="grow">
-                    {/* The first sentence, how the latest Run ended, carries the news. */}
                     <b>{notice.ended}</b> {notice.rest}
                   </span>
                   {onViewFailed && (
