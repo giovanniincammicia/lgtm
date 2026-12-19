@@ -465,7 +465,6 @@ impl App {
             .iter()
             .map(|json| {
                 let mut pr: Pr = serde_json::from_str(json).map_err(|e| format!("cached PR: {e}"))?;
-                pr.size = Some(inbox::Size::of(pr.additions + pr.deletions));
                 pr.review = runs::row(store.conn(), &pr.id, Some(&pr), paused)?;
                 Ok::<_, String>(pr)
             })

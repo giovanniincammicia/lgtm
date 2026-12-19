@@ -1,6 +1,6 @@
 mod support;
 
-use lgtm_core::{Inbox, InboxProject, Size, Status};
+use lgtm_core::{Inbox, InboxProject, Status};
 use serde_json::{Value, json};
 use support::Harness;
 
@@ -410,24 +410,6 @@ fn native_stack_data_wins_over_the_chain() {
             vec![(0, 30, false), (0, 20, true), (1, 21, true), (2, 22, false), (3, 23, false)]
         )]
     );
-}
-
-fn row(inbox: &Inbox, number: u64) -> &lgtm_core::Pr {
-    inbox.projects.iter().flat_map(|p| &p.groups).flat_map(|g| &g.prs).find(|pr| pr.number == number).unwrap()
-}
-
-#[test]
-fn each_row_gets_an_s_m_l_size_chip_from_its_changed_lines() {
-    let h = Harness::new();
-    h.gh_accounts(&[("alice", true)]);
-    let lines = |n, adds: u64, dels: u64| pr(n, "acme/web", json!({ "additions": adds, "deletions": dels }));
-    search(&h, "alice", &[lines(1, 90, 9), lines(2, 50, 50), lines(3, 400, 99), lines(4, 0, 500), lines(5, 0, 0)]);
-
-    let inbox = h.app().poll_inbox().unwrap();
-
-    let sizes: Vec<_> = (1..=5).map(|n| row(&inbox, n).size).collect();
-    assert_eq!(sizes, [Some(Size::S), Some(Size::M), Some(Size::M), Some(Size::L), Some(Size::S)]);
-    assert_eq!(row(&h.app().inbox().unwrap(), 4).size, Some(Size::L));
 }
 
 #[test]

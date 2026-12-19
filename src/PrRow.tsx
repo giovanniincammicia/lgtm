@@ -20,7 +20,6 @@ export type Pr = {
   deletions: number;
   changedFiles: number;
   statusCheckRollup: { state: string } | null;
-  size: "S" | "M" | "L" | null;
   review: RowReview | null;
 };
 
@@ -178,9 +177,9 @@ export function PrCard({
               <dl>
                 <dt>PR</dt>
                 <dd>#{pr.number}</dd>
-                <dt>Size</dt>
+                <dt>Changes</dt>
                 <dd>
-                  {pr.size ?? "–"} · +{pr.additions} −{pr.deletions}, {files(pr.changedFiles)}
+                  +{pr.additions} −{pr.deletions}, {files(pr.changedFiles)}
                 </dd>
                 <dt>Impact</dt>
                 <dd>

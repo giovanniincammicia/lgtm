@@ -40,8 +40,6 @@ pub struct Pr {
     #[serde(default)]
     pub review_requested: bool,
     #[serde(default, skip_deserializing)]
-    pub size: Option<Size>,
-    #[serde(default, skip_deserializing)]
     pub review: Option<RowReview>,
 }
 
@@ -71,32 +69,6 @@ pub enum RowState {
     Queued,
     Running,
     Reviewed,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub enum Size {
-    S,
-    M,
-    L,
-}
-
-impl Size {
-    pub fn of(changed_lines: u64) -> Size {
-        match changed_lines {
-            ..100 => Size::S,
-            100..500 => Size::M,
-            _ => Size::L,
-        }
-    }
-
-    /// A Section is one slice of a PR (2–7 per Review), so its cut-offs sit well below the PR's.
-    pub fn of_section(changed_lines: u64) -> Size {
-        match changed_lines {
-            ..40 => Size::S,
-            40..150 => Size::M,
-            _ => Size::L,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

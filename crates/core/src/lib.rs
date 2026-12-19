@@ -31,7 +31,7 @@ pub use github::{Account, FailingCheck, IssuePeek};
 pub use issue_drafts::IssueDraft;
 pub use inbox::{
     BaseRef, BranchName, ClosingIssue, Ghost, Group, Inbox, InboxProject, Label, Login, Nodes, Oid, ParentPr, Pr, RepoRef,
-    ReviewRequest, Reviewer, Rollup, Row, RowReview, RowState, Size, Stack, StackEntry, StackLine, StackLink, StackMember,
+    ReviewRequest, Reviewer, Rollup, Row, RowReview, RowState, Stack, StackEntry, StackLine, StackLink, StackMember,
     StackPr, Status, ViewerReview,
 };
 pub use env::{app_path, cache_dir, config_dir, data_dir, home_dir, log_dir};

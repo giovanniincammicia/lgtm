@@ -15,7 +15,6 @@ use crate::{
     agent::{RateLimit, Tokens},
     diagrams,
     diff::PrDiff,
-    inbox::Size,
     mcp::{self, Tool},
     repos,
     spawn::Spawner,
@@ -183,7 +182,6 @@ pub struct Section {
     pub changes: Vec<ChangeNote>,
     pub additions: u64,
     pub deletions: u64,
-    pub size: Size,
     /// The sanitized diagram HTML, shown in a script-less sandboxed frame.
     pub diagram: Option<String>,
     pub no_diagram: Option<String>,
@@ -378,7 +376,6 @@ pub fn load_run(conn: &Connection, pr: &str, id: i64) -> Result<Option<Review>, 
                 impact_reason: r.get(6)?,
                 additions: 0,
                 deletions: 0,
-                size: Size::S,
                 diagram: r.get(7)?,
                 no_diagram: r.get(8)?,
                 diagram_before: r.get(9)?,
@@ -392,7 +389,6 @@ pub fn load_run(conn: &Connection, pr: &str, id: i64) -> Result<Option<Review>, 
         .map(|mut s| {
             s.additions = s.changes.iter().map(|c| c.additions as u64).sum();
             s.deletions = s.changes.iter().map(|c| c.deletions as u64).sum();
-            s.size = Size::of_section(s.additions + s.deletions);
             if s.diagram.is_none() && s.no_diagram.is_none() {
                 s.no_diagram = Some(match run.diagram_version {
                     None => "Diagrams weren't available when this Review ran.".into(),
