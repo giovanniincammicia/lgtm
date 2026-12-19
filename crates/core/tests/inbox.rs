@@ -622,3 +622,26 @@ fn the_stack_line_links_the_parent_and_children_lowest_number_first_and_ghosts_o
     assert_eq!((alone.parent, alone.children.len()), (None, 0));
     assert!(app.pr_stack("PR_unknown").is_err());
 }
+
+#[test]
+fn a_pr_i_commented_on_waits_on_others_until_it_gets_a_push() {
+    let h = Harness::new();
+    h.gh_accounts(&[("alice", true)]);
+    let commented = |oid: &str| json!({ "state": "COMMENTED", "submittedAt": "2026-10-17T00:00:00Z", "commit": { "oid": oid } });
+    // The comment-only review leaves alice's review request in place on both.
+    search(
+        &h,
+        "alice",
+        &[
+            pr(1, "acme/web", json!({ "reviewRequests": requested("alice"), "viewerLatestReview": commented("abc") })),
+            pr(2, "acme/web", json!({ "reviewRequests": requested("alice"), "viewerLatestReview": commented("old") })),
+        ],
+    );
+
+    let inbox = h.app().poll_inbox().unwrap();
+
+    assert_eq!(
+        groups(project(&inbox, "No Project")),
+        [(Status::NeedsMyReview, vec![2]), (Status::ReviewedByMe, vec![1])]
+    );
+}
