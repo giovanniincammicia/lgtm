@@ -256,6 +256,7 @@ const ICONS = {
   panel: <path d="M2.5 3h11v10h-11zM6.5 3v10" />,
   diff: <path d="M4.5 2v5M2 4.5h5M9 11.5h5M10 2.5l-4 11" />,
   folder: <path d="M2 4.5h4l1.5 1.5H14v6.5H2z" />,
+  plus: <path d="M8 3v10M3 8h10" />,
   menu: <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />,
 };
 
