@@ -671,7 +671,6 @@ function SectionPage({
         >
           <Icon name="diff" />
         </button>
-        <span className="muted findings-count">{plural(findings.length, "finding")}</span>
         <AskButton kind="section" item={s.id} />
       </div>
       <Md className="expl" text={s.explanation} />
