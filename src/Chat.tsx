@@ -136,7 +136,9 @@ function ThreadView({
   useEffect(() => {
     loadProposals();
   }, [loadProposals]);
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [messages, proposals]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [messages, proposals]);
   const decide = (cmd: "apply_proposal" | "discard_proposal", id: number) =>
     invoke(cmd, { proposal: id }).then(
       () => {
