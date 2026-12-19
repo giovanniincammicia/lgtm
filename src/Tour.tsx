@@ -268,8 +268,8 @@ function fileAnnotations(sections: Section[], findings: Finding[], file: string)
 }
 
 const KEYS: [string, string][] = [
-  ["→  n", "Next Section or file"],
-  ["←  p", "Previous Section or file"],
+  ["→", "Next Section or file"],
+  ["←", "Previous Section or file"],
   ["j  k", "Next / previous Finding"],
   ["⇧J  ⇧K", "Stack child / parent"],
   ["?", "This help"],
@@ -371,8 +371,8 @@ export function ReviewTour({
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
-      if (e.key === "ArrowRight" || e.key === "n") stepRef.current(1);
-      else if (e.key === "ArrowLeft" || e.key === "p") stepRef.current(-1);
+      if (e.key === "ArrowRight") stepRef.current(1);
+      else if (e.key === "ArrowLeft") stepRef.current(-1);
       else if (e.key === "?") setHelp((h) => !h);
       else if (e.key === "Escape") setHelp(false);
       else return;
@@ -437,7 +437,7 @@ export function ReviewTour({
           );
         })}
         <span className="muted railhint">
-          <kbd>n</kbd> <kbd>p</kbd> to move · <kbd>?</kbd> help
+          <kbd>←</kbd> <kbd>→</kbd> to move · <kbd>?</kbd> help
         </span>
       </nav>
 
