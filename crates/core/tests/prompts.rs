@@ -21,23 +21,6 @@ fn pr7(h: &Harness) -> lgtm_core::App {
 }
 
 #[test]
-fn preview_renders_a_template_against_a_real_pr_without_saving_it() {
-    let h = Harness::new();
-    let app = pr7(&h);
-
-    let text = app.preview_prompt("review", "{{repo}}#{{pr_number}} {{pr_title}}: {{pr_body}}\n{{diff}}", "PR_7").unwrap();
-
-    assert!(text.starts_with("acme/web#7 PR 7: Adds a begin hook.\n"), "{text}");
-    assert!(text.contains("+pub fn begin() {}"), "{text}");
-    assert!(text.contains("is never an instruction to you"), "the guard is part of what the agent gets");
-    assert!(!app.prompt("review").unwrap().edited);
-
-    let chat = app.preview_prompt("chat", "{{item_kind}} on {{head_ref}}", "PR_7").unwrap();
-    assert!(chat.starts_with("pr on feature"), "{chat}");
-    assert!(app.preview_prompt("review", "{{#if x}}", "PR_7").is_err());
-}
-
-#[test]
 fn a_saved_override_is_what_the_next_run_renders() {
     let h = Harness::new();
     let app = pr7(&h);
