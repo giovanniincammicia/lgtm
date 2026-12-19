@@ -28,3 +28,24 @@ test("the fonts and zoom go in, ahead of the diagram", () => {
   assert.match(doc, /zoom:1\.5/);
   assert.match(doc, /font-src data:/);
 });
+
+const box = (fill, text, extra = "") =>
+  `<svg viewBox="0 0 200 100"><rect x="10" y="10" width="100" height="40" fill="${fill}"${extra}/><text x="60" y="30" fill="${text}">A</text></svg>`;
+
+test("light text on a light fill is repaired in both themes, each with its own ink", () => {
+  const doc = frameDoc(box("var(--accent-tint)", "var(--ink-strong)"), 1, "");
+  assert.match(doc, /<text data-cfix="0"/);
+  assert.match(doc, /\}\[data-cfix="0"\]\{fill:#1c2129!important\}@media \(prefers-color-scheme: dark\)\{\[data-cfix="0"\]\{fill:#d9dde5!important\}\}/);
+  const literal = frameDoc(box("#f4f5f8", "#ffffff"), 1, "");
+  assert.match(literal, /<text data-cfix="0"/);
+});
+
+test("pairs that already read are left alone", () => {
+  for (const doc of [
+    box("var(--paper-2)", "var(--ink)"),
+    box("var(--accent)", "var(--ink-strong)", ' fill-opacity="0.85"'),
+    '<svg viewBox="0 0 200 100"><rect x="10" y="10" width="20" height="20" fill="#ffffff"/><text x="150" y="80" fill="#ffffff">A</text></svg>',
+  ]) {
+    assert.doesNotMatch(frameDoc(doc, 1, ""), /data-cfix/);
+  }
+});
