@@ -264,8 +264,10 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                 ? `updated ${ago(inbox.polled_at, now)}`
                 : "not polled yet"}
           </span>
-          <button onClick={refresh} disabled={polling} title="Refresh (r)">
-            Refresh
+          <button className="icon" onClick={refresh} disabled={polling} title="Refresh (r)" aria-label="Refresh">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         </header>
         <input

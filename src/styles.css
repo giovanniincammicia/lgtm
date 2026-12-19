@@ -2256,7 +2256,7 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
   background: transparent;
 }
 
-:is(.settings, .card) button.icon {
+:is(.settings, .card, .inbox header) button.icon {
   width: var(--control-h);
   padding: 0;
   background: transparent;
@@ -2265,8 +2265,8 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
   line-height: 1;
 }
 
-:is(.settings, .card) button.icon:not(:disabled):hover,
-:is(.settings, .card) button.icon[data-popup-open] {
+:is(.settings, .card, .inbox header) button.icon:not(:disabled):hover,
+:is(.settings, .card, .inbox header) button.icon[data-popup-open] {
   background: var(--hover);
   color: var(--fg);
 }
