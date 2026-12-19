@@ -7,7 +7,7 @@ import { Settings } from "./Settings";
 import { GhBlock, Setup } from "./Setup";
 import { HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
-import { TopSlot } from "./ui";
+import { Icon, TopSlot } from "./ui";
 
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
   .catch(() => false)
@@ -16,6 +16,16 @@ const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch
   );
 
 type Page = "inbox" | "issues" | "settings" | "how";
+type NavMode = "full" | "icons" | "hidden";
+
+function storedNav(): NavMode {
+  try {
+    const v = localStorage.getItem("nav");
+    return v === "icons" || v === "hidden" ? v : "full";
+  } catch {
+    return "full";
+  }
+}
 
 export function App() {
   const [page, setPage] = useState<Page>("inbox");
@@ -25,6 +35,13 @@ export function App() {
   const [settingsAt, setSettingsAt] = useState<{ category?: string; newProject?: string[]; n: number }>({ n: 0 });
   const [shown, setShown] = useState<"wait" | "setup" | "blocked" | "app">("wait");
   const [help, setHelp] = useState(false);
+  const [nav, setNavState] = useState<NavMode>(storedNav);
+  const setNav = (m: NavMode) => {
+    setNavState(m);
+    try {
+      localStorage.setItem("nav", m);
+    } catch {}
+  };
 
   useEffect(() => {
     gate.then(setShown);
@@ -80,10 +97,11 @@ export function App() {
       </>
     );
 
-  const tab = (p: Page, label: string, title?: string) => (
+  const tab = (p: Page, icon: Parameters<typeof Icon>[0]["name"], label: string) => (
     <button
-      title={title}
-      aria-label={title}
+      className="navitem"
+      title={nav === "icons" ? label : undefined}
+      aria-label={label}
       aria-current={page === p && !open ? "page" : undefined}
       onClick={() => {
         setOpen(null);
@@ -91,44 +109,70 @@ export function App() {
         setSettingsAt((s) => ({ ...s, newProject: undefined }));
       }}
     >
-      {label}
+      <Icon name={icon} />
+      {nav === "full" && <span>{label}</span>}
     </button>
   );
 
   return (
     <TopSlot.Provider value={slot}>
-      <nav className="topbar">
-        <h1>lgtm</h1>
-        <div ref={setSlot} className="topbar-slot" />
-        {tab("inbox", "Inbox")}
-        {tab("issues", "Issues")}
-        {tab("settings", "Settings")}
-        {tab("how", "?", "How lgtm works")}
-      </nav>
-      <main className="full">
-        {open ? (
-          <Workspace key={open.id} pr={open} onBack={() => setOpen(null)} onOpen={setOpen} />
-        ) : page === "inbox" ? (
-          <InboxPage onOpen={setOpen} />
-        ) : page === "issues" ? (
-          <IssuesPage />
-        ) : page === "how" ? (
-          <HowItWorks onDone={() => setPage("inbox")} />
-        ) : (
-          <Settings key={settingsAt.n} start={settingsAt.category as Parameters<typeof Settings>[0]["start"]} newProject={settingsAt.newProject} />
+      <div className="shell">
+        {nav !== "hidden" && (
+          <nav className="sidenav" aria-label="App">
+            {tab("inbox", "inbox", "Inbox")}
+            {tab("issues", "issues", "Issues")}
+            {tab("settings", "settings", "Settings")}
+            {tab("how", "help", "How lgtm works")}
+            <button
+              className="navitem navfold"
+              title={nav === "full" ? "Icons only" : "Show labels"}
+              aria-label={nav === "full" ? "Icons only" : "Show labels"}
+              onClick={() => setNav(nav === "full" ? "icons" : "full")}
+            >
+              <Icon name="panel" />
+            </button>
+          </nav>
         )}
-        <dialog ref={quitDialog} className="post" aria-label="Quit while busy">
-          <p>A review or a chat reply is in progress. Quit anyway? A running review is marked interrupted.</p>
-          <div className="factions">
-            <button className="primary" onClick={() => invoke("quit")}>
-              Quit
+        <div className="shell-main">
+          <header className="topbar">
+            <button
+              className="icon-btn"
+              title={nav === "hidden" ? "Show navigation" : "Hide navigation"}
+              aria-label={nav === "hidden" ? "Show navigation" : "Hide navigation"}
+              aria-expanded={nav !== "hidden"}
+              onClick={() => setNav(nav === "hidden" ? "full" : "hidden")}
+            >
+              <Icon name="menu" />
             </button>
-            <button autoFocus onClick={() => quitDialog.current?.close()}>
-              Keep working
-            </button>
-          </div>
-        </dialog>
-      </main>
+            <h1>lgtm</h1>
+            <div ref={setSlot} className="topbar-slot" />
+          </header>
+          <main className="full">
+            {open ? (
+              <Workspace key={open.id} pr={open} onBack={() => setOpen(null)} onOpen={setOpen} />
+            ) : page === "inbox" ? (
+              <InboxPage onOpen={setOpen} />
+            ) : page === "issues" ? (
+              <IssuesPage />
+            ) : page === "how" ? (
+              <HowItWorks onDone={() => setPage("inbox")} />
+            ) : (
+              <Settings key={settingsAt.n} start={settingsAt.category as Parameters<typeof Settings>[0]["start"]} newProject={settingsAt.newProject} />
+            )}
+            <dialog ref={quitDialog} className="post" aria-label="Quit while busy">
+              <p>A review or a chat reply is in progress. Quit anyway? A running review is marked interrupted.</p>
+              <div className="factions">
+                <button className="primary" onClick={() => invoke("quit")}>
+                  Quit
+                </button>
+                <button autoFocus onClick={() => quitDialog.current?.close()}>
+                  Keep working
+                </button>
+              </div>
+            </dialog>
+          </main>
+        </div>
+      </div>
     </TopSlot.Provider>
   );
 }
