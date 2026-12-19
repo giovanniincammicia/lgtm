@@ -2911,3 +2911,53 @@ li.warn span {
     gap: var(--s1);
   }
 }
+
+.ftree {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ftree ul {
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.ftree li {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: var(--r1);
+  cursor: pointer;
+}
+
+.ftree li.active {
+  background: var(--hover);
+}
+
+.ftree li[aria-selected="true"] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.ftree .twist {
+  flex: none;
+  width: 1em;
+  color: var(--muted);
+}
+
+.ftree p {
+  margin: 0;
+  padding: 2px 6px;
+}
+
+.fform .ftree ul {
+  max-height: 12rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--bg);
+}
