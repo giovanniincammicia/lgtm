@@ -20,7 +20,6 @@ const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 export function Diagram({ html, reason, before }: { html: string | null; reason: string | null; before: string | null }) {
   const [zoom, setZoom] = useState(2);
-  const [source, setSource] = useState(false);
   const [compare, setCompare] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -67,9 +66,6 @@ export function Diagram({ html, reason, before }: { html: string | null; reason:
             {compare ? "Stop comparing" : "Compare with current"}
           </button>
         )}
-        <button aria-pressed={source} onClick={() => setSource(!source)}>
-          {source ? "Hide source" : "Show source"}
-        </button>
       </div>
       {compare && before !== null ? (
         <div className="diagram-compare">
@@ -84,11 +80,6 @@ export function Diagram({ html, reason, before }: { html: string | null; reason:
         </div>
       ) : (
         frame(html, "Section diagram")
-      )}
-      {source && (
-        <pre className="diagram-source">
-          <code>{html}</code>
-        </pre>
       )}
     </div>
   );
