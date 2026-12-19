@@ -5,6 +5,7 @@ import { openUrl, repoUrl } from "./Linked";
 import { Item, Modal, More, Sep } from "./ui";
 import { ago, staleText, startsRun, verdictLine, waitingText, type Impact } from "./verdict";
 import { VerdictChipView } from "./VerdictChips";
+import { copyText } from "./Post";
 
 // Only the fields the Inbox shows; the Rust `Pr` carries the whole poll data.
 export type Pr = {
@@ -83,6 +84,7 @@ export function PrCard({
   const [hover, setHover] = useState(false);
   const [within, setWithin] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checks, setChecks] = useState<FailingCheck[] | string | null>(null);
   const open = hover || within || focused;
@@ -96,6 +98,14 @@ export function PrCard({
     setChecks("Loading…");
     invoke<FailingCheck[]>("failing_checks", { pr: pr.id }).then(setChecks, (e) => setChecks(String(e)));
   }, [open, ciFailed, checks, pr.id]);
+
+  const copyLink = () => {
+    copyText(pr.url).then(
+      () => setCopied("Link copied"),
+      (e) => setCopied(String(e.message ?? e)),
+    );
+    setTimeout(() => setCopied(null), 2500);
+  };
 
   const remove = () =>
     invoke("delete_review", { id: pr.id }).then(
@@ -134,6 +144,11 @@ export function PrCard({
           <VerdictChipView key={c.kind} c={c} />
         ))}
         <span className="grow" />
+        {copied && (
+          <span className="muted small" role="status">
+            {copied}
+          </span>
+        )}
         <More label={`Actions for #${pr.number}`}>
           {waitingText(r) && (
             <Item onClick={() => onReview?.(pr, true)} disabled={!onReview || !!claudeDown} title={claudeDown ?? undefined}>
@@ -143,9 +158,8 @@ export function PrCard({
           <Item onClick={() => onReview?.(pr)} disabled={!onReview || (!!claudeDown && startsRun(r))} title={(startsRun(r) && claudeDown) || undefined}>
             {review}
           </Item>
-          <Item onClick={() => openUrl(pr.url)} >
-            Open on GitHub
-          </Item>
+          <Item onClick={() => openUrl(pr.url)}>Open on GitHub</Item>
+          <Item onClick={copyLink}>Copy link</Item>
           <Item onClick={() => openUrl(repoUrl(pr))}>Open the repo on GitHub</Item>
           {r?.state === "reviewed" && (
             <>
