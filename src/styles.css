@@ -333,6 +333,12 @@ ul.repos li {
   max-width: none;
 }
 
+.inbox > section.fill {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+}
+
 .board {
   display: grid;
   grid-template-columns: repeat(var(--lanes, 3), minmax(0, 1fr));
@@ -342,6 +348,8 @@ ul.repos li {
 }
 
 .lane {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: var(--pane);
   border-radius: var(--r2);
   padding: var(--s3);

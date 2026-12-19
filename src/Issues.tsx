@@ -136,7 +136,7 @@ export function IssuesPage() {
           ))}
         </nav>
       )}
-      <section aria-labelledby="issues-title">
+      <section className="fill" aria-labelledby="issues-title">
         <header>
           <h2 id="issues-title">{picked ? picked.name : current ? `${current.name} Issues` : "Issues"}</h2>
           {target && <RepoAction r={target} />}
