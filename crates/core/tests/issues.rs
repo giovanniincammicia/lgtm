@@ -141,3 +141,22 @@ fn the_issues_view_peek_asks_as_the_projects_account() {
     assert_eq!((peek.title.as_str(), peek.body.as_str()), ("Token expiry", "one"));
     assert!(h.calls("gh").last().unwrap().contains("n=3"));
 }
+
+#[test]
+fn a_repos_own_labels_are_cached_with_the_inbox_poll_and_offered_per_project() {
+    let h = Harness::new();
+    let (app, work) = project(&h, &["acme/web", "acme/api"]);
+    h.gh_fixture("search", "GH_TOKEN=gho_alice api graphql", &page(&[]));
+    h.gh_fixture("labels-web", "repos/acme/web/labels", "bug\nready-for-agent\nneeds-triage\n");
+    h.gh_fixture("labels-api", "repos/acme/api/labels", "bug\nWontfix\n");
+    assert_eq!(app.repo_labels(Some(work)).unwrap(), Vec::<String>::new(), "nothing before the first poll");
+    assert_eq!(app.issues(work).unwrap().repos[0].labels, None, "unknown, not empty");
+
+    app.poll_inbox().unwrap();
+
+    assert_eq!(app.repo_labels(Some(work)).unwrap(), ["bug", "needs-triage", "ready-for-agent", "Wontfix"]);
+    let view = app.issues(work).unwrap();
+    let web = view.repos.iter().find(|r| r.name == "acme/web").unwrap();
+    assert_eq!(web.labels.as_deref(), Some(&["bug".to_string(), "ready-for-agent".into(), "needs-triage".into()][..]));
+    assert!(h.gh_writes().is_empty());
+}

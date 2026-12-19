@@ -173,6 +173,12 @@ pub fn pr_body(spawner: &Spawner, login: &str, id: &str) -> Result<String, Strin
     Ok(page.pointer("/data/node/body").and_then(Value::as_str).unwrap_or_default().to_owned())
 }
 
+pub fn repo_labels(spawner: &Spawner, login: &str, repo: &str) -> Result<Vec<String>, String> {
+    let path = format!("repos/{repo}/labels?per_page=100");
+    let out = gh_as(spawner, login, &["api", "--paginate", &path, "--jq", ".[].name"])?;
+    Ok(out.lines().map(str::to_owned).collect())
+}
+
 const ISSUE_FIELDS: &str = "number title state url repository { nameWithOwner } labels(first: 10) { nodes { name color } }";
 
 /// Owner and name must be plain (see `closing_refs`).

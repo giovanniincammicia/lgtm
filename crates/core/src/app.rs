@@ -397,6 +397,7 @@ impl App {
             // The PRs stay; the next poll asks again.
             self.log.write(&format!("closed-PR lookup: {e}"));
         }
+        self.refresh_repo_labels();
         Ok(Inbox { poll_error, ..self.inbox()? })
     }
 
@@ -542,8 +543,46 @@ impl App {
         let repos: Vec<Repo> = self.repos()?.into_iter().filter(|r| r.project == Some(project)).collect();
         let names: Vec<String> = repos.iter().map(|r| r.name.clone()).collect();
         let found = if names.is_empty() { vec![] } else { github::issue_search(&self.spawner, &account, &names)? };
-        let repos = repos.into_iter().map(|r| TriageRepo { name: r.name, clone: r.clone }).collect();
+        let repos = repos
+            .into_iter()
+            .map(|r| Ok(TriageRepo { labels: self.cached_labels(&r.name)?, name: r.name, clone: r.clone }))
+            .collect::<Result<_, String>>()?;
         Ok(IssuesView { repos, lanes: triage::group(found, &lanes) })
+    }
+
+    fn cached_labels(&self, repo: &str) -> Result<Option<Vec<String>>, String> {
+        let json = self.setting(&format!("repo_labels:{}", repo.to_lowercase()))?;
+        json.map(|j| serde_json::from_str(&j).map_err(|e| format!("stored labels: {e}"))).transpose()
+    }
+
+    fn refresh_repo_labels(&self) {
+        let Ok(repos) = self.repos() else { return };
+        for repo in repos.into_iter().filter(|r| r.project.is_some()) {
+            let fetched = self
+                .store
+                .lock()
+                .unwrap()
+                .project_account(repo.project.unwrap())
+                .and_then(|account| github::repo_labels(&self.spawner, &account, &repo.name));
+            let saved = fetched.and_then(|l| {
+                let json = serde_json::to_string(&l).map_err(|e| e.to_string())?;
+                self.set_setting(&format!("repo_labels:{}", repo.name.to_lowercase()), &json)
+            });
+            if let Err(e) = saved {
+                self.log.write(&format!("labels of {}: {e}", repo.name));
+            }
+        }
+    }
+
+    /// The labels the repos of a Project (all tracked repos with None) have, from the last Inbox poll.
+    pub fn repo_labels(&self, project: Option<i64>) -> Result<Vec<String>, String> {
+        let mut all = Vec::new();
+        for repo in self.repos()?.into_iter().filter(|r| project.is_none() || r.project == project) {
+            all.extend(self.cached_labels(&repo.name)?.unwrap_or_default());
+        }
+        all.sort_by_key(|l| l.to_lowercase());
+        all.dedup_by_key(|l| l.to_lowercase());
+        Ok(all)
     }
 
     /// The labelled Lanes: with None, the global list (defaults when unset); with a Project, its
