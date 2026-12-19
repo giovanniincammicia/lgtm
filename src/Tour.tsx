@@ -264,7 +264,7 @@ function fileAnnotations(sections: Section[], findings: Finding[], file: string)
   return [...out, ...findingAnnotations(findings, file)];
 }
 
-const KEYS: [string, string][] = [
+export const REVIEW_KEYS: [string, string][] = [
   ["→", "Next Section or file"],
   ["←", "Previous Section or file"],
   ["j  k", "Next / previous Finding"],
@@ -298,7 +298,6 @@ export function ReviewTour({
   const [byFile, setByFile] = useState(false);
   const [file, setFile] = useState<string | null>(null);
   const [showDiff, setShowDiff] = useState<Record<string, boolean>>({});
-  const [help, setHelp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [back, setBack] = useState(false);
   const [target, setTarget] = useState<number | null>(null);
@@ -372,8 +371,6 @@ export function ReviewTour({
       if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
       if (e.key === "ArrowRight") stepRef.current(1);
       else if (e.key === "ArrowLeft") stepRef.current(-1);
-      else if (e.key === "?") setHelp((h) => !h);
-      else if (e.key === "Escape") setHelp(false);
       else return;
       e.preventDefault();
     };
@@ -424,9 +421,6 @@ export function ReviewTour({
             </button>
           );
         })}
-        <span className="muted railhint">
-          <kbd>←</kbd> <kbd>→</kbd> to move · <kbd>?</kbd> help
-        </span>
       </nav>
 
       <div className="page" ref={pageEl}>
@@ -602,26 +596,6 @@ export function ReviewTour({
         onChanged={onChanged}
         readOnly={readOnly}
       />
-
-      {help && (
-        <div className="palette-bg" onClick={() => setHelp(false)}>
-          <div className="palette help" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
-            <h3>Keyboard</h3>
-            <dl>
-              {KEYS.map(([k, what]) => (
-                <div key={k}>
-                  <dt>
-                    {k.split("  ").map((x) => (
-                      <kbd key={x}>{x}</kbd>
-                    ))}
-                  </dt>
-                  <dd>{what}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
