@@ -545,6 +545,10 @@ ul.repos li {
   border-radius: 2px;
 }
 
+.imark.none {
+  background: var(--raise);
+}
+
 .chip.mfx {
   border-radius: var(--r1);
   background: var(--red);
@@ -845,11 +849,6 @@ button.ghlink:hover {
   font-weight: 800;
 }
 
-.size.grey {
-  background: var(--raise);
-  color: var(--muted);
-}
-
 input.filter {
   width: 100%;
   box-sizing: border-box;
@@ -1131,11 +1130,6 @@ button.primary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.size.ov {
-  background: var(--raise);
-  color: var(--muted);
 }
 
 .railhint {

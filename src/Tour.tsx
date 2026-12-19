@@ -56,7 +56,6 @@ export type Section = {
   changes: ChangeNote[];
   additions: number;
   deletions: number;
-  size: "S" | "M" | "L";
   diagram: string | null;
   no_diagram: string | null;
   diagram_before: string | null;
@@ -108,13 +107,9 @@ function where(a: Finding["anchor"]) {
   return a.start_line ? `${a.file}:${a.start_line}${a.end_line !== a.start_line ? `–${a.end_line}` : ""}` : a.file;
 }
 
-export function SizeChip({ s }: { s: Section }) {
+export function SectionMark({ s }: { s: Section }) {
   const tip = `+${s.additions} −${s.deletions}${s.impact_reason ? ` · ${s.impact_reason}` : ""}`;
-  return (
-    <span className={`size ${s.impact ? `impact-${s.impact}` : "grey"}`} title={tip}>
-      {s.size}
-    </span>
-  );
+  return <i className={`imark ${s.impact ? `impact-${s.impact}` : "none"}`} title={tip} />;
 }
 
 export function SevChip({ f }: { f: Finding }) {
@@ -419,7 +414,7 @@ export function ReviewTour({
               title={title(page)}
               onClick={() => go(page)}
             >
-              {s ? <SizeChip s={s} /> : <span className="size ov" aria-hidden>◎</span>}
+              {s ? <SectionMark s={s} /> : <i className="imark none" aria-hidden />}
               <span className="rtitle">{title(page)}</span>
               {c && (
                 <span className={`rcount${c.must ? " must" : ""}`} title={c.tip} aria-label={c.tip}>
@@ -652,7 +647,7 @@ function SectionPage({
   return (
     <article className="chapter">
       <div className="chead">
-        <SizeChip s={s} />
+        <SectionMark s={s} />
         <h2>{s.title}</h2>
         <button
           className="icon-btn"
