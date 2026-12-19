@@ -6,7 +6,7 @@ import { typing } from "./Inbox";
 import { ago } from "./verdict";
 import { step } from "./board";
 import { launched, type Launch } from "./CreateIssue";
-import { Item, More, ProjectSwitch, Resizer, Sep } from "./ui";
+import { Icon, Item, More, ProjectSwitch, Resizer, Sep } from "./ui";
 import { Hint } from "./Hints";
 
 type Project = { id: number; name: string; account: string; account_available: boolean };
@@ -193,7 +193,7 @@ export function IssuesPage() {
 
 function RepoAction({ r }: { r: TriageRepo }) {
   if (!r.clone) return <span className="muted">Link a clone first (Settings)</span>;
-  return <TriageButton repo={r.name} label="Triage new" />;
+  return <TriageButton repo={r.name} />;
 }
 
 function openTriage(repo: string, issue: number | undefined, note: (s: string) => void) {
@@ -291,13 +291,15 @@ function IssueCard({
   );
 }
 
-function TriageButton({ repo, label }: { repo: string; label: string }) {
+function TriageButton({ repo }: { repo: string }) {
   const [note, setNote] = useState<string | null>(null);
   const open = () => openTriage(repo, undefined, setNote);
   const copy = () => copyTriage(repo, undefined, setNote);
   return (
     <span className="row">
-      <button onClick={open}>{label}</button>
+      <button onClick={open} title="Triage new" aria-label="Triage new">
+        <Icon name="plus" />
+      </button>
       <button onClick={copy}>Copy command</button>
       {note && <span className="muted" role="status">{note}</span>}
     </span>
