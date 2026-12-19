@@ -41,7 +41,7 @@ To run the app you also need `claude`, `gh` and `git`, as in the [README](README
 | Install from source (Linux) | `./install.sh` |
 
 CI (`.github/workflows/ci.yml`) runs the tests on Linux, macOS and Windows and the licence gate
-on every PR, and builds every installer on each push to `main`. The gate fails on a GPL, unknown or otherwise
+on every PR to `main`, and builds every installer on each push to `main`. The gate fails on a GPL, unknown or otherwise
 disallowed licence in a dependency (`deny.toml`, `about.toml`, `scripts/licenses.mjs`).
 
 ## Code layout
