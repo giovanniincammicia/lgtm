@@ -335,7 +335,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                           depth={row.depth}
                           now={now}
                           focused={pr.id === focusedPr?.id}
-                          onFocus={() => setFocused(pr.id)}
                           onReview={onReview}
                           claudeDown={claudeDown}
                           onDeleted={reload}

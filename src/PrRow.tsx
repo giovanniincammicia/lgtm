@@ -61,7 +61,6 @@ export function PrCard({
   depth = 0,
   now,
   focused,
-  onFocus,
   onReview,
   claudeDown,
   onOpen,
@@ -72,7 +71,6 @@ export function PrCard({
   depth?: number;
   now: number;
   focused: boolean;
-  onFocus: () => void;
   onReview?: (pr: Pr, now?: boolean) => void;
   claudeDown?: string | null;
   onOpen?: (pr: Pr) => void;
@@ -113,7 +111,6 @@ export function PrCard({
       style={depth ? { marginLeft: `calc(${depth} * var(--s4))` } : undefined}
       data-pr={pr.id}
       aria-current={focused || undefined}
-      onClick={onFocus}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setWithin(true)}
