@@ -310,6 +310,7 @@ export function ReviewTour({
   useEffect(() => setClosed(false), [review.last_failed]);
   const notice = closed ? null : failedNotice(review.last_failed, review.run.started_at, Date.now());
   const top = useRef<HTMLDivElement>(null);
+  const pageEl = useRef<HTMLDivElement>(null);
   useEffect(() => setTour(review.tour), [review]);
 
   const pages = ["overview", ...review.sections.map((s) => s.id)];
@@ -324,13 +325,13 @@ export function ReviewTour({
     if (page === pages[at]) return;
     if (readOnly) setTour((t) => ({ page, visited: [...new Set([...t.visited, t.page, page])] }));
     else invoke<Tour>("visit", { id: prId, page }).then(setTour, (e) => setError(String(e)));
-    top.current?.scrollIntoView({ block: "start" });
+    pageEl.current?.scrollTo({ top: 0 });
   };
   const paths = files?.map((f) => f.name) ?? [];
   const fileAt = Math.max(0, paths.indexOf(file ?? ""));
   const openFile = (p: string) => {
     setFile(p);
-    top.current?.scrollIntoView({ block: "start" });
+    pageEl.current?.scrollTo({ top: 0 });
   };
   const step = (d: number) =>
     byFile
@@ -440,7 +441,7 @@ export function ReviewTour({
         </span>
       </nav>
 
-      <div className="page">
+      <div className="page" ref={pageEl}>
         <div className="column">
           {error && <p role="alert">{error}</p>}
           {notice && (

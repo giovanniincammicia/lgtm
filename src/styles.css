@@ -925,8 +925,27 @@ button.primary {
 /* Text on amber needs the darker fill (white on --amber is 3.65:1); the square mark keeps --amber. */
 .size.impact-amber { background: var(--amber-ink); }
 
+.workspace {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--nav-h));
+  overflow: hidden;
+}
+
+.workspace > * {
+  flex: none;
+}
+
 .workspace > :not(.ws-head, .tour) {
   margin-inline: 18px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.workspace > :is(.tour, .ws-scroll) {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
 }
 
 .ws-head {
@@ -942,18 +961,15 @@ button.primary {
   position: relative;
   display: grid;
   grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--pane-w);
+  grid-template-rows: minmax(0, 1fr);
   border-top: 1px solid var(--line);
 }
 
 .rail {
-  position: sticky;
-  top: var(--nav-h);
-  align-self: start;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
-  height: calc(100vh - var(--nav-h));
   overflow-y: auto;
   gap: 2px;
   padding: 12px 8px;
@@ -1035,7 +1051,7 @@ button.primary {
   padding: 0 40px;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--nav-h));
+  overflow-y: auto;
 }
 
 .page > .column {
@@ -1449,10 +1465,15 @@ pre.suggest {
     display: none;
   }
 
+  .tour {
+    grid-template-rows: none;
+    overflow-y: auto;
+  }
+
   .rail,
+  .page,
   .fpane {
-    position: static;
-    height: auto;
+    overflow: visible;
     border-left: 0;
     border-right: 0;
   }
@@ -1532,13 +1553,10 @@ pre.suggest {
 }
 
 .fpane {
-  position: sticky;
-  top: var(--nav-h);
-  align-self: start;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: calc(100vh - var(--nav-h));
+  min-height: 0;
   background: var(--pane);
   border-left: 1px solid var(--line);
 }
