@@ -1348,14 +1348,6 @@ ul.reasons li span {
   flex: 1;
 }
 
-.diagram-source {
-  max-height: 20rem;
-  overflow: auto;
-  font-size: var(--t-s);
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
 .diagram.none {
   padding: 1.5rem;
   border: 1px dashed var(--line);
