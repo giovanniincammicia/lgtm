@@ -463,7 +463,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
             </p>
           )}
           {diff && (
-            <>
+            <div className="ws-scroll">
               <div className="ws-bar">
                 <span>
                   {plural(diff.files.length, "file")} · <span className="add">+{diff.additions}</span>{" "}
@@ -487,7 +487,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
               {files.length === 0 && <p className="muted">No changes to show.</p>}
               {/* shortcut: every file renders at once; move to the library's Virtualizer if large diffs jank. */}
               {files.map((f) => renderDiff(f))}
-            </>
+            </div>
           )}
         </>
       )}
