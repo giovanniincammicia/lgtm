@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { failedNotice, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
+import { failedNotice, impactTip, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
 
 const reviewed = (o = {}) => ({
   state: "reviewed",
@@ -86,7 +86,7 @@ test("every chip has an accessible name and a tooltip that say what it is", () =
   const names = (review, o = {}) => verdictLine({ review, ciFailing: false, ...o }).map((c) => [c.name, c.title]);
   assert.deepEqual(names(reviewed({ mustFix: 1 }), { ghState: "Draft", ciFailing: true }), [
     ["On GitHub: Draft", "On GitHub: Draft"],
-    ["High impact", "High impact: Touches every request"],
+    ["High impact", impactTip("red", "Touches every request")],
     ["1 open must-fix Finding", "1 open must-fix Finding"],
     ["CI failing", "CI failing"],
   ]);
@@ -212,4 +212,11 @@ test("failed re-run notice: names how the latest Run ended and how old the shown
 test("a failed re-run has one notice, and no copy calls an Incomplete Run partial (#116)", () => {
   const workspace = readFileSync(new URL("./Workspace.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(workspace, /partial|didn't finish/i);
+});
+
+test("the Impact tip says what the colour means and gives the Review's reason", () => {
+  assert.match(impactTip("red", "Adds a migration"), /^High impact \(red\): .*migration.*\nWhy: Adds a migration$/s);
+  assert.doesNotMatch(impactTip("green"), /Why:/);
+  const chip = verdictLine({ review: reviewed(), ciFailing: false }).find((c) => c.kind === "impact");
+  assert.equal(chip.title, impactTip("red", "Touches every request"));
 });

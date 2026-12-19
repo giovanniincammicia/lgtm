@@ -10,6 +10,7 @@ export type VerdictChip = {
   title: string;
   quiet?: boolean;
   impact?: Impact;
+  reason?: string | null;
 };
 
 export const startsRun = (r: RowReview | null, now = false) => now || (r?.state !== "queued" && r?.state !== "running");
@@ -32,6 +33,15 @@ export function staleText(r: RowReview | null): string | null {
 
 export const IMPACT = { red: "High impact", amber: "Medium impact", green: "Low impact" } as const;
 
+const MEANING = {
+  red: "a DB schema or migration, a public API change, a breaking change, auth, security or payments code, or config that affects deploys",
+  amber: "logic changes in shared code or across more than one module",
+  green: "localized logic, cosmetic changes, tests or docs",
+} as const;
+
+export const impactTip = (impact: Impact, reason?: string | null) =>
+  `${IMPACT[impact]} (${impact}): ${MEANING[impact]}.${reason ? `\nWhy: ${reason}` : ""}`;
+
 const chip = (kind: VerdictChip["kind"], label: string, title = label): VerdictChip => ({ kind, label, name: label, title });
 
 function stateChip(r: RowReview): VerdictChip | null {
@@ -51,8 +61,7 @@ export function verdictLine({ review: r, ciFailing, ghState }: { review: RowRevi
     if (state) chips.push(state);
     const quiet = state?.kind === "stale";
     if (r.impact) {
-      const title = r.impactReason ? `${IMPACT[r.impact]}: ${r.impactReason}` : IMPACT[r.impact];
-      chips.push({ ...chip("impact", IMPACT[r.impact], title), quiet, impact: r.impact });
+      chips.push({ ...chip("impact", IMPACT[r.impact], impactTip(r.impact, r.impactReason)), quiet, impact: r.impact, reason: r.impactReason });
     }
     if (r.mustFix > 0) {
       const name = plural(r.mustFix, "open must-fix Finding");
