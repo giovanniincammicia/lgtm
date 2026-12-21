@@ -22,7 +22,7 @@ type Repo = {
 type PickerRepo = { name: string; project: number | null };
 type CloneProposal = { repo: string; path: string; tracked: boolean };
 
-const CATEGORIES = ["Repositories", "Review", "Assistant", "Integrations", "Doctor", "About"] as const;
+const CATEGORIES = ["Repositories", "Review", "AI", "Integrations", "Doctor", "About"] as const;
 type Category = (typeof CATEGORIES)[number];
 
 export function Settings({ start, newProject }: { start?: Category; newProject?: string[] }) {
@@ -42,7 +42,7 @@ export function Settings({ start, newProject }: { start?: Category; newProject?:
           <Repositories newProject={newProject} />
         ) : cat === "Review" ? (
           <ReviewPane />
-        ) : cat === "Assistant" ? (
+        ) : cat === "AI" ? (
           <AssistantPane />
         ) : cat === "Integrations" ? (
           <IntegrationsPane />
@@ -145,7 +145,7 @@ function ReviewPane() {
 function AssistantPane() {
   return (
     <section>
-      <PaneHead title="Assistant" sub="Chat defaults and the prompts the agent gets." />
+      <PaneHead title="AI" sub="Chat defaults and the prompts the agent gets." />
       <h2 className="sub">Chat</h2>
       <div className="fields">
         <ModelSetting
@@ -555,19 +555,12 @@ function Repositories({ newProject }: { newProject?: string[] }) {
 
   return (
     <section>
-      <PaneHead
-        title="Repositories"
-        sub={
-          accounts?.length ? (
-            <>
-              Repos you track, by project. gh accounts:{" "}
-              {accounts.map((a) => (a.ok ? a.login : `${a.login} (token not working)`)).join(", ")}.
-            </>
-          ) : (
-            "Repos you track, by project. Accounts come from gh."
-          )
-        }
-      >
+      <PaneHead title="Repositories" />
+      <div className="row" style={{ marginBottom: "var(--s4)" }}>
+        <button className="primary" onClick={() => open({ kind: "add", tab: "folder" })}>
+          <Icon name="plus" /> Add repo
+        </button>
+        <span className="grow" />
         <More label="More repository actions">
           <Item onClick={() => open({ kind: "roots" })}>Repos folders…</Item>
           <Item onClick={() => open({ kind: "add", tab: "scan" })}>Find clones now</Item>
@@ -580,10 +573,7 @@ function Repositories({ newProject }: { newProject?: string[] }) {
             Clear cache clones
           </Item>
         </More>
-        <button className="primary" onClick={() => open({ kind: "add", tab: "folder" })}>
-          Add repo
-        </button>
-      </PaneHead>
+      </div>
       {error && <p role="alert">{error}</p>}
       {status && (
         <p role="status" className="muted">
@@ -726,16 +716,10 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
         {r.name}
       </span>
       {r.clone ? (
-        <button
-          type="button"
-          className="clone"
-          title={`${r.clone}\nLinked local clone. Click to copy the path.`}
-          aria-label={`Copy clone path of ${r.name}`}
-          onClick={() => quiet(copyText(r.clone!))}
-        >
+        <span className="clone" title={r.clone}>
           <i className="cdot ok" />
-          <Icon name="folder" />
-        </button>
+          Linked clone
+        </span>
       ) : r.cached ? (
         <span className="clone muted" title="Cache clone in the app's cache folder">
           <i className="cdot" />
@@ -756,6 +740,7 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
         onChange={(on) => quiet(act("set_repo_auto_review", { name: r.name, on }))}
       />
       <More label={`${r.name} actions`}>
+        {r.clone && <Item onClick={() => quiet(copyText(r.clone!))}>Copy path</Item>}
         <Item onClick={onLink}>{r.clone ? "Change clone folder…" : "Link a local clone…"}</Item>
         <Sub
           label="Move to project"
