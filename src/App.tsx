@@ -8,7 +8,7 @@ import { GhBlock, Setup } from "./Setup";
 import { HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
 import { REVIEW_KEYS } from "./Tour";
-import { Icon, KeysHelp, TopSlot } from "./ui";
+import { Icon, KeysHelp, Tip, TopSlot } from "./ui";
 
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
   .catch(() => false)
@@ -17,16 +17,6 @@ const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch
   );
 
 type Page = "inbox" | "issues" | "settings" | "how";
-type NavMode = "full" | "icons" | "hidden";
-
-function storedNav(): NavMode {
-  try {
-    const v = localStorage.getItem("nav");
-    return v === "icons" || v === "hidden" ? v : "full";
-  } catch {
-    return "full";
-  }
-}
 
 export function App() {
   const [page, setPage] = useState<Page>("inbox");
@@ -36,13 +26,6 @@ export function App() {
   const [settingsAt, setSettingsAt] = useState<{ category?: string; newProject?: string[]; n: number }>({ n: 0 });
   const [shown, setShown] = useState<"wait" | "setup" | "blocked" | "app">("wait");
   const [help, setHelp] = useState(false);
-  const [nav, setNavState] = useState<NavMode>(storedNav);
-  const setNav = (m: NavMode) => {
-    setNavState(m);
-    try {
-      localStorage.setItem("nav", m);
-    } catch {}
-  };
 
   useEffect(() => {
     gate.then(setShown);
@@ -99,59 +82,40 @@ export function App() {
     );
 
   const tab = (p: Page, icon: Parameters<typeof Icon>[0]["name"], label: string) => (
-    <button
-      className="navitem"
-      title={nav === "icons" ? label : undefined}
-      aria-label={label}
-      aria-current={page === p && !open ? "page" : undefined}
-      onClick={() => {
-        setOpen(null);
-        setPage(p);
-        setSettingsAt((s) => ({ ...s, newProject: undefined }));
-      }}
-    >
-      <Icon name={icon} />
-      {nav === "full" && <span>{label}</span>}
-    </button>
+    <Tip text={label} side="right">
+      <button
+        className="navitem"
+        aria-label={label}
+        aria-current={page === p && !open ? "page" : undefined}
+        onClick={() => {
+          setOpen(null);
+          setPage(p);
+          setSettingsAt((s) => ({ ...s, newProject: undefined }));
+        }}
+      >
+        <Icon name={icon} />
+      </button>
+    </Tip>
   );
 
   return (
     <TopSlot.Provider value={slot}>
       <div className="shell">
-        {nav !== "hidden" && (
-          <nav className="sidenav" aria-label="App">
-            {tab("inbox", "inbox", "Inbox")}
-            {tab("issues", "issues", "Issues")}
-            {tab("settings", "settings", "Settings")}
-            {tab("how", "help", "How lgtm works")}
-            <button
-              className="navitem navfold"
-              title={nav === "full" ? "Icons only" : "Show labels"}
-              aria-label={nav === "full" ? "Icons only" : "Show labels"}
-              onClick={() => setNav(nav === "full" ? "icons" : "full")}
-            >
-              <Icon name="panel" />
-            </button>
-          </nav>
-        )}
+        <nav className="sidenav" aria-label="App">
+          {tab("inbox", "inbox", "Inbox")}
+          {tab("issues", "issues", "Issues")}
+          {tab("settings", "settings", "Settings")}
+          {tab("how", "help", "How lgtm works")}
+        </nav>
         <div className="shell-main">
           <header className="topbar">
-            <button
-              className="icon-btn"
-              title={nav === "hidden" ? "Show navigation" : "Hide navigation"}
-              aria-label={nav === "hidden" ? "Show navigation" : "Hide navigation"}
-              aria-expanded={nav !== "hidden"}
-              onClick={() => setNav(nav === "hidden" ? "full" : "hidden")}
-            >
-              <Icon name="menu" />
-            </button>
             <h1>lgtm</h1>
             <div ref={setSlot} className="topbar-slot" />
             {open ? <KeysHelp key="review" keys={REVIEW_KEYS} hotkey /> : page === "inbox" && <KeysHelp key="inbox" keys={INBOX_KEYS} />}
           </header>
           <main className="full">
             {open ? (
-              <Workspace key={open.id} pr={open} onBack={() => setOpen(null)} onOpen={setOpen} />
+              <Workspace key={open.id} pr={open} onOpen={setOpen} />
             ) : page === "inbox" ? (
               <InboxPage onOpen={setOpen} />
             ) : page === "issues" ? (
