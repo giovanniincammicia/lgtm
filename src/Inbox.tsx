@@ -404,7 +404,7 @@ function Palette({
   return (
     <div className="palette-bg" onClick={onClose}>
       <div
-        className="palette"
+        className="palette jump"
         role="dialog"
         aria-label="Jump to a PR"
         onClick={(e) => e.stopPropagation()}
@@ -439,15 +439,13 @@ function Palette({
               onMouseEnter={() => setIndex(i)}
               onClick={() => onPick(h.project.id, h.pr)}
             >
-              <span className="pr-title">
-                {h.pr.title} <span className="muted">#{h.pr.number}</span>
-              </span>
-              <span className="muted">
-                {h.pr.repository.nameWithOwner} · {h.project.name}
-              </span>
+              <span className="ell">{h.pr.title}</span>
+              <span className="muted">#{h.pr.number}</span>
+              <span className="muted mono ell">{h.pr.repository.nameWithOwner}</span>
+              <span className="muted ell">{h.project.name}</span>
             </li>
           ))}
-          {hits.length === 0 && <li className="muted">No PRs match.</li>}
+          {hits.length === 0 && <li className="muted none">No PRs match.</li>}
         </ul>
       </div>
     </div>

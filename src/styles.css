@@ -875,6 +875,10 @@ kbd {
   overflow: hidden;
 }
 
+.palette.jump {
+  width: min(64rem, calc(100vw - 2rem));
+}
+
 .palette input {
   width: 100%;
   box-sizing: border-box;
@@ -889,17 +893,22 @@ kbd {
 
 .palette ul {
   margin: 0;
-  max-height: 50vh;
+  max-height: 60vh;
   overflow: auto;
 }
 
 .palette li {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem minmax(0, 16rem) minmax(0, 10rem);
+  align-items: baseline;
   gap: 1rem;
   padding: 0.4rem 1rem;
   border: 0;
   cursor: pointer;
+}
+
+.palette li.none {
+  display: block;
 }
 
 .palette li[aria-selected="true"] {
