@@ -158,7 +158,7 @@ export function PrCard({
             {review}
           </Item>
           <Item onClick={() => openUrl(pr.url)}>Open on GitHub</Item>
-          <Item onClick={copyLink}>Copy link</Item>
+          <Item onClick={copyLink}>Copy PR link</Item>
           <Item onClick={() => openUrl(repoUrl(pr))}>Open the repo on GitHub</Item>
           {r?.state === "reviewed" && (
             <>
