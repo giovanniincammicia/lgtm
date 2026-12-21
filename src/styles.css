@@ -237,6 +237,20 @@ nav {
   margin-left: var(--s3);
 }
 
+.topbar-tools {
+  display: flex;
+}
+
+.topbar .refresh.busy svg {
+  animation: spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar .refresh.busy svg {
+    animation-duration: 3s;
+  }
+}
+
 .shell {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

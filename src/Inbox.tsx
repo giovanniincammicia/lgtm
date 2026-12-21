@@ -4,7 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import { matches, PrCard, type Pr } from "./PrRow";
 import { ago, startsRun } from "./verdict";
 import { CHIPS, LANES, step, type Status } from "./board";
-import { ProjectSwitch } from "./ui";
+import { ProjectSwitch, TopRefresh } from "./ui";
+import { due, FRESH, recall, remember } from "./cache";
 import { RepoSetupNotice } from "./RepoSetup";
 import { UpdateNotice } from "./Update";
 import { FirstProjectNotice, Hint } from "./Hints";
@@ -53,9 +54,9 @@ export function typing(target: EventTarget | null): boolean {
 }
 
 export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
-  const [inbox, setInbox] = useState<Inbox | null>(null);
+  const [inbox, setInbox] = useState<Inbox | null>(() => recall<Inbox>("inbox")?.value ?? null);
   const [selected, setSelected] = useState<number | null | undefined>(
-    undefined,
+    () => recall<Inbox>("inbox")?.value.selected,
   );
   const [polling, setPolling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
 
   const show = useCallback((i: Inbox) => {
     setInbox(i);
+    remember("inbox", i);
     setSelected((s) => (s === undefined ? i.selected : s));
   }, []);
 
@@ -118,23 +120,38 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     };
   }, [reload]);
 
+  const refreshIfDue = useCallback(
+    (i: Inbox | null) => {
+      if (due(i?.polled_at ? Date.parse(i.polled_at) : undefined, FRESH.inbox)) refresh();
+    },
+    [refresh],
+  );
+
   useEffect(() => {
-    invoke<Inbox>("inbox")
-      .then(show, (e) => setError(String(e)))
-      .finally(refresh);
-  }, [show, refresh]);
+    invoke<Inbox>("inbox").then(
+      (i) => {
+        show(i);
+        refreshIfDue(i);
+      },
+      (e) => {
+        setError(String(e));
+        refresh();
+      },
+    );
+  }, [show, refresh, refreshIfDue]);
 
   const pollMinutes = inbox?.poll_minutes ?? 2;
   useEffect(() => {
     const poll = setInterval(refresh, pollMinutes * 60000);
     const tick = setInterval(() => setNow(Date.now()), 30000);
-    window.addEventListener("focus", refresh);
+    const onFocus = () => refreshIfDue(recall<Inbox>("inbox")?.value ?? null);
+    window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(poll);
       clearInterval(tick);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [refresh, pollMinutes]);
+  }, [refresh, refreshIfDue, pollMinutes]);
 
   const select = useCallback((id: number | null) => {
     setSelected(id);
@@ -276,21 +293,12 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
           Your open PRs on every gh account. To review needs you, Mine are yours, Waiting on others you have already reviewed. Open one to see
           its Review.
         </Hint>
-        <header>
-          {!current && <h2>Inbox</h2>}
-          <span className="muted" role="status">
-            {polling
-              ? "Updating…"
-              : inbox?.polled_at
-                ? `updated ${ago(inbox.polled_at, now)}`
-                : "not polled yet"}
-          </span>
-          <button className="icon" onClick={refresh} disabled={polling} title="Refresh (r)" aria-label="Refresh">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-              <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </header>
+        <TopRefresh busy={polling} onClick={refresh} title={`Refresh (r) · ${inbox?.polled_at ? `updated ${ago(inbox.polled_at, now)}` : "not polled yet"}`} />
+        {!current && (
+          <header>
+            <h2>Inbox</h2>
+          </header>
+        )}
         <input
           ref={filterBox}
           type="search"

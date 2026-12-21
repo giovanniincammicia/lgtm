@@ -8,7 +8,7 @@ import { GhBlock, Setup } from "./Setup";
 import { HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
 import { REVIEW_KEYS } from "./Tour";
-import { Icon, KeysHelp, Tip, TopSlot } from "./ui";
+import { Icon, KeysHelp, Tip, TopSlot, TopTools } from "./ui";
 
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
   .catch(() => false)
@@ -22,6 +22,7 @@ export function App() {
   const [page, setPage] = useState<Page>("inbox");
   const [open, setOpen] = useState<OpenPr | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [tools, setTools] = useState<HTMLElement | null>(null);
   // `n` remounts Settings when a link asks again.
   const [settingsAt, setSettingsAt] = useState<{ category?: string; newProject?: string[]; n: number }>({ n: 0 });
   const [shown, setShown] = useState<"wait" | "setup" | "blocked" | "app">("wait");
@@ -100,45 +101,48 @@ export function App() {
 
   return (
     <TopSlot.Provider value={slot}>
-      <div className="shell">
-        <nav className="sidenav" aria-label="App">
-          {tab("inbox", "inbox", "Inbox")}
-          {tab("issues", "issues", "Issues")}
-          {tab("settings", "settings", "Settings")}
-          {tab("how", "help", "How lgtm works")}
-        </nav>
-        <div className="shell-main">
-          <header className="topbar">
-            <h1>lgtm</h1>
-            <div ref={setSlot} className="topbar-slot" />
-            {open ? <KeysHelp key="review" keys={REVIEW_KEYS} hotkey /> : page === "inbox" && <KeysHelp key="inbox" keys={INBOX_KEYS} />}
-          </header>
-          <main className="full">
-            {open ? (
-              <Workspace key={open.id} pr={open} onOpen={setOpen} />
-            ) : page === "inbox" ? (
-              <InboxPage onOpen={setOpen} />
-            ) : page === "issues" ? (
-              <IssuesPage />
-            ) : page === "how" ? (
-              <HowItWorks onDone={() => setPage("inbox")} />
-            ) : (
-              <Settings key={settingsAt.n} start={settingsAt.category as Parameters<typeof Settings>[0]["start"]} newProject={settingsAt.newProject} />
-            )}
-            <dialog ref={quitDialog} className="post" aria-label="Quit while busy">
-              <p>A review or a chat reply is in progress. Quit anyway? A running review is marked interrupted.</p>
-              <div className="factions">
-                <button className="primary" onClick={() => invoke("quit")}>
-                  Quit
-                </button>
-                <button autoFocus onClick={() => quitDialog.current?.close()}>
-                  Keep working
-                </button>
-              </div>
-            </dialog>
-          </main>
+      <TopTools.Provider value={tools}>
+        <div className="shell">
+          <nav className="sidenav" aria-label="App">
+            {tab("inbox", "inbox", "Inbox")}
+            {tab("issues", "issues", "Issues")}
+            {tab("settings", "settings", "Settings")}
+            {tab("how", "help", "How lgtm works")}
+          </nav>
+          <div className="shell-main">
+            <header className="topbar">
+              <h1>lgtm</h1>
+              <div ref={setSlot} className="topbar-slot" />
+              <div ref={setTools} className="topbar-tools" />
+              {open ? <KeysHelp key="review" keys={REVIEW_KEYS} hotkey /> : page === "inbox" && <KeysHelp key="inbox" keys={INBOX_KEYS} />}
+            </header>
+            <main className="full">
+              {open ? (
+                <Workspace key={open.id} pr={open} onOpen={setOpen} />
+              ) : page === "inbox" ? (
+                <InboxPage onOpen={setOpen} />
+              ) : page === "issues" ? (
+                <IssuesPage />
+              ) : page === "how" ? (
+                <HowItWorks onDone={() => setPage("inbox")} />
+              ) : (
+                <Settings key={settingsAt.n} start={settingsAt.category as Parameters<typeof Settings>[0]["start"]} newProject={settingsAt.newProject} />
+              )}
+              <dialog ref={quitDialog} className="post" aria-label="Quit while busy">
+                <p>A review or a chat reply is in progress. Quit anyway? A running review is marked interrupted.</p>
+                <div className="factions">
+                  <button className="primary" onClick={() => invoke("quit")}>
+                    Quit
+                  </button>
+                  <button autoFocus onClick={() => quitDialog.current?.close()}>
+                    Keep working
+                  </button>
+                </div>
+              </dialog>
+            </main>
+          </div>
         </div>
-      </div>
+      </TopTools.Provider>
     </TopSlot.Provider>
   );
 }
