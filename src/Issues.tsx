@@ -6,7 +6,8 @@ import { typing } from "./Inbox";
 import { ago } from "./verdict";
 import { laneShown, step } from "./board";
 import { launched, type Launch } from "./CreateIssue";
-import { Icon, Item, More, ProjectSwitch, Resizer, Sep } from "./ui";
+import { Icon, Item, More, ProjectSwitch, Resizer, Sep, TopRefresh } from "./ui";
+import { due, FRESH, recall, remember } from "./cache";
 import { Hint } from "./Hints";
 
 type Project = { id: number; name: string; account: string; account_available: boolean };
@@ -15,8 +16,8 @@ export type TriageRepo = { name: string; clone: string | null; labels: string[] 
 type IssuesView = { repos: TriageRepo[]; lanes: { title: string; label: string | null; issues: TriageIssue[] }[] };
 
 export function IssuesPage() {
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [project, setProject] = useState<number | null>(null);
+  const [projects, setProjects] = useState<Project[] | null>(() => recall<Project[]>("projects")?.value ?? null);
+  const [project, setProject] = useState<number | null>(() => recall<Project[]>("projects")?.value[0]?.id ?? null);
   const [view, setView] = useState<IssuesView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +30,7 @@ export function IssuesPage() {
     invoke<Project[]>("projects").then(
       (p) => {
         setProjects(p);
+        remember("projects", p);
         setProject((cur) => cur ?? p[0]?.id ?? null);
       },
       (e) => setError(String(e)),
@@ -46,6 +48,7 @@ export function IssuesPage() {
           (v) => {
             if (!mine()) return;
             setView(v);
+            remember(`issues:${project}`, v);
             setError(null);
             setNow(Date.now());
           },
@@ -61,10 +64,11 @@ export function IssuesPage() {
   );
 
   useEffect(() => {
-    setView(null);
+    const loadIfDue = () => due(recall(`issues:${project}`)?.at, FRESH.issues) && load();
+    setView(recall<IssuesView>(`issues:${project}`)?.value ?? null);
     setRepo(null);
-    load();
-    const onFocus = () => load();
+    loadIfDue();
+    const onFocus = loadIfDue;
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [load]);
@@ -142,12 +146,7 @@ export function IssuesPage() {
         <header>
           <h2 id="issues-title">{picked ? picked.name : current ? `${current.name} Issues` : "Issues"}</h2>
           {target && <RepoAction r={target} />}
-          <span className="muted" role="status">
-            {loading ? "Updating…" : null}
-          </span>
-          <button onClick={() => load()} disabled={loading || project === null} title="Refresh (r)">
-            Refresh
-          </button>
+          {project !== null && <TopRefresh busy={loading} onClick={load} title="Refresh (r)" />}
         </header>
         {error && <p role="alert">{error}</p>}
         <Hint name="issues">

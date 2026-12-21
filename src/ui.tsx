@@ -168,6 +168,18 @@ export function Field({ label, hint, note, htmlFor, children }: { label: string;
 }
 
 export const TopSlot = createContext<HTMLElement | null>(null);
+export const TopTools = createContext<HTMLElement | null>(null);
+
+export function TopRefresh({ busy, onClick, title }: { busy: boolean; onClick: () => void; title: string }) {
+  const tools = useContext(TopTools);
+  if (!tools) return null;
+  return createPortal(
+    <button className={busy ? "icon-btn refresh busy" : "icon-btn refresh"} onClick={onClick} title={busy ? "Updating…" : title} aria-label={busy ? "Updating" : "Refresh"} aria-busy={busy}>
+      <Icon name="refresh" />
+    </button>,
+    tools,
+  );
+}
 
 export function ProjectSwitch<V>(props: { title?: string; value: V; options: { value: V; label: string; count?: number }[]; onPick: (v: V) => void }) {
   const slot = useContext(TopSlot);
@@ -283,6 +295,7 @@ const ICONS = {
   check: <path d="M3 8.5l3.2 3.2L13 4.5" />,
   keyboard: <path d="M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6" />,
   filter: <path d="M2 3h12L9.5 8.5V13l-3-1.5V8.5z" />,
+  refresh: <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />,
 };
 
 export function Icon({ name }: { name: keyof typeof ICONS }) {
