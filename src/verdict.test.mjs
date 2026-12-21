@@ -215,7 +215,8 @@ test("a failed re-run has one notice, and no copy calls an Incomplete Run partia
 });
 
 test("the Impact tip says what the colour means and gives the Review's reason", () => {
-  assert.match(impactTip("red", "Adds a migration"), /^High impact \(red\): .*migration.*\nWhy: Adds a migration$/s);
+  assert.match(impactTip("red", "Adds a migration"), /^High impact: .*migration.*\nWhy: Adds a migration$/s);
+  assert.doesNotMatch(impactTip("amber"), /amber/);
   assert.doesNotMatch(impactTip("green"), /Why:/);
   const chip = verdictLine({ review: reviewed(), ciFailing: false }).find((c) => c.kind === "impact");
   assert.equal(chip.title, impactTip("red", "Touches every request"));

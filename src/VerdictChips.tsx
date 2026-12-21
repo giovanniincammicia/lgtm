@@ -1,3 +1,4 @@
+import { Tip } from "./ui";
 import { IMPACT, impactTip, type Impact, type VerdictChip } from "./verdict";
 
 export function GhMark() {
@@ -54,13 +55,14 @@ export function VerdictChipView({ c }: { c: VerdictChip }) {
 }
 
 export function ImpactChip({ impact, reason, quiet }: { impact: Impact; reason?: string | null; quiet?: boolean }) {
-  const tip = impactTip(impact, reason);
   return (
-    <span className={quiet ? "chip ichip quiet" : "chip ichip"} role="img" aria-label={tip} title={tip} tabIndex={0}>
-      <i className={`imark impact-${impact}`} aria-hidden />
-      <span className="ell" aria-hidden>
-        {IMPACT[impact]}
+    <Tip text={impactTip(impact, reason)}>
+      <span className={quiet ? "chip ichip quiet" : "chip ichip"} role="img" aria-label={IMPACT[impact]} tabIndex={0}>
+        <i className={`imark impact-${impact}`} aria-hidden />
+        <span className="ell" aria-hidden>
+          {IMPACT[impact]}
+        </span>
       </span>
-    </span>
+    </Tip>
   );
 }
