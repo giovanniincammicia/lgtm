@@ -6,10 +6,11 @@ type IssueDraft = { id: number; finding: number; account: string; repo: string; 
 export type IssueBadge = { number: number; id: string; url: string };
 export type CreatedIssue = { issue: IssueBadge; triage: { Ok: Launch } | { Err: string } | null };
 
-export type Launch = { via: "desktop" | "terminal" | "copy"; command: string };
+export type Launch = { via: "desktop" | "terminal" | "orca" | "copy"; command: string };
 
 export function launched(l: Launch): Promise<string> {
   if (l.via === "desktop") return Promise.resolve("opened in the desktop app.");
+  if (l.via === "orca") return Promise.resolve("opened in Orca.");
   if (l.via === "terminal") return Promise.resolve("opened in a terminal.");
   return navigator.clipboard.writeText(l.command).then(
     () => "couldn't open here. Command copied: paste it in a terminal.",

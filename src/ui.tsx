@@ -280,6 +280,7 @@ const ICONS = {
   diff: <path d="M4.5 2v5M2 4.5h5M9 11.5h5M10 2.5l-4 11" />,
   folder: <path d="M2 4.5h4l1.5 1.5H14v6.5H2z" />,
   plus: <path d="M8 3v10M3 8h10" />,
+  check: <path d="M3 8.5l3.2 3.2L13 4.5" />,
   keyboard: <path d="M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6" />,
   filter: <path d="M2 3h12L9.5 8.5V13l-3-1.5V8.5z" />,
 };

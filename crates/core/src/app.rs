@@ -37,7 +37,7 @@ use crate::{
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Launch {
-    /// "desktop", "terminal", or "copy" (nothing opened: the user runs `command`)
+    /// "desktop", "terminal", "orca", or "copy" (nothing opened: the user runs `command`)
     pub via: &'static str,
     pub command: String,
 }
@@ -648,7 +648,13 @@ impl App {
         let clone = self.triage_clone(repo)?;
         let prompt = self.triage_prompt(repo, issue)?;
         let command = launch::copy_command(&prompt, &clone);
-        if launch::DESKTOP_FOLDER_LINK && self.triage_target()? == "desktop" {
+        let target = self.triage_target()?;
+        if target == "orca" {
+            match self.open_checked(vec![launch::orca(&prompt, &clone)]) {
+                Ok(()) => return Ok(Launch { via: "orca", command }),
+                Err(e) => self.log.write(&format!("orca launch failed, using the terminal: {e}")),
+            }
+        } else if launch::DESKTOP_FOLDER_LINK && target == "desktop" {
             match self.open_checked(launch::desktop(&prompt, &clone)) {
                 Ok(()) => return Ok(Launch { via: "desktop", command }),
                 Err(e) => self.log.write(&format!("desktop link failed, using the terminal: {e}")),
@@ -682,7 +688,7 @@ impl App {
     }
 
     pub fn set_triage_target(&self, target: &str) -> Result<(), String> {
-        if !matches!(target, "desktop" | "terminal") {
+        if !matches!(target, "desktop" | "terminal" | "orca") {
             return Err(format!("unknown triage launch target \"{target}\""));
         }
         self.set_setting("triage_target", target)

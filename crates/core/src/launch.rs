@@ -32,6 +32,17 @@ pub fn terminal(prompt: &str, clone: &Path) -> Command {
     own_session(cmd)
 }
 
+/// Orca's CLI is `orca-ide` on Linux (`orca` is the screen reader there); the name on macOS and
+/// Windows is an assumption. It only works for a clone that is an Orca workspace: else it exits non-zero.
+pub fn orca(prompt: &str, clone: &Path) -> Command {
+    let mut cmd = Command::new(if cfg!(target_os = "linux") { "orca-ide" } else { "orca" });
+    cmd.args(["agent", "launch", "--agent", "claude", "--focus", "--worktree"])
+        .arg(format!("path:{}", clone.display()))
+        .arg("--prompt")
+        .arg(prompt);
+    own_session(cmd)
+}
+
 pub fn copy_command(prompt: &str, clone: &Path) -> String {
     let sh = Shell::HOST;
     sh.cd_then(clone, &sh.claude(prompt))
@@ -135,6 +146,14 @@ mod tests {
 
     use super::Shell;
     use std::path::Path;
+
+    #[test]
+    fn orca_launches_claude_with_the_prompt_in_the_clone() {
+        let cmd = super::orca("Triage #1", Path::new("/a b"));
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args[..5], ["agent", "launch", "--agent", "claude", "--focus"]);
+        assert_eq!(args[5..], ["--worktree", "path:/a b", "--prompt", "Triage #1"]);
+    }
 
     const NASTY: &str = "it's $HOME \"q\" ‘x’ `a` b";
 
