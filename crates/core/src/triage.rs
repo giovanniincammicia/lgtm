@@ -10,6 +10,18 @@ pub fn default_lanes() -> Vec<String> {
     vec!["bug".into(), "enhancement".into()]
 }
 
+/// The roles of docs/agents/triage-labels.md, in board order.
+const TRIAGE_ROLES: [&str; 5] = ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "wontfix"];
+
+/// The triage labels among `known` (spelled as the repo has them); the defaults when it has none.
+pub fn lanes_from_labels(known: &[String]) -> Vec<String> {
+    let found: Vec<String> = TRIAGE_ROLES
+        .iter()
+        .filter_map(|r| known.iter().find(|k| k.eq_ignore_ascii_case(r)).cloned())
+        .collect();
+    if found.is_empty() { default_lanes() } else { found }
+}
+
 pub fn validate(lanes: Vec<String>) -> Result<Vec<String>, String> {
     let lanes: Vec<String> = lanes.iter().map(|l| l.trim().to_owned()).collect();
     for (i, l) in lanes.iter().enumerate() {

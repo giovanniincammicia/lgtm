@@ -73,7 +73,7 @@ A change to a Review suggested from a Thread (edit a Finding, add one, or sugges
 _Avoid_: Suggestion, edit, patch
 
 **Lane**:
-A column of the Issues board, defined by one GitHub label and titled by it; an open Issue sits in the leftmost Lane whose label it carries. The first Lane, Triage, has no label and takes every open Issue no other Lane claims. The Lane list is global, and a Project may override it.
+A column of the Issues board, defined by one GitHub label and titled by it; an open Issue sits in the leftmost Lane whose label it carries. The first Lane, Triage, has no label and takes every open Issue no other Lane claims. The Lane list is global, and a Project may override it. Until a list is chosen, the Lanes are the triage labels (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix) the repos have, or bug and enhancement when they have none.
 _Avoid_: Column, bucket, role
 
 **Untriaged**:

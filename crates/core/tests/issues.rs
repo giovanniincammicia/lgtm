@@ -179,3 +179,24 @@ fn a_repos_labels_are_fetched_again_only_after_a_day() {
     app.poll_inbox().unwrap();
     assert_eq!(label_calls(), 4);
 }
+
+#[test]
+fn without_chosen_lanes_the_triage_labels_a_repo_has_become_the_lanes() {
+    let h = Harness::new();
+    let (app, work) = project(&h, &["acme/web"]);
+    h.gh_fixture("search", "GH_TOKEN=gho_alice api graphql", &page(&[issue(1, "acme/web", &["ready-for-agent"])]));
+    h.gh_fixture("labels-web", "repos/acme/web/labels", "bug\nready-for-human\nReady-For-Agent\nneeds-triage\nwontfix\n");
+
+    assert_eq!(lanes(&app.issues(work).unwrap()).len(), 3, "bug and enhancement until the labels are known");
+    app.poll_inbox().unwrap();
+
+    let view = app.issues(work).unwrap();
+    assert_eq!(
+        lanes(&view),
+        [lane("Triage", &[]), lane("needs-triage", &[]), lane("Ready-For-Agent", &[1]), lane("ready-for-human", &[]), lane("wontfix", &[])]
+    );
+    assert_eq!(app.lanes(None).unwrap().unwrap()[0], "needs-triage", "the Settings list shows them too");
+
+    app.set_lanes(None, Some(vec!["bug".into()])).unwrap();
+    assert_eq!(lanes(&app.issues(work).unwrap()), [lane("Triage", &[1]), lane("bug", &[])], "a chosen list wins");
+}

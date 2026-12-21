@@ -595,7 +595,7 @@ impl App {
             Some(id) => self.store.lock().unwrap().project_lanes(id)?,
             None => match self.setting("lanes")? {
                 Some(j) => Some(j),
-                None => return Ok(Some(triage::default_lanes())),
+                None => return Ok(Some(triage::lanes_from_labels(&self.repo_labels(None)?))),
             },
         };
         json.map(|j| serde_json::from_str(&j).map_err(|e| format!("stored Lanes: {e}"))).transpose()
@@ -618,6 +618,7 @@ impl App {
         };
         Ok(match own {
             Some(l) => l,
+            None if project.is_some() && self.setting("lanes")?.is_none() => triage::lanes_from_labels(&self.repo_labels(project)?),
             None => self.lanes(None)?.unwrap_or_default(),
         })
     }
