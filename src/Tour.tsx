@@ -5,12 +5,12 @@ import { Diagram } from "./Diagram";
 import { Md } from "./Markdown";
 import { FindingsPane } from "./Findings";
 import { AskContext } from "./Chat";
-import { Icon, Resizer } from "./ui";
+import { Icon, Resizer, Tip } from "./ui";
 import { FileTree } from "./FileTree";
 import { rows } from "./tree";
 import { ImpactChip } from "./VerdictChips";
 import { launched, type Launch } from "./CreateIssue";
-import { failedNotice, impactTip, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
+import { IMPACT, failedNotice, impactTip, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
 
 export type ChangeNote = {
   id: string;
@@ -108,9 +108,12 @@ function where(a: Finding["anchor"]) {
 }
 
 export function SectionMark({ s }: { s: Section }) {
-  const counts = `+${s.additions} −${s.deletions}`;
-  const tip = s.impact ? `${impactTip(s.impact, s.impact_reason)}\n${counts}` : counts;
-  return <i className={`imark ${s.impact ? `impact-${s.impact}` : "none"}`} title={tip} />;
+  if (!s.impact) return <i className="imark none" aria-hidden />;
+  return (
+    <Tip text={impactTip(s.impact, s.impact_reason)}>
+      <i className={`imark impact-${s.impact}`} role="img" aria-label={IMPACT[s.impact]} />
+    </Tip>
+  );
 }
 
 export function SevChip({ f }: { f: Finding }) {

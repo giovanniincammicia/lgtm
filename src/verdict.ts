@@ -40,7 +40,7 @@ const MEANING = {
 } as const;
 
 export const impactTip = (impact: Impact, reason?: string | null) =>
-  `${IMPACT[impact]} (${impact}): ${MEANING[impact]}.${reason ? `\nWhy: ${reason}` : ""}`;
+  `${IMPACT[impact]}: ${MEANING[impact]}.${reason ? `\nWhy: ${reason}` : ""}`;
 
 const chip = (kind: VerdictChip["kind"], label: string, title = label): VerdictChip => ({ kind, label, name: label, title });
 
