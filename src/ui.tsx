@@ -1,9 +1,33 @@
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Menu } from "@base-ui/react/menu";
 import { Dialog } from "@base-ui/react/dialog";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
+import { Tooltip } from "@base-ui/react/tooltip";
+
+// Base UI links no description, so the text also sits in a hidden span the trigger points at.
+export function Tip({ text, side = "top", children }: { text: string; side?: "top" | "right" | "bottom"; children: ReactElement<{ "aria-label"?: string }> }) {
+  const id = useId();
+  const describe = children.props["aria-label"] !== text;
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger delay={0} render={children} aria-describedby={describe ? id : undefined} />
+      {describe && (
+        <span id={id} className="sr-only">
+          {text}
+        </span>
+      )}
+      <Tooltip.Portal>
+        <Tooltip.Positioner className="tip-pos" side={side} sideOffset={6}>
+          <Tooltip.Popup className="tip" aria-hidden>
+            {text}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
 
 export function More({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -253,12 +277,10 @@ const ICONS = {
       <path d="M6.3 6.3a1.8 1.8 0 1 1 2.5 1.6c-.5.3-.8.7-.8 1.3M8 11.3v.01" />
     </>
   ),
-  panel: <path d="M2.5 3h11v10h-11zM6.5 3v10" />,
   diff: <path d="M4.5 2v5M2 4.5h5M9 11.5h5M10 2.5l-4 11" />,
   folder: <path d="M2 4.5h4l1.5 1.5H14v6.5H2z" />,
   plus: <path d="M8 3v10M3 8h10" />,
   keyboard: <path d="M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6" />,
-  menu: <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />,
   filter: <path d="M2 3h12L9.5 8.5V13l-3-1.5V8.5z" />,
 };
 

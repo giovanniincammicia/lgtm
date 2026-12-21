@@ -259,8 +259,19 @@ nav {
   flex: none;
 }
 
-.navfold {
-  margin-top: auto;
+.tip-pos {
+  z-index: 60;
+}
+
+.tip {
+  max-width: 22rem;
+  padding: var(--s1) var(--s2);
+  background: var(--fg);
+  color: var(--bg);
+  border-radius: var(--r1);
+  box-shadow: var(--shadow);
+  font-size: var(--t-s);
+  white-space: pre-line;
 }
 
 .chead .icon-btn,

@@ -80,7 +80,7 @@ export function DeleteReview({ prId, onDeleted }: { prId: string; onDeleted?: ()
   );
 }
 
-export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => void; onOpen: (pr: OpenPr) => void }) {
+export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => void }) {
   const [diff, setDiff] = useState<PrDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null | undefined>(undefined);
@@ -334,9 +334,6 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
   return (
     <div className="workspace">
       <header className="ws-head">
-        <button className="linkbtn" onClick={onBack}>
-          ← Inbox
-        </button>
         <StackNav prId={pr.id} onOpen={onOpen} />
         <div className="titleline">
           <h2>
