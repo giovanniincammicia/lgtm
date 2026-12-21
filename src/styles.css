@@ -263,12 +263,14 @@ nav {
   margin-top: auto;
 }
 
-.chead .icon-btn {
+.chead .icon-btn,
+.fpane .tabs .icon-btn {
   display: flex;
   padding: 6px;
 }
 
-.chead .icon-btn[aria-expanded="true"] {
+.chead .icon-btn[aria-expanded="true"],
+.fpane .tabs .icon-btn[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -540,8 +542,8 @@ ul.repos li {
 
 .imark {
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
   border-radius: 2px;
 }
 
@@ -1656,13 +1658,6 @@ pre.suggest {
   flex-wrap: wrap;
   gap: 6px;
   padding-bottom: 0.5rem;
-}
-
-.fbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--t-s);
 }
 
 .fscroll details summary {

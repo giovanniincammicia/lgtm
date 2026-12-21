@@ -95,7 +95,7 @@ export function AskButton({ kind, item, className }: { kind: string; item: strin
   const { ask } = useContext(AskContext);
   return ask ? (
     <button className={className} onClick={() => ask(kind, item)}>
-      Ask
+      Ask AI
     </button>
   ) : null;
 }

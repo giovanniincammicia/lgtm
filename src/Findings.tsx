@@ -5,6 +5,7 @@ import { CommentPreview, PostButton, copyMarkdown } from "./Post";
 import { CreateIssueButton, launched } from "./CreateIssue";
 import { AskContext, ChatPane } from "./Chat";
 import { FileTree } from "./FileTree";
+import { Icon } from "./ui";
 
 // A function, not a constant: Tour and Findings import each other, so SEVERITY isn't set at load.
 const severityOptions = () =>
@@ -108,7 +109,6 @@ export function FindingsPane({
   const live = pool.filter((f) => f.state === "open" && !f.resolved);
   const resolved = pool.filter((f) => f.state === "open" && f.resolved);
   const ignored = pool.filter((f) => f.state === "ignored");
-  const sectionTitle = review.sections.find((s) => s.id === section)?.title;
 
   const card = (f: Finding) => (
     <details key={f.id} className={`ffold ${f.kind}`}>
@@ -138,9 +138,18 @@ export function FindingsPane({
         </button>
         <span className="grow" />
         {tab === "findings" && (
-          <button aria-pressed={filtering} onClick={() => setFiltering(!filtering)}>
-            Filter
-          </button>
+          <>
+            {!readOnly && <PostButton prId={prId} label="Post all to GitHub…" onPosted={onChanged} />}
+            <button
+              className="icon-btn"
+              aria-pressed={filtering}
+              aria-label="Filter"
+              title="Filter"
+              onClick={() => setFiltering(!filtering)}
+            >
+              <Icon name="filter" />
+            </button>
+          </>
         )}
       </div>
       {tab === "chat" ? (
@@ -188,11 +197,6 @@ export function FindingsPane({
               )}
             </div>
           )}
-          <div className="fbar muted">
-            <span className="ell">{sectionTitle ?? "All findings"}</span>
-            <span className="grow" />
-            {!readOnly && <PostButton prId={prId} label="Post all to GitHub…" onPosted={onChanged} />}
-          </div>
           {filter.state !== "ignored" && live.map(card)}
           {filter.state !== "ignored" && live.length === 0 && <p className="muted pad">No open Findings here.</p>}
           {filter.state === "any" && resolved.length > 0 && (
