@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Icon } from "./ui";
 
 /** `blocks` is set only on a failed gh, the one failure that stops lgtm. */
 export type Check = { name: string; ok: boolean; detail: string; fix: string | null; blocks: boolean };
@@ -40,7 +41,11 @@ export function CheckList({ checks }: { checks: Check[] }) {
     <ul className="checks">
       {checks.map((c) => (
         <li key={c.name} className={c.ok ? "ok" : c.blocks ? "fail" : "warn"}>
-          <strong>{c.name}</strong> <span>{c.ok ? "ok" : c.blocks ? "needs a fix" : "warning"}</span>
+          <strong>{c.name}</strong>
+          <span className="check-status">
+            {c.ok ? <Icon name="check" /> : c.blocks ? "needs a fix" : "warning"}
+            {c.ok && <span className="sr-only">ok</span>}
+          </span>
           <div>{c.detail}</div>
           {c.fix && <p className="fix">Fix: {c.fix}</p>}
         </li>

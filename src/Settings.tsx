@@ -402,11 +402,12 @@ function TriageSetting() {
     <Field
       label="Open triage in"
       htmlFor="triage-target"
-      hint="The terminal is also the fallback when the desktop app can't be reached."
+      hint="The terminal is also the fallback when the desktop app or Orca can't be reached. Orca needs the linked clone to be one of its workspaces."
       note={<Note note={note} />}
     >
       <select id="triage-target" value={target} onChange={(e) => change(e.target.value)}>
         <option value="desktop">Claude desktop app</option>
+        <option value="orca">Orca</option>
         <option value="terminal">Terminal</option>
       </select>
     </Field>
