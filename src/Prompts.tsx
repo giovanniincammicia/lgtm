@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Seg } from "./ui";
+import { Md } from "./Markdown";
 
 type Name = "review" | "chat" | "triage_issue" | "triage_queue";
 // Prefilled into your own session through a link: no guard, under 5,000 characters.
@@ -65,16 +66,46 @@ export function PromptsSection() {
   );
 }
 
+/** The prompt as Markdown with each `{{variable}}` marked; focus or click opens the plain textarea until the next save or reset. */
+function PromptView({ text, label, onEdit }: { text: string; label: string; onEdit: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = box.current;
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (/\{\{.*?\}\}/.test(n.nodeValue ?? "")) nodes.push(n as Text);
+    for (const node of nodes) {
+      const frag = document.createDocumentFragment();
+      (node.nodeValue ?? "").split(/(\{\{.*?\}\})/).forEach((part, i) => {
+        if (i % 2 === 0) return part && frag.append(part);
+        const mark = document.createElement("mark");
+        mark.className = "ph";
+        mark.textContent = part;
+        frag.append(mark);
+      });
+      node.replaceWith(frag);
+    }
+  }, [text]);
+  return (
+    <div ref={box} className="prompt-view" role="button" tabIndex={0} aria-label={label} title="Click to edit" onFocus={onEdit} onClick={onEdit}>
+      <Md text={text} />
+    </div>
+  );
+}
+
 function PromptEditor({ name }: { name: Name }) {
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(() => {
     invoke<Prompt>("prompt", { name }).then((p) => {
       setPrompt(p);
       setText(p.template);
+      setEditing(false);
     }, (e) => setError(String(e)));
   }, [name]);
   useEffect(load, [load]);
@@ -127,15 +158,20 @@ function PromptEditor({ name }: { name: Name }) {
         </p>
       )}
       <div className="prompt-editor">
-        <textarea
-          aria-label={`${name} prompt`}
-          aria-describedby={error ? "prompt-error" : undefined}
-          aria-invalid={error ? true : undefined}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          spellCheck={false}
-          rows={24}
-        />
+        {editing ? (
+          <textarea
+            autoFocus
+            aria-label={`${name} prompt`}
+            aria-describedby={error ? "prompt-error" : undefined}
+            aria-invalid={error ? true : undefined}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            spellCheck={false}
+            rows={24}
+          />
+        ) : (
+          <PromptView text={text} label={`${name} prompt, click to edit`} onEdit={() => setEditing(true)} />
+        )}
         <aside aria-label="Variables">
           <h3>Variables</h3>
           <dl>
