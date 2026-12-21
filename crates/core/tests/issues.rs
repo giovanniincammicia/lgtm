@@ -198,5 +198,5 @@ fn without_chosen_lanes_the_triage_labels_a_repo_has_become_the_lanes() {
     assert_eq!(app.lanes(None).unwrap().unwrap()[0], "needs-triage", "the Settings list shows them too");
 
     app.set_lanes(None, Some(vec!["bug".into()])).unwrap();
-    assert_eq!(lanes(&app.issues(work).unwrap()), [lane("Triage", &[]), lane("bug", &[])], "a chosen list wins");
+    assert_eq!(lanes(&app.issues(work).unwrap()), [lane("Triage", &[1]), lane("bug", &[])], "a chosen list wins");
 }
