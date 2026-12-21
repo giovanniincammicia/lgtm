@@ -259,6 +259,7 @@ const ICONS = {
   plus: <path d="M8 3v10M3 8h10" />,
   keyboard: <path d="M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6" />,
   menu: <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />,
+  filter: <path d="M2 3h12L9.5 8.5V13l-3-1.5V8.5z" />,
 };
 
 export function Icon({ name }: { name: keyof typeof ICONS }) {

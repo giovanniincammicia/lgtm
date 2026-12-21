@@ -440,7 +440,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
             onChanged={() => invoke<Review | null>("review", { id: pr.id }).then(setReview, (e) => setError(String(e)))}
           />
           {range && viewing === null && (
-            <div className="askbar" role="dialog" aria-label="Ask about the selected lines">
+            <div className="askbar" role="dialog" aria-label="Ask AI about the selected lines">
               <button
                 className="primary"
                 onClick={() => {
@@ -448,7 +448,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
                   setRange(null);
                 }}
               >
-                Ask about <code>{range}</code>
+                Ask AI about <code>{range}</code>
               </button>
               <button className="linkbtn" aria-label="Dismiss" onClick={() => setRange(null)}>
                 ×
