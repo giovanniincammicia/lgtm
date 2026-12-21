@@ -1627,6 +1627,43 @@ pre.suggest {
   resize: vertical;
 }
 
+.prompt-view {
+  box-sizing: border-box;
+  min-height: 30rem;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r1);
+  background: var(--bg);
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+
+.prompt-view :is(h1, h2, h3, h4) {
+  margin: 0.8rem 0 0.3rem;
+  line-height: 1.25;
+}
+
+.prompt-view h1 {
+  font-size: var(--t-l);
+}
+
+.prompt-view h2 {
+  font-size: var(--t-m);
+}
+
+.prompt-view code {
+  color: var(--green);
+  font-family: var(--mono);
+}
+
+.prompt-view mark.ph {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--mono);
+}
+
 .prompt-editor aside {
   font-size: var(--t-s);
   max-height: 34rem;
