@@ -557,16 +557,19 @@ impl App {
 
     fn refresh_repo_labels(&self) {
         let Ok(repos) = self.repos() else { return };
+        let now = (self.clock)();
         for repo in repos.into_iter().filter(|r| r.project.is_some()) {
-            let fetched = self
-                .store
-                .lock()
-                .unwrap()
-                .project_account(repo.project.unwrap())
-                .and_then(|account| github::repo_labels(&self.spawner, &account, &repo.name));
+            let at_key = format!("repo_labels_at:{}", repo.name.to_lowercase());
+            let fresh = self.setting(&at_key).ok().flatten().and_then(|t| DateTime::parse_from_rfc3339(&t).ok());
+            if fresh.is_some_and(|t| now - t.with_timezone(&Utc) < chrono::Duration::days(1)) {
+                continue;
+            }
+            let account = self.store.lock().unwrap().project_account(repo.project.unwrap());
+            let fetched = account.and_then(|account| github::repo_labels(&self.spawner, &account, &repo.name));
             let saved = fetched.and_then(|l| {
                 let json = serde_json::to_string(&l).map_err(|e| e.to_string())?;
-                self.set_setting(&format!("repo_labels:{}", repo.name.to_lowercase()), &json)
+                self.set_setting(&format!("repo_labels:{}", repo.name.to_lowercase()), &json)?;
+                self.set_setting(&at_key, &now.to_rfc3339_opts(SecondsFormat::Secs, true))
             });
             if let Err(e) = saved {
                 self.log.write(&format!("labels of {}: {e}", repo.name));

@@ -160,3 +160,22 @@ fn a_repos_own_labels_are_cached_with_the_inbox_poll_and_offered_per_project() {
     assert_eq!(web.labels.as_deref(), Some(&["bug".to_string(), "ready-for-agent".into(), "needs-triage".into()][..]));
     assert!(h.gh_writes().is_empty());
 }
+
+#[test]
+fn a_repos_labels_are_fetched_again_only_after_a_day() {
+    let h = Harness::new();
+    let (app, _) = project(&h, &["acme/web", "acme/api"]);
+    h.gh_fixture("search", "GH_TOKEN=gho_alice api graphql", &page(&[]));
+    h.gh_fixture("labels-web", "repos/acme/web/labels", "bug\n");
+    h.gh_fixture("labels-api", "repos/acme/api/labels", "bug\n");
+    let label_calls = || h.calls("gh").iter().filter(|c| c.contains("/labels")).count();
+
+    app.poll_inbox().unwrap();
+    assert_eq!(label_calls(), 2);
+    *h.now.lock().unwrap() += chrono::Duration::hours(23);
+    app.poll_inbox().unwrap();
+    assert_eq!(label_calls(), 2, "a poll within a day reuses the stored labels");
+    *h.now.lock().unwrap() += chrono::Duration::hours(2);
+    app.poll_inbox().unwrap();
+    assert_eq!(label_calls(), 4);
+}
