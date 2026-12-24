@@ -30,9 +30,11 @@ const CATEGORIES = [
 
 const words = (s: string) => s.replace(/_/g, " ");
 
-// A Finding always opens with its rows closed.
+// A Finding always opens with its rows closed. Not done as it closes: WebKitGTK then keeps the open rows' height as a gap.
 const closeRows = (e: SyntheticEvent<HTMLDetailsElement>) => {
-  if (!e.currentTarget.open) e.currentTarget.querySelectorAll<HTMLDetailsElement>(".fold[open]").forEach((d) => (d.open = false));
+  // React also sends the rows' own toggles here.
+  if (e.target === e.currentTarget && e.currentTarget.open)
+    e.currentTarget.querySelectorAll<HTMLDetailsElement>(".fold[open]").forEach((d) => (d.open = false));
 };
 
 type Filter = {
