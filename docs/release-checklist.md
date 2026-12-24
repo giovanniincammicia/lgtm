@@ -105,7 +105,7 @@ is not supported).
       starts `claude` with the prompt intact (quotes, backticks and `$` in the prompt arrive
       unexpanded). On Windows, try both Windows PowerShell 5.1 and PowerShell 7.
 - [ ] Same with a clone in a folder whose name has a space, a `'` and (Windows) a `[`.
-- [ ] Chat → Copy terminal command resumes the Thread's session in a terminal.
+- [ ] Chat → Thread settings (gear) → Copy terminal command resumes the Thread's session in a terminal.
 - [ ] Move or rename the clone folder, then paste a copied triage command: the `cd` fails
       visibly. On Windows note whether `claude` still starts in the wrong folder (PowerShell
       `;` doesn't stop on a failed `cd`); if it does, open an issue.

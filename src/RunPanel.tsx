@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { promptTemplate, runLogText, step, usage, type Progress, type RunUsage } from "./runLog";
+import { Icon, Tip } from "./ui";
 
 export type Model = {
   value: string;
@@ -10,32 +12,6 @@ export type Model = {
 };
 
 export type ModelChoice = { model: string; effort: string | null; warning: string | null };
-
-type Progress = { at: string; phase: string; tool: string | null; detail: string | null; error: string | null };
-
-type Window = { utilization: number; resetsAt: number };
-
-type Run = {
-  id: number;
-  state: string;
-  model: string;
-  model_id: string | null;
-  model_name: string | null;
-  effort: string | null;
-  tokens: {
-    input_tokens: number;
-    output_tokens: number;
-    cache_creation_input_tokens: number;
-    cache_read_input_tokens: number;
-  } | null;
-  cost_estimate_usd: number | null;
-  prompt_edited: boolean;
-  rate_limit: { status: string; unifiedWindows: Record<string, Window> } | null;
-};
-
-export function modelLabel(run: { model: string; model_id: string | null; model_name?: string | null; effort: string | null }) {
-  return `${run.model_name ?? run.model_id ?? run.model}${run.effort ? ` · ${run.effort}` : ""}`;
-}
 
 const key = (c: { model: string; effort: string | null }) => `${c.model}|${c.effort ?? ""}`;
 
@@ -81,19 +57,9 @@ export function ModelPicker({
   );
 }
 
-function step(p: Progress): [string, string | null] {
-  if (p.phase === "started") return ["Agent started", null];
-  if (p.phase === "section") return ["Section", p.detail];
-  if (p.phase === "warning") return ["Warning", p.detail];
-  if (p.phase === "ended") return ["Ended", p.error ?? "done"];
-  return [(p.tool ?? "").replace(/^mcp__review__/, "").replaceAll("_", " "), p.detail];
-}
-
-const fmt = (n: number) => n.toLocaleString();
-
-export function RunDetails({ runId, live }: { runId: number; live: boolean }) {
+export function RunDetails({ runId }: { runId: number }) {
   const [progress, setProgress] = useState<Progress[]>([]);
-  const [run, setRun] = useState<Run | null>(null);
+  const [run, setRun] = useState<RunUsage | null>(null);
   const [prompt, setPrompt] = useState<string | null | undefined>(undefined);
   const log = useRef<HTMLOListElement>(null);
 
@@ -101,22 +67,21 @@ export function RunDetails({ runId, live }: { runId: number; live: boolean }) {
     let on = true;
     const load = () => {
       invoke<Progress[]>("run_progress", { run: runId }).then((p) => on && setProgress(p));
-      invoke<Run | null>("run", { run: runId }).then((r) => on && setRun(r));
+      invoke<RunUsage | null>("run", { run: runId }).then((r) => on && setRun(r));
     };
     load();
     // shortcut: polls once a second while the Run works; move to a push channel if it ever lags.
-    const timer = live ? setInterval(load, 1000) : undefined;
+    const timer = setInterval(load, 1000);
     return () => {
       on = false;
       clearInterval(timer);
     };
-  }, [runId, live]);
+  }, [runId]);
 
   useEffect(() => {
-    if (live && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [live, progress.length]);
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [progress.length]);
 
-  const windows = Object.entries(run?.rate_limit?.unifiedWindows ?? {});
   return (
     <div className="run-details">
       <ol ref={log} className="run-log" aria-label="Review progress" aria-live="polite">
@@ -133,38 +98,17 @@ export function RunDetails({ runId, live }: { runId: number; live: boolean }) {
             </li>
           );
         })}
-        {live && (
-          <li className="muted">
-            <time />
-            <span className="what">Working…</span>
-          </li>
-        )}
+        <li className="muted">
+          <time />
+          <span className="what">Working…</span>
+        </li>
       </ol>
       {run && (
         <dl className="run-usage">
-          <dt>Model</dt>
-          <dd>{modelLabel(run)}</dd>
-          {run.tokens && (
-            <>
-              <dt>Tokens</dt>
-              <dd>
-                {fmt(run.tokens.input_tokens + run.tokens.cache_creation_input_tokens + run.tokens.cache_read_input_tokens)} in
-                · {fmt(run.tokens.output_tokens)} out
-              </dd>
-            </>
-          )}
-          {run.cost_estimate_usd != null && (
-            <>
-              <dt>Cost</dt>
-              <dd>${run.cost_estimate_usd.toFixed(2)} estimate</dd>
-            </>
-          )}
-          {windows.map(([name, w]) => (
+          {usage(run).map(([name, value]) => (
             <Fragment key={name}>
-              <dt>{name.replace("_", "-")} window</dt>
-              <dd>
-                {Math.round(w.utilization * 100)}% used, resets {new Date(w.resetsAt * 1000).toLocaleTimeString()}
-              </dd>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
             </Fragment>
           ))}
         </dl>
@@ -177,10 +121,41 @@ export function RunDetails({ runId, live }: { runId: number; live: boolean }) {
         }}
       >
         <summary>
-          View prompt{run && <span className="muted"> · {run.prompt_edited ? "edited" : "default"} template</span>}
+          View prompt{run && <span className="muted"> · {promptTemplate(run)}</span>}
         </summary>
         {prompt === null ? <p className="muted">Not rendered yet.</p> : <pre className="prompt-view">{prompt}</pre>}
       </details>
     </div>
+  );
+}
+
+export function RunLogButton({ runId, repo, pr }: { runId: number; repo: string; pr: number }) {
+  const [note, setNote] = useState<string | null>(null);
+  const download = async () => {
+    const [progress, run, prompt] = await Promise.all([
+      invoke<Progress[]>("run_progress", { run: runId }),
+      invoke<RunUsage | null>("run", { run: runId }),
+      invoke<string | null>("run_prompt", { run: runId }),
+    ]);
+    if (!run) throw "This review no longer exists.";
+    return invoke<string>("save_run_log", { repo, pr, run: runId, text: runLogText(progress, run, prompt) });
+  };
+  return (
+    <>
+      <Tip text="Download review log">
+        <button
+          className="icon-btn"
+          aria-label="Download review log"
+          onClick={() => download().then((path) => setNote(`Saved to ${path}`), (e) => setNote(String(e)))}
+        >
+          <Icon name="download" />
+        </button>
+      </Tip>
+      {note && (
+        <span className="run-meta" role="status">
+          {note}
+        </span>
+      )}
+    </>
   );
 }

@@ -17,6 +17,7 @@ mod posting;
 mod prompts;
 mod repos;
 mod review;
+mod run_log;
 mod runs;
 mod spawn;
 mod store;
@@ -27,7 +28,7 @@ pub use app::{App, AppConfig, AutoReviewCost, CloneProposal, Clock, CreatedIssue
 pub use chat::{Message, Proposal, Thread};
 pub use diff::{Change, DiffFile, Noise, PrDiff, Stripped};
 pub use doctor::{Check, LoginKind};
-pub use github::{Account, FailingCheck, IssuePeek};
+pub use github::{Account, IssuePeek};
 pub use issue_drafts::IssueDraft;
 pub use inbox::{
     BaseRef, BranchName, ClosingIssue, Ghost, Group, Inbox, InboxProject, Label, Login, Nodes, Oid, ParentPr, Pr, RepoRef,
@@ -41,5 +42,6 @@ pub use findings::{FindingEdit, NewFinding};
 pub use mcp::relay as mcp_relay;
 pub use posting::{CommentDraft, DraftComment, DraftEdit, PostDraft};
 pub use prompts::Prompt;
+pub use run_log::save_run_log;
 pub use triage::{IssueLane, IssuesView, TriageIssue, TriageRepo};
 pub use review::{Anchor, ChangeNote, Finding, IssueBadge, Posted, Progress, Review, Run, RunState, Section, Tour};

@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Popover } from "@base-ui/react/popover";
 import { openUrl, repoUrl } from "./Linked";
 import { Item, Modal, More, Sep, Tip } from "./ui";
-import { ago, staleText, startsRun, verdictLine, waitingText, type Impact } from "./verdict";
-import { ImpactChip, VerdictChipView } from "./VerdictChips";
+import { ago, startsRun, verdictLine, waitingText, type Impact } from "./verdict";
+import { VerdictChipView } from "./VerdictChips";
 import { copyText } from "./Post";
 
 // Only the fields the Inbox shows; the Rust `Pr` carries the whole poll data.
@@ -16,9 +15,6 @@ export type Pr = {
   updatedAt: string;
   repository: { nameWithOwner: string };
   author: { login: string } | null;
-  additions: number;
-  deletions: number;
-  changedFiles: number;
   statusCheckRollup: { state: string } | null;
   review: RowReview | null;
 };
@@ -28,7 +24,6 @@ export type RowReview = {
   run: number;
   impact: Impact | null;
   impactReason: string | null;
-  mergeConfidence: number | null;
   mustFix: number;
   incomplete: boolean;
   stale: boolean;
@@ -37,23 +32,11 @@ export type RowReview = {
   waitingUntil: number | null;
 };
 
-type FailingCheck = { name: string; url: string | null };
-
 export function matches(pr: Pr, query: string): boolean {
   const q = query.trim().toLowerCase();
   const text = `${pr.title} ${pr.repository.nameWithOwner} ${pr.author?.login ?? ""} #${pr.number}`;
   return !q || text.toLowerCase().includes(q);
 }
-
-const CI: Record<string, string> = {
-  SUCCESS: "passed",
-  FAILURE: "failed",
-  ERROR: "failed",
-  PENDING: "running",
-  EXPECTED: "waiting",
-};
-
-const files = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
 
 export function PrCard({
   pr,
@@ -79,24 +62,13 @@ export function PrCard({
   onDeleted?: () => void;
 }) {
   const r = pr.review;
-  const card = useRef<HTMLLIElement>(null);
-  const [hover, setHover] = useState(false);
-  const [within, setWithin] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [checks, setChecks] = useState<FailingCheck[] | string | null>(null);
-  const open = hover || within || focused;
   const ci = pr.statusCheckRollup?.state;
   const ciFailed = ci === "FAILURE" || ci === "ERROR";
   const review =
     r?.state === "queued" ? "Cancel queued review" : r?.state === "running" ? "Stop review" : r ? "Re-run review" : "Review";
-
-  useEffect(() => {
-    if (!open || !ciFailed || checks !== null) return;
-    setChecks("Loading…");
-    invoke<FailingCheck[]>("failing_checks", { pr: pr.id }).then(setChecks, (e) => setChecks(String(e)));
-  }, [open, ciFailed, checks, pr.id]);
 
   const copyLink = () => {
     copyText(pr.url).then(
@@ -117,15 +89,10 @@ export function PrCard({
 
   return (
     <li
-      ref={card}
       className={`card${focused ? " focused" : ""}${depth ? " child" : ""}`}
       style={depth ? { marginLeft: `calc(${depth} * var(--s4))` } : undefined}
       data-pr={pr.id}
       aria-current={focused || undefined}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onFocus={() => setWithin(true)}
-      onBlur={() => setWithin(false)}
     >
       {stackedOn && <span className="muted small stacked-on">stacked on #{stackedOn}</span>}
       <Tip text={pr.title}>
@@ -172,54 +139,6 @@ export function PrCard({
           )}
         </More>
       </span>
-      <Popover.Root open={open}>
-        <Popover.Portal>
-          <Popover.Positioner className="details-pos" anchor={card} side="right" align="start" sideOffset={8}>
-            <Popover.Popup className="details" initialFocus={false} finalFocus={false}>
-              <dl>
-                <dt>PR</dt>
-                <dd>#{pr.number}</dd>
-                <dt>Changes</dt>
-                <dd>
-                  +{pr.additions} −{pr.deletions}, {files(pr.changedFiles)}
-                </dd>
-                <dt>Impact</dt>
-                <dd>
-                  {r?.impact ? (
-                    <>
-                      <ImpactChip impact={r.impact} reason={r.impactReason} /> {r.impactReason}
-                    </>
-                  ) : (
-                    "–"
-                  )}
-                </dd>
-                <dt>Merge confidence</dt>
-                <dd>{r?.mergeConfidence != null ? `${r.mergeConfidence} of 5` : "–"}</dd>
-                <dt>CI</dt>
-                <dd>
-                  {ci ? CI[ci] ?? ci.toLowerCase() : "none"}
-                  {ciFailed &&
-                    (typeof checks === "string" ? (
-                      <div className="muted">{checks}</div>
-                    ) : checks?.length === 0 ? (
-                      <div className="muted">No failing checks now</div>
-                    ) : (
-                      <ul>
-                        {checks?.map((c, i) => (
-                          <li key={i}>{c.name}</li>
-                        ))}
-                      </ul>
-                    ))}
-                </dd>
-                <dt>Updated</dt>
-                <dd>{ago(pr.updatedAt, now)}</dd>
-              </dl>
-              {r?.state === "reviewed" && staleText(r) && <p className="stale">{staleText(r)}</p>}
-              {waitingText(r) && <p className="stale">{waitingText(r)}</p>}
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
       <Modal open={deleting} onClose={() => setDeleting(false)} error={error} title={`Delete the Review of #${pr.number}?`}>
         <p className="muted">The PR goes back to Not reviewed and isn't auto-reviewed again.</p>
         <footer className="row end">

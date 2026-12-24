@@ -19,7 +19,7 @@ use crate::{
     diff::{self, PrDiff},
     doctor::Check,
     findings::{self, FindingEdit, NewFinding},
-    github::{self, Account, FailingCheck, IssuePeek},
+    github::{self, Account, IssuePeek},
     issue_drafts::{self, IssueDraft},
     inbox::{self, ClosingIssue, Inbox, InboxProject, Pr, StackLine, Status},
     launch,
@@ -497,11 +497,6 @@ impl App {
             projects,
             poll_error: None,
         })
-    }
-
-    pub fn failing_checks(&self, pr: &str) -> Result<Vec<FailingCheck>, String> {
-        let pr = self.cached_pr(pr)?;
-        github::failing_checks(&self.spawner, &pr.account, &pr.id)
     }
 
     /// GitHub links closing Issues only for PRs into the default branch; for other bases the
@@ -1679,11 +1674,6 @@ impl App {
         Ok(())
     }
 
-    pub fn review_markdown(&self, id: &str, finding: Option<i64>) -> Result<String, String> {
-        let repo = self.pr(id)?.repository.name_with_owner;
-        posting::markdown(self.store.lock().unwrap().conn(), id, &repo, finding)
-    }
-
     pub fn comment_draft(&self, id: &str, finding: Option<i64>) -> Result<CommentDraft, String> {
         let (pr, account, _) = self.poster(id)?;
         let repo = &pr.repository.name_with_owner;
@@ -1765,10 +1755,6 @@ impl App {
         issue_drafts::created(self.store.lock().unwrap().conn_mut(), &d, &badge)?;
         self.log.write(&format!("created issue {} from finding {finding}", badge.id));
         Ok((badge, d.repo))
-    }
-
-    pub fn remove_posted_badge(&self, finding: i64) -> Result<(), String> {
-        posting::remove_badge(self.store.lock().unwrap().conn(), finding)
     }
 
     pub fn delete_review(&self, id: &str) -> Result<(), String> {

@@ -413,35 +413,6 @@ fn native_stack_data_wins_over_the_chain() {
 }
 
 #[test]
-fn hovering_ci_lists_the_failing_checks_fetched_as_the_account_that_reached_the_pr() {
-    let h = Harness::new();
-    h.gh_accounts(&[("alice", true), ("bob", false)]);
-    search(&h, "alice", &[]);
-    search(&h, "bob", &[pr(1, "bob/dots", json!({ "statusCheckRollup": { "state": "FAILURE" } }))]);
-    let app = h.app();
-    app.poll_inbox().unwrap();
-    let contexts = json!({ "data": { "node": { "statusCheckRollup": { "contexts": { "nodes": [
-        { "__typename": "CheckRun", "name": "test", "conclusion": "FAILURE", "status": "COMPLETED", "detailsUrl": "https://ci/test" },
-        { "__typename": "CheckRun", "name": "lint", "conclusion": "SUCCESS", "status": "COMPLETED", "detailsUrl": null },
-        { "__typename": "CheckRun", "name": "e2e", "conclusion": "TIMED_OUT", "status": "COMPLETED", "detailsUrl": null },
-        { "__typename": "CheckRun", "name": "build", "conclusion": null, "status": "IN_PROGRESS", "detailsUrl": null },
-        { "__typename": "StatusContext", "context": "ci/legacy", "state": "ERROR", "targetUrl": "https://ci/legacy" },
-        { "__typename": "StatusContext", "context": "ci/ok", "state": "SUCCESS", "targetUrl": null }
-    ] } } } } });
-    // Matches only the checks query, as bob: the search fixture for bob would match first otherwise.
-    std::fs::remove_file(h.path("fixtures/gh/search-bob.match")).unwrap();
-    h.gh_fixture("checks-bob", "GH_TOKEN=gho_bob api graphql", &contexts.to_string());
-
-    let failing = app.failing_checks("PR_bob/dots_1").unwrap();
-
-    let names: Vec<_> = failing.iter().map(|c| (c.name.as_str(), c.url.as_deref())).collect();
-    assert_eq!(names, [("test", Some("https://ci/test")), ("e2e", None), ("ci/legacy", Some("https://ci/legacy"))]);
-    assert!(h.calls("gh").last().unwrap().contains("id=PR_bob/dots_1"));
-    assert!(app.failing_checks("PR_unknown").is_err(), "only PRs in the Inbox");
-    assert!(h.gh_writes().is_empty());
-}
-
-#[test]
 #[cfg_attr(target_os = "macos", ignore = "macOS opens through /usr/bin/open by full path: no fake can stand in")]
 fn a_pr_opens_on_github_in_the_default_browser() {
     let h = Harness::new();

@@ -3,7 +3,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use lgtm_core::{
-    Account, App, AppConfig, AutoReviewCost, Check, CloneProposal, CommentDraft, DraftEdit, FailingCheck, FindingEdit, Inbox, IssueDraft, Model,
+    Account, App, AppConfig, AutoReviewCost, Check, CloneProposal, CommentDraft, DraftEdit, FindingEdit, Inbox, IssueDraft, Model,
     ModelChoice, NewFinding,
     PendingRepo, PickerRepo, PostDraft, PrDiff, Progress, Project, Prompt, Repo, Review, RowReview, Run, Tour,
 };
@@ -280,6 +280,12 @@ fn run_prompt(app: State<'_, Arc<App>>, run: i64) -> Result<Option<String>, Stri
 }
 
 #[tauri::command]
+fn save_run_log(handle: tauri::AppHandle, repo: String, pr: u64, run: i64, text: String) -> Result<PathBuf, String> {
+    let dir = handle.path().download_dir().map_err(|e| format!("Couldn't find your Downloads folder: {e}"))?;
+    lgtm_core::save_run_log(&dir, &repo, pr, run, &text)
+}
+
+#[tauri::command]
 fn review_state(app: State<'_, Arc<App>>, id: String) -> Result<Option<RowReview>, String> {
     app.review_state(&id)
 }
@@ -408,11 +414,6 @@ async fn delete_pending_review(app: State<'_, Arc<App>>, draft: i64) -> Result<(
 }
 
 #[tauri::command]
-fn review_markdown(app: State<'_, Arc<App>>, id: String, finding: Option<i64>) -> Result<String, String> {
-    app.review_markdown(&id, finding)
-}
-
-#[tauri::command]
 fn comment_draft(app: State<'_, Arc<App>>, id: String, finding: Option<i64>) -> Result<CommentDraft, String> {
     app.comment_draft(&id, finding)
 }
@@ -450,11 +451,6 @@ async fn issue_lane(app: State<'_, Arc<App>>, finding: i64) -> Result<String, St
 }
 
 #[tauri::command]
-fn remove_posted_badge(app: State<'_, Arc<App>>, finding: i64) -> Result<(), String> {
-    app.remove_posted_badge(finding)
-}
-
-#[tauri::command]
 fn delete_review(app: State<'_, Arc<App>>, id: String) -> Result<(), String> {
     app.delete_review(&id)
 }
@@ -462,11 +458,6 @@ fn delete_review(app: State<'_, Arc<App>>, id: String) -> Result<(), String> {
 #[tauri::command]
 async fn pr_file(app: State<'_, Arc<App>>, id: String, commit: String, path: String) -> Result<Option<String>, String> {
     blocking(app, move |a| a.pr_file(&id, &commit, &path)).await
-}
-
-#[tauri::command]
-async fn failing_checks(app: State<'_, Arc<App>>, pr: String) -> Result<Vec<FailingCheck>, String> {
-    blocking(app, move |a| a.failing_checks(&pr)).await
 }
 
 #[tauri::command]
@@ -806,6 +797,7 @@ fn main() {
             run,
             run_progress,
             run_prompt,
+            save_run_log,
             review_state,
             cancel_run,
             stop_run,
@@ -831,11 +823,9 @@ fn main() {
             approve_account,
             approve,
             delete_pending_review,
-            review_markdown,
             comment_draft,
             save_comment_draft,
             post_comment,
-            remove_posted_badge,
             issue_draft,
             save_issue_draft,
             create_issue,
@@ -844,7 +834,6 @@ fn main() {
             reopen_finding,
             edit_finding,
             add_finding,
-            failing_checks,
             open_on_github,
             open_url,
             open_licences,
