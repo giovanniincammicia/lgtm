@@ -269,7 +269,7 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 ### Navigation
 - **Top bar:** sticky, 3rem, Pane Grey with a bottom hairline; app name at 18px semibold; page buttons as described above; a Project switcher slot after the title.
 - **Side bar:** Pane Grey, icons only, always shown; each icon's name shows in a tooltip.
-- **Tooltip** (`Tip` in `src/ui.tsx`): Ink fill with Desk White text, 6px radius, Float shadow, 13px; opens at once on hover and on keyboard focus. Use it instead of a native `title` where the words matter.
+- **Tooltip** (`Tip` in `src/ui.tsx`): Desk White (Raised Grey in dark) with a Strong Hairline border, Ink text, Float shadow, 13px; 6px radius for a short name, 10px for the Impact one, which shows a Low / Medium / High scale with only the current level coloured and the reason in a Pane Grey "Why" box. Opens at once on hover and on keyboard focus. Use it instead of a native `title` where the words matter.
 - **Segmented tabs:** Raised Grey track with 3px inset; active segment is Desk White with Segment lift and Ink text, others Slate.
 
 ### Finding Card (signature)

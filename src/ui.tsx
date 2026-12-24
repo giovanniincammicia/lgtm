@@ -7,7 +7,17 @@ import { Tabs } from "@base-ui/react/tabs";
 import { Tooltip } from "@base-ui/react/tooltip";
 
 // Base UI links no description, so the text also sits in a hidden span the trigger points at.
-export function Tip({ text, side = "top", children }: { text: string; side?: "top" | "right" | "bottom"; children: ReactElement<{ "aria-label"?: string }> }) {
+export function Tip({
+  text,
+  body,
+  side = "top",
+  children,
+}: {
+  text: string;
+  body?: ReactNode;
+  side?: "top" | "right" | "bottom";
+  children: ReactElement<{ "aria-label"?: string }>;
+}) {
   const id = useId();
   const describe = children.props["aria-label"] !== text;
   return (
@@ -21,7 +31,7 @@ export function Tip({ text, side = "top", children }: { text: string; side?: "to
       <Tooltip.Portal>
         <Tooltip.Positioner className="tip-pos" side={side} sideOffset={6}>
           <Tooltip.Popup className="tip" aria-hidden>
-            {text}
+            {body ?? text}
           </Tooltip.Popup>
         </Tooltip.Positioner>
       </Tooltip.Portal>

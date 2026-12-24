@@ -214,10 +214,9 @@ test("a failed re-run has one notice, and no copy calls an Incomplete Run partia
   assert.doesNotMatch(workspace, /partial|didn't finish/i);
 });
 
-test("the Impact tip says what the colour means and gives the Review's reason", () => {
-  assert.match(impactTip("red", "Adds a migration"), /^High impact: .*migration.*\nWhy: Adds a migration$/s);
-  assert.doesNotMatch(impactTip("amber"), /amber/);
-  assert.doesNotMatch(impactTip("green"), /Why:/);
+test("the Impact tip gives the level and the Review's reason, without a definition", () => {
+  assert.equal(impactTip("red", "Adds a migration"), "High impact\nWhy: Adds a migration");
+  assert.equal(impactTip("amber"), "Medium impact");
   const chip = verdictLine({ review: reviewed(), ciFailing: false }).find((c) => c.kind === "impact");
   assert.equal(chip.title, impactTip("red", "Touches every request"));
 });

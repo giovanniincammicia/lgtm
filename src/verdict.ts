@@ -33,14 +33,8 @@ export function staleText(r: RowReview | null): string | null {
 
 export const IMPACT = { red: "High impact", amber: "Medium impact", green: "Low impact" } as const;
 
-const MEANING = {
-  red: "a DB schema or migration, a public API change, a breaking change, auth, security or payments code, or config that affects deploys",
-  amber: "logic changes in shared code or across more than one module",
-  green: "localized logic, cosmetic changes, tests or docs",
-} as const;
-
 export const impactTip = (impact: Impact, reason?: string | null) =>
-  `${IMPACT[impact]}: ${MEANING[impact]}.${reason ? `\nWhy: ${reason}` : ""}`;
+  `${IMPACT[impact]}${reason ? `\nWhy: ${reason}` : ""}`;
 
 const chip = (kind: VerdictChip["kind"], label: string, title = label): VerdictChip => ({ kind, label, name: label, title });
 
