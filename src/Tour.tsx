@@ -599,6 +599,7 @@ export function ReviewTour({
         mustOnly={mustOnly}
         onChanged={onChanged}
         readOnly={readOnly}
+        onRerun={onRerun}
       />
     </div>
   );

@@ -43,12 +43,10 @@ export function PostButton({
   prId,
   onPosted,
   onRerun,
-  label = "Post to GitHub…",
 }: {
   prId: string;
   onPosted: () => void;
   onRerun?: () => void;
-  label?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<PostDraft | null>(null);
@@ -106,7 +104,7 @@ export function PostButton({
   const needsBody = draft != null && draft.verdict !== "APPROVE" && draft.body.trim() === "" && ticked.length === 0;
   return (
     <>
-      <button onClick={open}>{label}</button>
+      <button onClick={open}>Post all to GitHub…</button>
       {error && !draft && <span role="alert">{error}</span>}
       {draft && (
         <dialog ref={dialog} className="post" aria-label="Post to GitHub" onClose={() => setDraft(null)}>
@@ -206,7 +204,7 @@ export function PostButton({
   );
 }
 
-type CommentDraft = { id: number; account: string; commit: string; body: string; findings: number[] };
+type CommentDraft = { id: number; account: string; commit: string; body: string };
 
 /** Call from the click handler; the hidden-textarea copy covers webviews without the async clipboard. */
 export async function copyText(text: string) {
@@ -231,7 +229,7 @@ export function CommentPreview({
   onPosted,
 }: {
   prId: string;
-  finding?: number;
+  finding: number;
   onClose: () => void;
   onPosted: () => void;
 }) {
@@ -242,7 +240,7 @@ export function CommentPreview({
   const saved = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
-    invoke<CommentDraft>("comment_draft", { id: prId, finding: finding ?? null }).then(setDraft, (e) => setError(String(e)));
+    invoke<CommentDraft>("comment_draft", { id: prId, finding }).then(setDraft, (e) => setError(String(e)));
   }, [prId, finding]);
   useEffect(() => {
     dialog.current?.showModal();
@@ -266,7 +264,6 @@ export function CommentPreview({
       .finally(() => setPosting(false));
   };
 
-  const n = draft?.findings.length ?? 0;
   return (
     <dialog ref={dialog} className="post" aria-label="Post as comment" onClose={onClose}>
       <h3>Post as one PR comment</h3>
@@ -274,8 +271,8 @@ export function CommentPreview({
         <>
           <textarea aria-label="Comment" rows={16} value={draft.body} onChange={(e) => edit(e.target.value)} />
           <p className="muted">
-            GitHub receives this text exactly, as one comment on the PR's conversation. {n} Finding{n === 1 ? "" : "s"}{" "}
-            {n === 1 ? "gets" : "get"} the Posted badge; links point at commit <code>{draft.commit.slice(0, 7)}</code>.
+            GitHub receives this text exactly, as one comment on the PR's conversation. The Finding gets the Posted badge;
+            links point at commit <code>{draft.commit.slice(0, 7)}</code>.
           </p>
         </>
       )}
@@ -293,16 +290,6 @@ export function CommentPreview({
         <button onClick={() => dialog.current?.close()}>Close</button>
       </div>
     </dialog>
-  );
-}
-
-export function CommentButton({ prId, onPosted }: { prId: string; onPosted: () => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button onClick={() => setOpen(true)}>Post as comment…</button>
-      {open && <CommentPreview prId={prId} onClose={() => setOpen(false)} onPosted={onPosted} />}
-    </>
   );
 }
 

@@ -1,3 +1,5 @@
+import type { Review } from "./Tour";
+
 export type Progress = { at: string; phase: string; tool: string | null; detail: string | null; error: string | null };
 
 type Window = { utilization: number; resetsAt: number };
@@ -20,6 +22,16 @@ export type RunUsage = {
 
 export function modelLabel(run: { model: string; model_id: string | null; model_name?: string | null; effort: string | null }) {
   return `${run.model_name ?? run.model_id ?? run.model}${run.effort ? ` · ${run.effort}` : ""}`;
+}
+
+export function runWhen(r: Review["run"]) {
+  return r.started_at
+    ? new Date(r.started_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "not started";
+}
+
+export function runLabel(r: Review["run"]) {
+  return [runWhen(r), r.head_sha?.slice(0, 7), r.model_id ?? r.model].filter(Boolean).join(" · ");
 }
 
 export function step(p: Progress): [string, string | null] {

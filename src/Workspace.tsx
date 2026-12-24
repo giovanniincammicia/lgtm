@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { RowReview } from "./PrRow";
@@ -6,11 +6,12 @@ import { parsePatchFiles, type DiffLineAnnotation, type FileDiffMetadata } from 
 import { FileDiff } from "@pierre/diffs/react";
 import { Annotation, ReviewTour, type Ann, type Review } from "./Tour";
 import { AskContext, type Asked } from "./Chat";
-import { ModelPicker, RunDetails, RunLogButton, type ModelChoice } from "./RunPanel";
-import { modelLabel } from "./runLog";
+import { ReviewMenu, RunDetails, downloadRunLog, type ModelChoice } from "./RunPanel";
+import { runLabel } from "./runLog";
 import { IssueChips, StackNav, openUrl, repoUrl } from "./Linked";
-import { ApproveButton, CommentButton, PostButton } from "./Post";
-import { Notices, RunTimeline, runLabel, type Run } from "./Timeline";
+import { ApproveButton } from "./Post";
+import { Icon, Modal, Tip } from "./ui";
+import { attention } from "./verdict";
 import { Hint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 
@@ -40,44 +41,32 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-export function DeleteReview({ prId, onDeleted }: { prId: string; onDeleted?: () => void }) {
-  const [asking, setAsking] = useState(false);
+function DeleteReview({ prId, open, onClose, onDeleted }: { prId: string; open: boolean; onClose: () => void; onDeleted: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  if (!asking)
-    return (
-      <button className="danger" onClick={() => setAsking(true)}>
-        Delete review…
-      </button>
-    );
+  const close = () => {
+    setError(null);
+    onClose();
+  };
   const confirm = () =>
     invoke("delete_review", { id: prId }).then(
       () => {
-        setAsking(false);
-        onDeleted?.();
+        close();
+        onDeleted();
       },
       (e) => setError(String(e)),
     );
   return (
-    <span className="confirm" role="group" aria-label="Confirm delete">
-      {error ? (
-        <span role="alert">{error}</span>
-      ) : (
-        <>
-          <span>Delete this Review? The PR goes back to Not reviewed and isn't auto-reviewed again.</span>
-          <button className="danger" autoFocus onClick={confirm}>
-            Delete
-          </button>
-        </>
-      )}
-      <button
-        onClick={() => {
-          setAsking(false);
-          setError(null);
-        }}
-      >
-        Cancel
-      </button>
-    </span>
+    <Modal open={open} onClose={close} error={error} title="Delete this Review?">
+      <p className="muted">The PR goes back to Not reviewed and isn't auto-reviewed again.</p>
+      <footer className="row end">
+        <button className="ghost" onClick={close}>
+          Cancel
+        </button>
+        <button className="danger" onClick={confirm}>
+          Delete
+        </button>
+      </footer>
+    </Modal>
   );
 }
 
@@ -86,7 +75,7 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null | undefined>(undefined);
   const [queue, setQueue] = useState<RowReview | null>(null);
-  const [runs, setRuns] = useState<Run[]>([]);
+  const [runs, setRuns] = useState<Review["run"][]>([]);
   const [viewing, setViewing] = useState<number | null>(null);
   const [earlier, setEarlier] = useState<{ review: Review; diff: PrDiff | null } | null>(null);
   const claudeDown = useClaudeDown();
@@ -108,6 +97,8 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
   const [asked, setAsked] = useState<Asked | null>(null);
   const [range, setRange] = useState<string | null>(null);
   const [linked, setLinked] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [logNote, setLogNote] = useState<{ run: number; text: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -159,10 +150,10 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
         (e) => live && setError(String(e)),
       );
       invoke<Review | null>("review", { id: pr.id }).then((r) => live && setReview(r));
-      invoke<Run[]>("runs", { id: pr.id }).then((r) => live && setRuns(r));
+      invoke<Review["run"][]>("runs", { id: pr.id }).then((r) => live && setRuns(r));
     };
     invoke<RowReview | null>("review_state", { id: pr.id }).then((s) => live && setQueue(s));
-    invoke<Run[]>("runs", { id: pr.id }).then((r) => live && setRuns(r));
+    invoke<Review["run"][]>("runs", { id: pr.id }).then((r) => live && setRuns(r));
     const off = listen("runs-changed", load);
     return () => {
       live = false;
@@ -317,21 +308,19 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
 
   const run = review?.run;
   const shown = viewing === null ? review : earlier?.review;
-  const metaRun = viewing === null ? run : runs.find((r) => r.id === viewing);
   const pickRun = (id: number) => setViewing(id === run?.id ? null : id);
   const lastRun = runs[runs.length - 1];
   const failedRun = run && lastRun && lastRun.id > run.id && lastRun.state !== "complete" ? lastRun.id : null;
-  const notices: ReactNode[] = [];
-  if (queue?.stale) notices.push(<>Stale — new pushes since this review.</>);
-  if (queue?.staleParent != null) notices.push(<>Stale — parent #{queue.staleParent} has new pushes.</>);
-  if (viewing !== null && shown) notices.push(<>Showing an earlier version: {runLabel(shown.run)}. It is read-only.</>);
-  if (shown && shown.run.state !== "complete")
-    notices.push(
-      <>
-        This Review is {shown.run.state}
-        {shown.run.error ? `: ${shown.run.error}` : ""}. It shows what that update submitted.
-      </>,
+  const needs = attention(queue, shown?.run);
+  const busy = queued || running;
+  const blocked = busy ? null : claudeDown;
+  const downloadLog = (id: number) => {
+    const done = (text: string) => setLogNote({ run: id, text });
+    downloadRunLog(id, pr.repository.nameWithOwner, pr.number).then(
+      (path) => done(`Saved to ${path}`),
+      (e) => done(String(e)),
     );
+  };
   return (
     <div className="workspace">
       <header className="ws-head">
@@ -344,40 +333,27 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
             </button>
           </h2>
           <span className="actions">
-            <RunTimeline runs={runs} shown={shown?.run.id} onPick={pickRun} />
-            <Notices items={notices} />
-            {metaRun && (
-              <span className="muted run-meta">
-                {modelLabel(metaRun)}
-                {metaRun.cost_estimate_usd != null ? ` · $${metaRun.cost_estimate_usd.toFixed(2)} estimate` : ""}
+            {review !== undefined && (
+              <span className="split">
+                <Tip text={[blocked, needs].filter(Boolean).join(" ")} side="bottom">
+                  <button onClick={() => !blocked && generate()} aria-disabled={!!blocked}>
+                    {review && !busy && <Icon name="refresh" />}
+                    {queued ? "Cancel" : running ? "Stop" : review ? "Re-run" : "Generate review"}
+                    {needs && <span className="attn" />}
+                  </button>
+                </Tip>
+                <ReviewMenu
+                  model={choice}
+                  onModel={busy ? undefined : setChoice}
+                  runs={runs}
+                  shown={viewing ?? run?.id}
+                  onPick={pickRun}
+                  onDownload={shown && !running ? () => downloadLog(shown.run.id) : undefined}
+                  onDelete={review && !busy ? () => setDeleting(true) : undefined}
+                />
               </span>
             )}
-            {shown && !running && (
-              <RunLogButton key={shown.run.id} runId={shown.run.id} repo={pr.repository.nameWithOwner} pr={pr.number} />
-            )}
-            {review !== undefined && !queued && !running && (
-              <ModelPicker value={choice} onChange={setChoice} label="Model and effort for this review" />
-            )}
-            {review !== undefined && (
-              <button onClick={generate} disabled={!!claudeDown && !queued && !running} title={claudeDown ?? undefined}>
-                {queued ? "Cancel" : running ? "Stop" : review ? "↻ Re-run" : "Generate review"}
-              </button>
-            )}
-            {review && viewing === null && !queued && !running && (
-              <PostButton
-                prId={pr.id}
-                onRerun={generate}
-                onPosted={() => invoke<Review | null>("review", { id: pr.id }).then(setReview, (e) => setError(String(e)))}
-              />
-            )}
             {viewing === null && <ApproveButton prId={pr.id} />}
-            {review && viewing === null && !queued && !running && (
-              <CommentButton
-                prId={pr.id}
-                onPosted={() => invoke<Review | null>("review", { id: pr.id }).then(setReview, (e) => setError(String(e)))}
-              />
-            )}
-            {review && !queued && !running && <DeleteReview prId={pr.id} onDeleted={() => setReview(null)} />}
           </span>
         </div>
         <div className="muted meta-line">
@@ -388,6 +364,21 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
           <IssueChips prId={pr.id} repo={pr.repository.nameWithOwner} />
         </div>
       </header>
+      <DeleteReview
+        prId={pr.id}
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        onDeleted={() => {
+          setReview(null);
+          setViewing(null);
+          setRuns([]);
+        }}
+      />
+      {logNote && logNote.run === shown?.run.id && (
+        <p className="muted log-note" role="status">
+          {logNote.text}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {claudeDown && (
         <p className="notice" role="status">

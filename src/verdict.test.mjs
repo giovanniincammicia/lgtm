@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { failedNotice, impactTip, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
+import { attention, failedNotice, impactTip, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
 
 const reviewed = (o = {}) => ({
   state: "reviewed",
@@ -219,4 +219,24 @@ test("the Impact tip gives the level and the Review's reason, without a definiti
   assert.equal(impactTip("amber"), "Medium impact");
   const chip = verdictLine({ review: reviewed(), ciFailing: false }).find((c) => c.kind === "impact");
   assert.equal(chip.title, impactTip("red", "Touches every request"));
+});
+
+test("the Re-run dot says what needs attention, one short text per reason, and is off otherwise", () => {
+  const done = { state: "complete", error: null };
+  assert.equal(attention(reviewed(), done), "");
+  assert.equal(attention(null, undefined), "");
+  assert.equal(attention(reviewed({ stale: true }), done), "New commits since this review. Re-run to update it.");
+  assert.equal(attention(reviewed({ staleParent: 12 }), done), "Parent #12 has new commits. Re-run to update this review.");
+  assert.equal(
+    attention(reviewed(), { state: "incomplete", error: "The agent quit early." }),
+    "This Review is incomplete: The agent quit early. It shows what that update submitted.",
+  );
+  assert.equal(
+    attention(reviewed({ stale: true, staleParent: 12 }), { state: "interrupted", error: null }),
+    "New commits since this review. Parent #12 has new commits. Re-run to update it. This Review is interrupted. It shows what that update submitted.",
+  );
+});
+
+test("the Re-run dot doesn't ask for a re-run while one is queued or running", () => {
+  assert.equal(attention(reviewed({ state: "running", stale: true }), undefined), "New commits since this review.");
 });

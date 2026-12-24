@@ -46,6 +46,7 @@ export function FindingsPane({
   mustOnly = 0,
   onChanged,
   readOnly = false,
+  onRerun,
 }: {
   prId: string;
   review: Review;
@@ -53,6 +54,7 @@ export function FindingsPane({
   mustOnly?: number;
   onChanged: () => void;
   readOnly?: boolean;
+  onRerun?: () => void;
 }) {
   const [tab, setTab] = useState<"findings" | "chat">("findings");
   const { asked } = useContext(AskContext);
@@ -155,7 +157,7 @@ export function FindingsPane({
         <span className="grow" />
         {tab === "findings" && (
           <>
-            {!readOnly && <PostButton prId={prId} label="Post all to GitHub…" onPosted={onChanged} />}
+            {!readOnly && <PostButton prId={prId} onRerun={onRerun} onPosted={onChanged} />}
             <button
               className="icon-btn"
               aria-pressed={filtering}
