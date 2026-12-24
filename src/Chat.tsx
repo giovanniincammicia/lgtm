@@ -1,10 +1,12 @@
 import { createContext, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { Popover } from "@base-ui/react/popover";
 import { Md } from "./Markdown";
 import { ModelPicker, type ModelChoice } from "./RunPanel";
 import { Hint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
+import { Icon } from "./ui";
 
 type Tokens = { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number };
 type Thread = {
@@ -35,6 +37,13 @@ type Proposal = {
 };
 
 const KIND: Record<string, string> = { finding: "Finding", section: "Section", change: "Change", range: "Lines" };
+const SUBJECT: Record<string, string> = {
+  pr: "this PR",
+  finding: "this Finding",
+  section: "this Section",
+  change: "this Change",
+  range: "these lines",
+};
 const label = (t: Thread) => (t.kind === "pr" ? "This PR" : `${KIND[t.kind] ?? t.kind} · ${t.label}`);
 
 /** `n` changes on every Ask so asking the same item again refocuses it. */
@@ -79,25 +88,12 @@ export function ChatPane({ prId, asked, onReviewChanged }: { prId: string; asked
   if (error) return <p className="muted pad chat-pad">{error}</p>;
   if (!threads) return null;
   const thread = threads.find((t) => t.id === open);
-  const tab = (t: Thread) => (
-    <button key={t.id} role="tab" aria-selected={t.id === open} onClick={() => setOpen(t.id)} title={label(t)}>
-      <span className="ell">{label(t)}</span>
-      {t.resolved && <span className="tag">Fixed</span>}
-    </button>
-  );
-  const earlier = threads.filter((t) => t.earlier);
   return (
     <div className="chat">
       <Hint name="chat">
         Each Thread is about this PR or one item in it. A reply can propose changes to the Review; nothing changes until you Apply.
       </Hint>
-      {threads.length > 1 && (
-        <div className="chat-threads" role="tablist" aria-label="Threads">
-          {threads.filter((t) => !t.earlier).map(tab)}
-          {earlier.length > 0 && <span className="muted chat-earlier">Earlier version</span>}
-          {earlier.map(tab)}
-        </div>
-      )}
+      {thread && <ThreadHeader thread={thread} threads={threads} onPick={setOpen} onChanged={load} />}
       {thread && <ThreadView key={thread.id} thread={thread} onChanged={load} onReviewChanged={onReviewChanged} />}
     </div>
   );
@@ -169,12 +165,13 @@ function ThreadView({
 
   return (
     <div className="chat-thread">
-      <ThreadHeader thread={thread} onChanged={onChanged} />
       <div className="chat-log" aria-live="polite">
-        {messages.length === 0 && <p className="muted">
-            Ask anything about {thread.kind === "pr" ? "this PR" : "this item"}. Replies can read the code and the Review, and suggest
-            changes to the Review that you Apply or Discard.
-          </p>}
+        {messages.length === 0 && !running && (
+          <div className="chat-empty">
+            <h3>Ask about {SUBJECT[thread.kind] ?? "this item"}</h3>
+            <p className="muted">Replies can read the code and the Review, and suggest changes that you Apply or Discard.</p>
+          </div>
+        )}
         {messages.map((m) => (
           <MessageView key={m.id} m={m} />
         ))}
@@ -270,10 +267,26 @@ function ProposalCard({ p, decide }: { p: Proposal; decide: (cmd: "apply_proposa
   );
 }
 
-function ThreadHeader({ thread, onChanged }: { thread: Thread; onChanged: () => void }) {
+function ThreadHeader({
+  thread,
+  threads,
+  onPick,
+  onChanged,
+}: {
+  thread: Thread;
+  threads: Thread[];
+  onPick: (id: number) => void;
+  onChanged: () => void;
+}) {
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const toggle = (o: boolean) => {
+    setOpen(o);
+    setConfirming(false);
+    setError(null);
+  };
   const choose = (c: ModelChoice) =>
     invoke("set_thread_model", { thread: thread.id, model: c.model, effort: c.effort }).then(onChanged, (e) => setError(String(e)));
   const copyCommand = () =>
@@ -287,53 +300,89 @@ function ThreadHeader({ thread, onChanged }: { thread: Thread; onChanged: () => 
         (e) => setError(String(e)),
       );
   const remove = () => {
-    if (!confirming) return setConfirming(true);
-    invoke("delete_thread", { thread: thread.id }).then(onChanged, (e) => setError(String(e)));
+    setConfirming(!confirming);
+    if (!confirming) return;
+    invoke("delete_thread", { thread: thread.id }).then(
+      () => {
+        toggle(false);
+        onChanged();
+      },
+      (e) => setError(String(e)),
+    );
   };
   const commits = thread.new_commits;
+  const row = (t: Thread) => (
+    <Popover.Close key={t.id} aria-current={t.id === thread.id || undefined} onClick={() => onPick(t.id)} title={label(t)}>
+      <span className="menu-check">{t.id === thread.id && "✓"}</span>
+      <span className="ell">{label(t)}</span>
+      {t.resolved && <span className="tag">Fixed</span>}
+    </Popover.Close>
+  );
+  const earlier = threads.filter((t) => t.earlier);
 
   return (
     <div className="chat-head">
-      <strong>{label(thread)}</strong>
+      <strong className="ell" title={label(thread)}>
+        {label(thread)}
+      </strong>
       {thread.resolved && <span className="tag">Fixed</span>}
       {thread.earlier && <span className="tag">Earlier version</span>}
-      {thread.running ? (
-        <span className="muted">
-          {thread.model_id ?? thread.model}
-          {thread.effort ? ` · ${thread.effort}` : ""}
-        </span>
-      ) : (
-        <>
-          <ModelPicker value={{ model: thread.model, effort: thread.effort, warning: null }} onChange={choose} label="Thread model and effort" />
-          {thread.model_id && <span className="muted">{thread.model_id}</span>}
-        </>
-      )}
-      {commits > 0 && (
-        <span className="chat-stale" title="New commits were pushed since this Thread started. It still works; Claude is told the worktree moved.">
-          Stale · {commits} new commit{commits === 1 ? "" : "s"}
-        </span>
-      )}
-      {spend(thread) && <span className="muted chat-spend">{spend(thread)}</span>}
-      <span className="chat-actions">
-        {thread.started && (
-          <button type="button" className="linkbtn" onClick={copyCommand} title="Continue this Thread in your terminal, on its own branch">
-            {copied ? "Copied" : "Copy terminal command"}
-          </button>
-        )}
-        {(thread.started || thread.kind !== "pr") && (
-          <button
-            type="button"
-            className="linkbtn"
-            disabled={thread.running}
-            onClick={remove}
-            onBlur={() => setConfirming(false)}
-            title="Applied Proposals stay applied"
-          >
-            {confirming ? "Delete this Thread?" : "Delete"}
-          </button>
-        )}
-      </span>
-      {error && <span role="alert">{error}</span>}
+      <Popover.Root open={open} onOpenChange={toggle}>
+        <Popover.Trigger className="icon-btn" aria-label="Thread settings" title="Thread settings">
+          <Icon name="gear" />
+        </Popover.Trigger>
+        <Popover.Portal keepMounted>
+          <Popover.Positioner className="menu-pos" align="end" sideOffset={4}>
+            <Popover.Popup className="details stack-s chat-settings" aria-label="Thread settings">
+              {threads.length > 1 && (
+                <div className="chat-threads" role="group" aria-label="Threads">
+                  {threads.filter((t) => !t.earlier).map(row)}
+                  {earlier.length > 0 && <span className="muted">Earlier version</span>}
+                  {earlier.map(row)}
+                </div>
+              )}
+              {thread.running ? (
+                <span className="muted">
+                  {thread.model_id ?? thread.model}
+                  {thread.effort ? ` · ${thread.effort}` : ""}
+                </span>
+              ) : (
+                <>
+                  <ModelPicker value={{ model: thread.model, effort: thread.effort, warning: null }} onChange={choose} label="Thread model and effort" />
+                  {thread.model_id && <span className="muted">{thread.model_id}</span>}
+                </>
+              )}
+              {spend(thread) && <span className="muted">{spend(thread)}</span>}
+              {commits > 0 && (
+                <div>
+                  <div className="stale">
+                    Stale · {commits} new commit{commits === 1 ? "" : "s"}
+                  </div>
+                  <span className="muted">New commits were pushed since this Thread started. It still works; Claude is told the worktree moved.</span>
+                </div>
+              )}
+              {thread.started && (
+                <button type="button" onClick={copyCommand} title="Continue this Thread in your terminal, on its own branch">
+                  {copied ? "Copied" : "Copy terminal command"}
+                </button>
+              )}
+              {(thread.started || thread.kind !== "pr") && (
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={thread.running}
+                  onClick={remove}
+                  onBlur={() => setConfirming(false)}
+                  title="Applied Proposals stay applied"
+                >
+                  {confirming ? "Delete this Thread?" : "Delete"}
+                </button>
+              )}
+              {error && <span role="alert">{error}</span>}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }
