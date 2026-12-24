@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { invoke } from "@tauri-apps/api/core";
 import { IssuePeek, openUrl, type Issue, type Peek } from "./Linked";
 import { typing } from "./Inbox";
-import { laneShown, step } from "./board";
+import { laneShown } from "./board";
 import { openTriage } from "./CreateIssue";
 import { copyText } from "./Post";
 import { toast, toastError } from "./toast";
-import { Icon, ProjectSwitch, Resizer, TopRefresh } from "./ui";
+import { ago } from "./verdict";
+import { Icon, ProjectSwitch, Resizer, Tip, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
 import { Hint } from "./Hints";
 
@@ -22,6 +23,7 @@ export function IssuesPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [repo, setRepo] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
   const inFlight = useRef<number | null>(null);
 
   useEffect(() => {
@@ -70,47 +72,35 @@ export function IssuesPage() {
     return () => window.removeEventListener("focus", onFocus);
   }, [load]);
 
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(tick);
+  }, []);
+
   const current = projects?.find((p) => p.id === project);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const allLanes = view?.lanes ?? [];
-  const scoped = repo === null ? allLanes : allLanes.map((l) => ({ ...l, issues: l.issues.filter((i) => same(i.repository.nameWithOwner, repo)) }));
+  // The colour follows the place in the whole list, so a Lane keeps it when picking a repo hides others.
+  const scoped = allLanes.map((l, n) => ({
+    ...l,
+    color: `var(--lane-${(n % 5) + 1})`,
+    issues: l.issues.filter((i) => repo === null || same(i.repository.nameWithOwner, repo)),
+  }));
   const inScope = (view?.repos ?? []).filter((r) => repo === null || same(r.name, repo));
   const lanes = scoped.filter((l) => laneShown(l.label, inScope, l.issues.length));
   const countFor = (name: string) => allLanes.reduce((n, l) => n + l.issues.filter((i) => same(i.repository.nameWithOwner, name)).length, 0);
   const picked = repo === null ? undefined : view?.repos.find((r) => r.name === repo);
-  const ids = lanes.map((l) => l.issues.map((i) => i.url));
-  const keys = useRef({ ids, load });
-  keys.current = { ids, load };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
-      const el = e.target instanceof HTMLElement ? e.target : null;
-      if (el?.closest('[role="menu"], [role="dialog"]')) return;
-      const k = keys.current;
-      const at = el?.closest<HTMLElement>("[data-issue]")?.dataset.issue ?? null;
-      const move = (key: "j" | "k" | "h" | "l") => {
-        const next = step(k.ids, at, key);
-        // focusVisible: without it WebKit draws no ring when the last focus came from a click.
-        if (next) document.querySelector<HTMLElement>(`[data-issue="${CSS.escape(next)}"] .issue-chip`)?.focus({ focusVisible: true } as FocusOptions);
-      };
-      const actions: Record<string, () => void> = {
-        j: () => move("j"),
-        k: () => move("k"),
-        h: () => move("h"),
-        l: () => move("l"),
-        o: () => at && openUrl(at),
-        r: () => k.load(),
-      };
-      const action = actions[e.key];
-      if (action) {
-        e.preventDefault();
-        action();
-      }
+      if (e.key !== "r" || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      if (e.target instanceof HTMLElement && e.target.closest('[role="menu"], [role="dialog"]')) return;
+      e.preventDefault();
+      load();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [load]);
 
   const own = (name: string) => (repo !== null && same(repo, name)) || (view?.repos.length === 1 && same(view.repos[0].name, name));
   const side = !!view && view.repos.length > 1;
@@ -149,9 +139,9 @@ export function IssuesPage() {
         {view && view.repos.length > 0 && allLanes.every((l) => !l.issues.length) && <p className="muted">No open Issues.</p>}
         {view && view.repos.length > 0 && (
           <>
-            <div className="board" style={{ "--lanes": lanes.length } as CSSProperties}>
+            <div className="board issues-board" style={{ "--lanes": lanes.length } as CSSProperties}>
               {lanes.map((lane, n) => (
-                <section key={lane.title} className="lane" aria-labelledby={`lane-${n}`}>
+                <section key={lane.title} className="lane" style={{ "--lane": lane.color } as CSSProperties} aria-labelledby={`lane-${n}`}>
                   <h3 id={`lane-${n}`}>
                     {lane.title} <span className="muted">{lane.issues.length}</span>
                   </h3>
@@ -162,7 +152,10 @@ export function IssuesPage() {
                         <IssueCard
                           key={i.url}
                           issue={i}
-                          refText={own(repo) ? `#${i.number}` : `${repo}#${i.number}`}
+                          own={own(repo)}
+                          laneLabel={lane.label}
+                          triage={lane.label === null && !!view.repos.find((r) => same(r.name, repo))?.clone}
+                          now={now}
                           load={() => invoke<Peek>("project_issue_peek", { project, repo, number: i.number })}
                         />
                       );
@@ -183,22 +176,63 @@ function RepoAction({ r }: { r: TriageRepo }) {
   return <TriageButton repo={r.name} />;
 }
 
-const copyTriage = (repo: string) =>
-  invoke<string>("triage_command", { repo }).then(copyText).then(() => toast("Command copied"), toastError);
+const copyTriage = (repo: string, issue?: number) =>
+  invoke<string>("triage_command", { repo, issue }).then(copyText).then(() => toast("Command copied"), toastError);
 
 function IssueCard({
   issue,
-  refText,
+  own,
+  laneLabel,
+  triage,
+  now,
   load,
 }: {
   issue: TriageIssue;
-  refText: string;
+  own: boolean;
+  laneLabel: string | null;
+  triage: boolean;
+  now: number;
   load: () => Promise<Peek>;
 }) {
+  const repo = issue.repository.nameWithOwner;
+  const labels = issue.labels.nodes.filter((l) => l.name.toLowerCase() !== laneLabel?.toLowerCase());
+  const rest = labels.slice(2).map((l) => l.name).join(", ");
   return (
-    <li className="card" data-issue={issue.url}>
-      <IssuePeek issue={{ ...issue, state: "OPEN" }} chip={issue.title} refText={refText} load={load} />
-      <span className="muted small card-meta">{refText}</span>
+    <li className="card">
+      <IssuePeek issue={issue} chip={issue.title} card refText={own ? `#${issue.number}` : `${repo}#${issue.number}`} load={load}>
+        {triage && <button onClick={() => copyTriage(repo, issue.number)}>Copy triage command</button>}
+      </IssuePeek>
+      <span className="muted small card-meta">
+        <button className="linkbtn prnum" onClick={() => openUrl(issue.url)} title="Open on GitHub">
+          #{issue.number}
+        </button>
+        {!own && (
+          <>
+            ·<span className="repo" title={repo}>{repo.split("/").pop()}</span>
+          </>
+        )}
+        ·<span>{ago(issue.updatedAt, now)}</span>
+      </span>
+      {(labels.length > 0 || triage) && (
+        <span className="card-foot">
+          <span className="card-labels">
+            {labels.slice(0, 2).map((l) => (
+              <span key={l.name} className="chip" title={l.name}>
+                <span className="swatch" style={{ background: `#${l.color}` }} />
+                <span className="ell">{l.name}</span>
+              </span>
+            ))}
+            {rest && (
+              <Tip text={rest}>
+                <span className="chip" role="img" aria-label={rest} tabIndex={0}>
+                  +{labels.length - 2}
+                </span>
+              </Tip>
+            )}
+          </span>
+          {triage && <button onClick={() => openTriage(repo, issue.number)}>Triage</button>}
+        </span>
+      )}
     </li>
   );
 }

@@ -59,6 +59,17 @@ test("text on an amber fill reads at 4.5:1, light and dark (#115)", () => {
   }
 });
 
+test("Lane colours stand out at 3:1 from the Lane and the page, light and dark", () => {
+  for (const vars of [light, dark]) {
+    for (const n of [1, 2, 3, 4, 5]) {
+      for (const surface of ["--pane", "--bg"]) {
+        const ratio = contrast(resolve(vars, `var(--lane-${n})`), resolve(vars, `var(${surface})`));
+        assert.ok(ratio >= 3, `--lane-${n} on ${surface}: ${ratio.toFixed(2)}`);
+      }
+    }
+  }
+});
+
 test("every focusable element gets the accent ring", () => {
   assert.match(css, /^:focus-visible\s*{\s*outline: 2px solid var\(--accent\);\s*outline-offset: 1px;/m);
 });
