@@ -2314,8 +2314,42 @@ dialog.post {
 }
 dialog.post::backdrop { background: var(--scrim); }
 dialog.post textarea { width: 100%; box-sizing: border-box; font: inherit; }
-dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; padding: 0; margin: 0.5rem 0; }
-.post-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
+dialog.post-review { padding: 0; overflow: hidden; }
+dialog.post-review[open] { display: flex; flex-direction: column; }
+.post-review > header { display: flex; align-items: center; justify-content: space-between; padding: var(--s3) var(--s3) var(--s3) 20px; }
+.post-review h3 { margin: 0; font-size: var(--t-l); font-weight: 600; }
+.post-review h4 { margin: var(--s4) 0 var(--s2); font-size: var(--t-s); font-weight: 600; }
+.post-review h4 .muted { font-weight: 400; }
+.post-review button { min-height: var(--control-h); font-weight: 500; }
+.post-review button.primary { font-weight: 600; }
+.post-review .post-warn { justify-content: space-between; margin-bottom: var(--s3); font-size: var(--t-s); }
+.post-review .post-warn p { margin: 0; }
+.post-review .post-warn button { flex: none; }
+.post-review button.post-icon { display: grid; place-items: center; flex: none; width: var(--control-h); padding: 0; border: 0; background: none; color: var(--muted); }
+.post-review button.post-icon:hover { background: var(--hover); color: var(--fg); }
+.post-body { flex: 1; min-height: 0; overflow: auto; padding: 2px 20px 20px; }
+.post-review > footer { padding: var(--s3) 20px; border-top: 1px solid var(--line); background: var(--pane); }
+.post-send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); font-size: var(--t-s); }
+.post-send .muted { flex: 1 1 12rem; }
+.post-review .seg-tabs label { position: relative; padding: 3px var(--s3); border-radius: var(--r1); color: var(--muted); font-weight: 500; cursor: pointer; }
+.post-review .seg-tabs label:has(:checked) { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.post-review .seg-tabs label:has(:disabled) { opacity: 0.5; cursor: default; }
+.post-review .seg-tabs label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.post-list > * + * { border-top: 1px solid var(--line); }
+.post-row { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s2) var(--s2) var(--s3); }
+.post-row.off { opacity: 0.55; }
+.post-row > input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.post-review button.post-title { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 2px var(--s1); border: 0; background: none; font-weight: 400; text-align: left; }
+.post-title::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid var(--muted); border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); }
+.post-title[aria-expanded="true"]::before { transform: rotate(135deg); }
+.post-what { flex: 1; min-width: 0; }
+.post-what .ftitle { display: block; line-height: 1.35; }
+.post-title:hover .ftitle { text-decoration: underline; }
+.post-what code { display: flex; font-size: var(--t-xs); color: var(--muted); }
+.post-what code span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-what code b { flex: none; max-width: 100%; font-weight: 400; color: var(--fg); overflow-wrap: anywhere; }
+.post-text { padding: 0 var(--s4) var(--s3) 63px; overflow-wrap: anywhere; }
+.post-text .factions { justify-content: flex-end; }
 .post-warn { border-left: 3px solid var(--warn); padding: 0.25rem 0.75rem; display: flex; gap: 1rem; align-items: center; }
 .post-error { color: var(--fail); white-space: pre-wrap; }
 

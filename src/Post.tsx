@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useCommands } from "./commands";
+import { Md } from "./Markdown";
+import { SevChip, type Finding } from "./Tour";
+import { Icon } from "./ui";
 
 type Verdict = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
 
 type DraftComment = {
   finding: number;
   title: string;
+  severity: Finding["severity"];
   path: string;
   side: "LEFT" | "RIGHT" | null;
   start_line: number | null;
@@ -21,7 +25,6 @@ type PostDraft = {
   commit: string;
   own_pr: boolean;
   verdict: Verdict;
-  body: string;
   comments: DraftComment[];
   head_moved: boolean;
   new_commits: number | null;
@@ -35,9 +38,91 @@ const VERDICTS: [Verdict, string][] = [
 ];
 
 const lines = (c: DraftComment) =>
-  c.line == null
-    ? `${c.path} (file)`
-    : `${c.path}:${c.start_line != null ? `${c.start_line}–` : ""}${c.line}${c.side === "LEFT" ? " (old)" : ""}`;
+  c.line == null ? " (whole file)" : `:${c.start_line != null ? `${c.start_line}–` : ""}${c.line}${c.side === "LEFT" ? " (old)" : ""}`;
+
+function CommentRow({ c, onChange }: { c: DraftComment; onChange: (c: Partial<DraftComment>) => void }) {
+  const [open, setOpen] = useState(false);
+  /** The text before this edit, for Cancel; null when not editing. */
+  const [before, setBefore] = useState<string | null>(null);
+  const pencil = useRef<HTMLButtonElement>(null);
+  const cut = c.path.lastIndexOf("/") + 1;
+  const heading = `**${c.title}**\n\n`;
+  const stop = () => {
+    setBefore(null);
+    pencil.current?.focus();
+  };
+  const cancel = () => {
+    if (before != null) onChange({ text: before });
+    stop();
+  };
+  return (
+    <div role="listitem">
+      <div className={c.ticked ? "post-row" : "post-row off"}>
+        <input type="checkbox" aria-label={`Post: ${c.title}`} checked={c.ticked} onChange={(e) => onChange({ ticked: e.target.checked })} />
+        <button
+          className="post-title"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+            setBefore(null);
+          }}
+        >
+          <span className="post-what">
+            <span className="ftitle">{c.title}</span>
+            <code title={c.path}>
+              <span>{c.path.slice(0, cut)}</span>
+              <b>
+                {c.path.slice(cut)}
+                {lines(c)}
+              </b>
+            </code>
+          </span>
+          <SevChip f={c} />
+        </button>
+        <button
+          ref={pencil}
+          className="post-icon"
+          aria-label={`Edit comment: ${c.title}`}
+          title="Edit comment"
+          onClick={() => {
+            setOpen(true);
+            setBefore(before ?? c.text);
+          }}
+        >
+          <Icon name="pencil" />
+        </button>
+      </div>
+      {open && (
+        <div className="post-text">
+          {before == null ? (
+            <Md text={c.text.startsWith(heading) ? c.text.slice(heading.length) : c.text} />
+          ) : (
+            <>
+              <textarea
+                autoFocus
+                aria-label={`Comment: ${c.title}`}
+                rows={Math.min(14, c.text.split("\n").length + 2)}
+                value={c.text}
+                onChange={(e) => onChange({ text: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  // Else Escape also closes the dialog.
+                  e.preventDefault();
+                  e.stopPropagation();
+                  cancel();
+                }}
+              />
+              <div className="factions">
+                <button onClick={cancel}>Cancel</button>
+                <button onClick={stop}>Done</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Every edit is saved locally as made; Post sends only the stored draft, by its id. */
 export function PostButton({
@@ -73,7 +158,7 @@ export function PostButton({
 
   const change = (d: PostDraft) => {
     setDraft(d);
-    const edit = { verdict: d.verdict, body: d.body, comments: d.comments.map((c) => [c.finding, c.text, c.ticked]) };
+    const edit = { verdict: d.verdict, comments: d.comments.map((c) => [c.finding, c.text, c.ticked]) };
     saved.current = invoke("save_post_draft", { draft: d.id, edit }).catch((e) => setError(String(e)));
   };
   const comment = (i: number, c: Partial<DraftComment>) =>
@@ -117,103 +202,109 @@ export function PostButton({
   ]);
 
   const ticked = draft?.comments.filter((c) => c.ticked) ?? [];
-  const needsBody = draft != null && draft.verdict !== "APPROVE" && draft.body.trim() === "" && ticked.length === 0;
+  const count = `${ticked.length} comment${ticked.length === 1 ? "" : "s"}`;
+  const blocked =
+    draft && draft.verdict !== "APPROVE" && ticked.length === 0
+      ? "Tick a comment to post."
+      : ticked.some((c) => c.text.trim() === "")
+        ? "A ticked comment is empty: write it or untick it."
+        : null;
+  const action = {
+    COMMENT: `Post ${count}`,
+    APPROVE: ticked.length ? `Approve with ${count}` : "Approve",
+    REQUEST_CHANGES: `Request changes with ${count}`,
+  };
   return (
     <>
       <button onClick={open}>Post all to GitHub…</button>
       {error && !draft && <span role="alert">{error}</span>}
       {draft && (
-        <dialog ref={dialog} className="post" aria-label="Post to GitHub" onClose={() => setDraft(null)}>
-          <h3>Post a review</h3>
-          {draft.head_moved && (
-            <div className="post-warn" role="status">
-              <p>
-                {draft.new_commits != null
-                  ? `${draft.new_commits} new commit${draft.new_commits === 1 ? "" : "s"} since this review.`
-                  : "The PR's head moved since this review."}{" "}
-                Posting goes against the reviewed commit <code>{draft.commit.slice(0, 7)}</code>.
-              </p>
-              {onRerun && (
-                <button
-                  onClick={() => {
-                    close();
-                    onRerun();
-                  }}
-                >
-                  Cancel and re-run
-                </button>
-              )}
-            </div>
-          )}
-          <fieldset className="verdict">
-            <legend>Verdict</legend>
-            {VERDICTS.map(([v, label]) => (
-              <label key={v}>
-                <input
-                  type="radio"
-                  name="verdict"
-                  checked={draft.verdict === v}
-                  disabled={draft.own_pr && v !== "COMMENT"}
-                  onChange={() => change({ ...draft, verdict: v })}
-                />{" "}
-                {label}
-              </label>
-            ))}
-            {draft.own_pr && <span className="muted">Your own PR: comment only.</span>}
-          </fieldset>
-          <textarea
-            aria-label="Review body"
-            placeholder="Optional summary (the comments below are posted as they are)"
-            rows={3}
-            value={draft.body}
-            onChange={(e) => change({ ...draft, body: e.target.value })}
-          />
-          <h4>
-            Comments <span className="muted">({ticked.length} of {draft.comments.length})</span>
-          </h4>
-          {draft.comments.length === 0 && <p className="muted">No open Findings left to post.</p>}
-          <ul className="post-list">
-            {draft.comments.map((c, i) => (
-              <li key={c.finding}>
-                <label>
-                  <input type="checkbox" checked={c.ticked} onChange={(e) => comment(i, { ticked: e.target.checked })} />{" "}
-                  <code>{lines(c)}</code> {c.title}
-                </label>
-                {c.ticked && (
-                  <textarea
-                    aria-label={`Comment on ${lines(c)}`}
-                    rows={3}
-                    value={c.text}
-                    onChange={(e) => comment(i, { text: e.target.value })}
-                  />
+        <dialog ref={dialog} className="post post-review" aria-label="Post to GitHub" onClose={() => setDraft(null)}>
+          <header>
+            <h3>Post a review</h3>
+            <button className="post-icon" aria-label="Close" title="Close" onClick={close}>
+              <Icon name="x" />
+            </button>
+          </header>
+          <div className="post-body">
+            {draft.head_moved && (
+              <div className="post-warn" role="status">
+                <p>
+                  {draft.new_commits != null
+                    ? `${draft.new_commits} new commit${draft.new_commits === 1 ? "" : "s"} since this review.`
+                    : "The PR's head moved since this review."}{" "}
+                  Posting goes against the reviewed commit.
+                </p>
+                {onRerun && (
+                  <button
+                    onClick={() => {
+                      close();
+                      onRerun();
+                    }}
+                  >
+                    Cancel and re-run
+                  </button>
                 )}
-              </li>
-            ))}
-          </ul>
-          <p className="muted">
-            GitHub receives: {VERDICTS.find(([v]) => v === draft.verdict)?.[1]}, the body above, and {ticked.length}{" "}
-            comment{ticked.length === 1 ? "" : "s"} (inline or on a whole file) exactly as written, on commit <code>{draft.commit.slice(0, 7)}</code>.
-          </p>
-          {error && (
-            <p role="alert" className="post-error">
-              {error}
-            </p>
-          )}
-          {draft.pending_review && (
-            <div className="post-warn" role="status">
-              <p>An earlier post from this app left a pending review on GitHub. Delete it to post again.</p>
-              <button disabled={posting} onClick={deletePending}>
-                Delete pending review
+              </div>
+            )}
+            <div className="row">
+              <div className="seg-tabs" role="radiogroup" aria-label="Verdict">
+                {VERDICTS.map(([v, label]) => (
+                  <label key={v}>
+                    <input
+                      type="radio"
+                      name="verdict"
+                      className="sr-only"
+                      checked={draft.verdict === v}
+                      disabled={draft.own_pr && v !== "COMMENT"}
+                      onChange={() => change({ ...draft, verdict: v })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {draft.own_pr && <span className="muted">Your own PR: comment only.</span>}
+            </div>
+            <h4>
+              Comments <span className="muted">{ticked.length} of {draft.comments.length}</span>
+            </h4>
+            {draft.comments.length === 0 ? (
+              <p className="muted">No open Findings left to post.</p>
+            ) : (
+              <div role="list" className="post-list disc-box">
+                {draft.comments.map((c, i) => (
+                  <CommentRow key={c.finding} c={c} onChange={(x) => comment(i, x)} />
+                ))}
+              </div>
+            )}
+          </div>
+          <footer>
+            {error && (
+              <p role="alert" className="post-error">
+                {error}
+              </p>
+            )}
+            {draft.pending_review && (
+              <div className="post-warn" role="status">
+                <p>An earlier post from this app left a pending review on GitHub. Delete it to post again.</p>
+                <button disabled={posting} onClick={deletePending}>
+                  Delete pending review
+                </button>
+              </div>
+            )}
+            <div className="post-send">
+              <span className="muted" role="status">
+                {blocked ?? (
+                  <>
+                    As {draft.account}, on commit <code>{draft.commit.slice(0, 7)}</code>
+                  </>
+                )}
+              </span>
+              <button className="primary" disabled={posting || blocked != null} onClick={post}>
+                {posting ? "Posting…" : action[draft.verdict]}
               </button>
             </div>
-          )}
-          <div className="factions">
-            <button className="primary" disabled={posting || needsBody} onClick={post}>
-              {posting ? "Posting…" : `Post as ${draft.account}`}
-            </button>
-            <button onClick={close}>Close</button>
-            {needsBody && <span className="muted">Write a body or tick a comment to comment or request changes.</span>}
-          </div>
+          </footer>
         </dialog>
       )}
     </>

@@ -387,6 +387,7 @@ const ICONS = {
   keyboard: <path d="M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6" />,
   filter: <path d="M2 3h12L9.5 8.5V13l-3-1.5V8.5z" />,
   refresh: <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />,
+  pencil: <path d="M10.8 2.7l2.5 2.5L5.5 13H3v-2.5zM9.3 4.2l2.5 2.5" />,
   copy: <path d="M5.5 5.5h7v7h-7zM3.5 10.5v-7h7" />,
   move: <path d="M2.5 8h10M9 4.5L12.5 8 9 11.5" />,
   down: <path d="M4 6l4 4 4-4" />,

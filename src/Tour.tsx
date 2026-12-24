@@ -118,7 +118,7 @@ export function SectionMark({ s }: { s: Section }) {
   );
 }
 
-export function SevChip({ f }: { f: Finding }) {
+export function SevChip({ f }: { f: Pick<Finding, "severity"> }) {
   return <span className={`sev ${f.severity ?? "imp"}`}>{f.severity ? SEVERITY[f.severity] : "Improvement"}</span>;
 }
 
