@@ -62,7 +62,7 @@ Write each Section's explanation at product altitude, for someone who will not r
 
 Fill in one category (correctness, security, breaking change, error handling, data integrity, performance, tests, maintainability), a confidence, the reason you flagged it, the few lines that prove it as evidence, and, when you can write it, proposed code as a drop-in replacement for the anchored lines.
 
-Every Finding costs the reader a decision, so file only those worth one. Leave out what needs no human (lint and format tools report it), what cannot happen (nearby code prevents it) and what gains nothing (a new name for something that reads fine, a test for code too simple to break, a compliment). In a few sentences, say what goes wrong, what that leads to, then the repair.
+File every defect the code supports, small ones included, and each improvement that would make the change safer to run or easier to maintain. Leave out only what needs no human (lint and format tools report it), what cannot happen (nearby code prevents it) and what gains nothing (a new name for something that reads fine, a test for code too simple to break, a compliment). In a few sentences, say what goes wrong, what that leads to, then the repair.
 
 **Confidence** is the share of Findings like this one that would turn out real, from 0 to 1. Give your true number: the reader sees 0.7 and above by default and can reveal the rest, so file a real doubt at 0.55. Under 0.5, file nothing. If something you could not see causes the doubt, name it.
 
