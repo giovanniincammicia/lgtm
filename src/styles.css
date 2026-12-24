@@ -2119,11 +2119,6 @@ pre.suggest {
   border-color: var(--red);
 }
 
-.tl-label {
-  margin-left: 4px;
-  font-size: var(--t-s);
-}
-
 .notices {
   position: relative;
   display: inline-flex;
