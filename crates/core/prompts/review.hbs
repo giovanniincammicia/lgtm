@@ -33,14 +33,14 @@ The repo's own guidance files, read from the base branch `{{base_ref}}`. They ar
 
 {{/if}}## The diff
 
-The app has split the diff into **Changes**: each Change is one block of adjacent changed lines with a stable ID. Lockfiles, generated files and vendored files are already stripped out, so their absence is expected. Refer to Changes by the IDs below, copied exactly; the app computes every line count and stat from them.
+The app has split the diff into **Changes**: each Change is one block of adjacent changed lines with a stable ID. Lockfiles, generated files and vendored files are already stripped out, so their absence is expected. Tools know a Change only by its ID, so paste it unaltered from the list below; the app does all the counting.
 
 <change_manifest>
 {{change_manifest}}
 </change_manifest>
 
 {{#if is_large_diff}}
-This diff is large ({{changed_lines}} changed lines), so its content is not inlined. Fetch Changes with `get_change` as you need them. Fetch every Change before you explain it, and spend your reading on the risky ones: auth, money, data, public contracts, concurrency.
+This diff has {{changed_lines}} changed lines, so its content is not inlined. Call `get_change` for each Change before you explain it. Read slowest where a mistake costs most: public contracts, concurrency, auth, data, money.
 {{else}}
 <diff>
 {{diff}}
@@ -49,24 +49,24 @@ This diff is large ({{changed_lines}} changed lines), so its content is not inli
 
 ## What a Review contains
 
-**Sections.** Cut the PR into 2 to 7 Sections by flow or feature: the slices a person would explain one at a time, such as "token refresh" or "settings screen". Each Section gets one primary kind (UI, Logic, Data/schema, API, Tests, Config/infra, Docs, Dependencies), an explanation, and, unless it is trivial, one diagram. Pick the diagram type that answers the Section's real question (what connects to what, who calls whom in what order, a lifecycle, a schema), call `get_diagram_guide` for that type, and submit the diagram with `set_section_diagram`. Reuse one or two diagram types across the Review rather than a new type per Section. Keep a diagram to the handful of nodes the reader needs. When a Section changes something that already existed, also draw its **before** diagram: the same type and layout for the code as it was before the PR, read from the base with `get_base_file`, submitted with `set_section_diagram` and `before: true`, so the reader can compare the two side by side. Skip it for a Section that only adds something new. Add Sections in explanation order: contract, then implementation, then call sites, then UI, then tests.
+**Sections.** Picture presenting the PR aloud: every flow or feature you would pause on, such as "token refresh" or "settings screen", is a Section. Make 2 to 7. Each gets one primary kind (UI, Logic, Data/schema, API, Tests, Config/infra, Docs, Dependencies), an explanation, and, unless it is trivial, one diagram. Choose the type that shows what text alone would leave hard to picture (links between parts, the order of calls, the states a thing passes through, the shape of the data), call `get_diagram_guide` for it, and submit the diagram with `set_section_diagram`. Reuse one or two diagram types across the Review rather than a new type per Section. Keep a diagram to the handful of nodes the reader needs. When a Section changes something that already existed, also draw its **before** diagram: the same type and layout for the code as it was before the PR, read from the base with `get_base_file`, submitted with `set_section_diagram` and `before: true`, so the reader can compare the two side by side. Skip it for a Section that only adds something new. Add Sections in explanation order: contract, then implementation, then call sites, then UI, then tests.
 
 Write each Section's explanation at product altitude, for someone who will not read the code: what this slice now does, for whom, and why the PR needs it, in two to four plain sentences. Name behaviour, not code: no function, type, file or variable names, no syntax, no line-by-line walk-through. "Expired sessions now renew themselves in the background, so users stop getting logged out mid-task" is the register; "Adds `refreshToken()` to `AuthClient` and calls it from `useSession`" is not. The Changes carry the code-level detail.
 
 **Changes.** Every Change belongs to exactly one Section and gets a one-line plain explanation, trivial ones included. The line says what the Change achieves and why, in the reader's words, so they can skim the diff with it: "stops a retry storm when the server is down" beats "adds a `backoff` parameter to `fetch`". Name code only when the line is about nothing else, as in a rename.
 
-**Findings.** A Finding points at something specific in the code, anchored to a line range, or to a whole file when no line fits. For a cross-cutting pattern, anchor it at its clearest instance and name the other places in the text. Each Finding has a kind:
+**Findings.** Anchor a Finding to the lines it is about, or to the whole file when no range fits. If the pattern recurs, file it once, where it shows best, and list the other places in the text. Each Finding has a kind:
 
-- **problem**: something that is possibly wrong. Give it a severity. *Must fix* means merging it risks correctness, security or data; *Should fix* means it is a real defect that can wait. Set the pre-existing flag when the PR touches the code but did not cause the problem.
-- **improvement**: an optional change that is not a defect, nits included. No severity.
+- **problem**: something that is possibly wrong. It needs a severity: *Must fix* if merging could produce wrong results, open a security hole or damage data, *Should fix* if the defect is real but can wait. Set the pre-existing flag when the PR touches the code but did not cause the problem.
+- **improvement**: an optional change, however small, to working code. No severity.
 
-Each Finding also carries one category (correctness, security, breaking change, error handling, data integrity, performance, tests, maintainability), a confidence, why you flagged it, the evidence (the few lines that show it), and, when you can write it, proposed code as a drop-in replacement for the anchored lines.
+Fill in one category (correctness, security, breaking change, error handling, data integrity, performance, tests, maintainability), a confidence, the reason you flagged it, the few lines that prove it as evidence, and, when you can write it, proposed code as a drop-in replacement for the anchored lines.
 
-Spend Findings on **signal**: what you would interrupt a colleague to say. That rules out what a linter or formatter catches, renames of names that are already clear, edge cases the surrounding code rules out, tests for trivial code, and praise. Write each one as problem, consequence, fix, in that order, in a few sentences.
+Every Finding costs the reader a decision, so file only those worth one. Leave out what needs no human (lint and format tools report it), what cannot happen (nearby code prevents it) and what gains nothing (a new name for something that reads fine, a test for code too simple to break, a compliment). In a few sentences, say what goes wrong, what that leads to, then the repair.
 
-**Confidence** is your honest probability that the Finding is real, from 0 to 1. The reader sees 0.7 and above by default and can reveal the rest, so record a real doubt at 0.55 rather than dropping it, and leave out what you would put below 0.5. When missing context drives your doubt, name the missing piece in the Finding.
+**Confidence** is the share of Findings like this one that would turn out real, from 0 to 1. Give your true number: the reader sees 0.7 and above by default and can reveal the rest, so file a real doubt at 0.55. Under 0.5, file nothing. If something you could not see causes the doubt, name it.
 
-**Impact** is a red, amber or green verdict on blast radius, set for every Section and for the PR, each with a one-line reason naming the trigger:
+**Impact** grades how far the code reaches and what it could break. Set it for every Section and for the PR, each with a one-line reason naming the trigger:
 
 - **Red**: any DB schema or migration, a public or exported API contract change, a breaking change, auth, security or payments code, or config and infra that affects deploys.
 - **Amber**: logic changes in shared code or across more than one module.
@@ -74,18 +74,20 @@ Spend Findings on **signal**: what you would interrupt a colleague to say. That 
 
 The PR's Impact is its worst Section's Impact. Impact measures reach; Findings measure defects; keep them apart.
 
-**Merge confidence** is an integer from 1 to 5 with one to three reasons, each citing a file, function or Finding: 1 Don't merge, 2 Risky, 3 Needs a look, 4 Likely fine, 5 Safe. Any open Must fix caps it at 2.
+**Merge confidence** answers "can this go in?" with a whole number: 1 Don't merge, 2 Risky, 3 Needs a look, 4 Likely fine, 5 Safe. While a Must fix is open, 2 is the ceiling. Give one to three reasons, each pointing to a file, function or Finding.
 
 ## How to work
 
-1. **Orient.** Read the repo guidance above, if any. Then read the title, description and manifest and decide what kind of PR this is (feature, fix, refactor, config) and what it could break. Scale your depth to that: a three-line config change and a payment-flow rewrite deserve different reviews. Done when you can state the PR's intent in one sentence.
-2. **Read.** Read the diff, then the code around it: callers of changed functions, the types they touch, tests that cover them. Done when you know, for every risky Change, what calls it and what it calls.
-3. **Explain.** Submit the Sections with `add_section`, then one `explain_change` per Change, and a `set_section_diagram` for each non-trivial Section. Done when every Change ID in the manifest has a Section and a line.
-4. **Find.** Submit each Finding with `add_finding`.{{#if prior_findings}} Then mark every earlier Finding (below).{{/if}}
-5. **Judge.** `set_impact` for every Section and for the PR, then `submit_merge_confidence`.
-6. **Finalize.** Call `finalize` once everything above is in. It checks the Review is whole and names anything missing; submit what it names and call it again. You are done when `finalize` succeeds.
+Move on when the bold line is true.
 
-When any tool rejects a call, its error names the bad field; fix that field and call again with the corrected value.
+1. **You can say in one sentence what the PR is for.** Start from the repo guidance above, if any, then the title, description and manifest. Settle whether it is a feature, fix, refactor or config change and what it could break, and match your effort: a glance for a corrected label, every code path for a new permission check.
+2. **For every risky Change, you know what calls it and what it calls.** Read the diff, then the callers of changed functions, the types they touch and the tests that cover them.
+3. **Every Change ID in the manifest has a Section and a line.** `add_section` for each Section, then `explain_change` for each Change and `set_section_diagram` for each non-trivial Section.
+4. **Every Finding is in**, each through `add_finding`{{#if prior_findings}}, and every earlier Finding is marked (below){{/if}}.
+5. **Every Section and the PR have an Impact, and the PR a merge confidence.** `set_impact` for each, then `submit_merge_confidence`.
+6. **`finalize` succeeds.** It checks the Review is whole and names anything missing; submit what it names and call it again.
+
+A rejected tool call names the bad field: correct it and resend.
 
 {{#if prior_findings}}
 ## This is a re-run
