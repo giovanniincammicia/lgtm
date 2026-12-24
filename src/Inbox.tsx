@@ -8,7 +8,7 @@ import { ProjectSwitch, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
 import { RepoSetupNotice } from "./RepoSetup";
 import { UpdateNotice } from "./Update";
-import { FirstProjectNotice, Hint } from "./Hints";
+import { FirstProjectNotice, hintDone, OfferHint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 
 type Row = {
@@ -185,6 +185,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
       if (e.key === "k" && (e.metaKey || e.ctrlKey) && !e.altKey) {
         e.preventDefault();
         setPalette((p) => !p);
+        hintDone("find-pr");
         return;
       }
       if (k.palette || e.metaKey || e.ctrlKey || e.altKey || typing(e.target))
@@ -225,10 +226,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
         <UpdateNotice />
         <RepoSetupNotice refresh={inbox?.polled_at} onDone={reload} />
         <FirstProjectNotice refresh={inbox?.polled_at} />
-        <Hint name="inbox">
-          Your open PRs on every gh account. To review needs you, Mine are yours, Waiting on others you have already reviewed. Open one to see
-          its Review.
-        </Hint>
+        <OfferHint name="find-pr" when={(inbox?.projects.length ?? 0) > 1} />
         <TopRefresh busy={polling} onClick={refresh} title={`Refresh (r) · ${inbox?.polled_at ? `updated ${ago(inbox.polled_at, now)}` : "not polled yet"}`} />
         {!current && (
           <header>

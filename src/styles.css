@@ -247,6 +247,28 @@ nav {
   display: flex;
 }
 
+/* Takes only the room the controls leave, and hides when its text does not fit. */
+.topbar-hint {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  /* Cancels its own gap, so it costs the controls nothing. */
+  margin: 0 0 0 -0.5rem;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--t-s);
+  white-space: nowrap;
+}
+
+.topbar-hint > span {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--s3) 0 0.5rem;
+}
+
 .topbar .refresh.busy svg {
   animation: spin 0.9s linear infinite;
 }
@@ -3232,26 +3254,6 @@ li.warn span {
 
 .setup-repos span {
   font-size: inherit;
-}
-
-.setup-notice.hint {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.hint-icon {
-  flex: none;
-  align-self: flex-start;
-  margin-top: calc(var(--s2) + 2px);
-  color: var(--accent);
-}
-
-.setup-notice.hint .grow {
-  padding-block: var(--s2);
-}
-
-.chat > .hint {
-  margin: var(--s2) var(--s3) 0;
 }
 
 .how dl {

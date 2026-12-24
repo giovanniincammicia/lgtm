@@ -166,7 +166,7 @@ Cool, low-chroma greys carry the structure; saturated colour is rationed to acti
 Token names map to the CSS custom properties in `src/styles.css`, which are the source of truth: `surface` → `--bg`, `ink` → `--fg`, `lane-teal` → `--lane-2`, `lane-violet` → `--lane-3`, `lane-plum` → `--lane-4`, the rest by the same name (`--pane`, `--accent`…). `-dark` keys are the values those properties take under `prefers-color-scheme: dark`.
 
 ### Primary
-- **Review Blue** (accent): primary buttons, focus rings, the resize handle on hover, improvement severity badges. **Blue Wash** (accent-soft) is the background of one-time hints, which also carry a Review Blue info icon and left edge.
+- **Review Blue** (accent): primary buttons, focus rings, the resize handle on hover, improvement severity badges. **Blue Wash** (accent-soft) is the background of pressed icon buttons and selected files and filters.
 
 ### Secondary
 - **Lane colours** (`--lane-1` to `--lane-5`): Review Blue, Lane Teal, Lane Violet, Lane Plum, Slate. On the Issues board they tell one Lane from the next by its place in the Project's list, and start again after five. They mean nothing else.
@@ -279,6 +279,9 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 
 ### Toast
 The passing result of an action, or a Review that ended (`toast` in `src/toast.tsx`). Desk White with a Strong Hairline, 10px corners and Float shadow, 13px: a weight-500 title, an optional Slate line, one optional button and a close button. An error, or a Review that ended incomplete or failed, has a Signal Red border. Bottom left, above the pager and away from the chat input and the review header's buttons; in a PR it narrows to the Sections rail, and moves under the header where the panes stack. A success leaves after 5 seconds, an error after at least 12; hover or keyboard focus holds them, and `F6` moves focus there. At most three show. Lasting states, form errors and anything in an open dialog stay where they are, never in a toast.
+
+### Hint
+One muted 13px line with an info icon in the top bar, right-aligned before its buttons (`HintLine` in `src/Hints.tsx`), teaching one action. At most one a day in the whole app; it goes for good when the action is done, else comes back a week later. No close button. It takes only the room the controls leave, and hides when its text does not fit.
 
 ### Disclosures
 Content that starts closed (Fixed and Ignored Findings, Hidden files) sits in a Desk White box with a hairline and 10px corners (`.disc-box`). Each header (`.disc`) is 36px: a chevron, a 13px semibold label and, when it holds a list, a count pill on the right. Neighbouring disclosures share one box, split by a hairline. Findings inside are flat one-line rows, not cards: a Pass Green check marks a Fixed one, which drops its severity; an Ignored one keeps its severity as muted text.

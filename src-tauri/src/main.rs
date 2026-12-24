@@ -42,8 +42,13 @@ fn finish_setup(app: State<'_, Arc<App>>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn dismissed_hints(app: State<'_, Arc<App>>) -> Result<Vec<String>, String> {
-    app.dismissed_hints()
+fn next_hint(app: State<'_, Arc<App>>, relevant: Vec<String>) -> Result<Option<String>, String> {
+    app.next_hint(&relevant)
+}
+
+#[tauri::command]
+fn hint_shown(app: State<'_, Arc<App>>, name: String) -> Result<(), String> {
+    app.hint_shown(&name)
 }
 
 #[tauri::command]
@@ -763,7 +768,8 @@ fn main() {
             claude_checks,
             first_launch,
             finish_setup,
-            dismissed_hints,
+            next_hint,
+            hint_shown,
             dismiss_hint,
             reset_hints,
             first_project_notice,
