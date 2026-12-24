@@ -6,7 +6,7 @@ import { laneShown, step } from "./board";
 import { openTriage } from "./CreateIssue";
 import { copyText } from "./Post";
 import { toast, toastError } from "./toast";
-import { Icon, Item, More, ProjectSwitch, Resizer, Sep, TopRefresh } from "./ui";
+import { Icon, ProjectSwitch, Resizer, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
 import { Hint } from "./Hints";
 
@@ -158,13 +158,11 @@ export function IssuesPage() {
                   <ul>
                     {lane.issues.map((i) => {
                       const repo = i.repository.nameWithOwner;
-                      const r = view.repos.find((x) => x.name.toLowerCase() === repo.toLowerCase());
                       return (
                         <IssueCard
                           key={i.url}
                           issue={i}
                           refText={own(repo) ? `#${i.number}` : `${repo}#${i.number}`}
-                          triage={n === 0 && !!r?.clone}
                           load={() => invoke<Peek>("project_issue_peek", { project, repo, number: i.number })}
                         />
                       );
@@ -185,38 +183,22 @@ function RepoAction({ r }: { r: TriageRepo }) {
   return <TriageButton repo={r.name} />;
 }
 
-const copyTriage = (repo: string, issue?: number) =>
-  invoke<string>("triage_command", { repo, issue }).then(copyText).then(() => toast("Command copied"), toastError);
+const copyTriage = (repo: string) =>
+  invoke<string>("triage_command", { repo }).then(copyText).then(() => toast("Command copied"), toastError);
 
 function IssueCard({
   issue,
   refText,
-  triage,
   load,
 }: {
   issue: TriageIssue;
   refText: string;
-  triage: boolean;
   load: () => Promise<Peek>;
 }) {
-  const repo = issue.repository.nameWithOwner;
   return (
     <li className="card" data-issue={issue.url}>
       <IssuePeek issue={{ ...issue, state: "OPEN" }} chip={issue.title} refText={refText} load={load} />
       <span className="muted small card-meta">{refText}</span>
-      <span className="card-foot">
-        <span className="grow" />
-        <More label={`Actions for ${refText}`}>
-          {triage && (
-            <>
-              <Item onClick={() => openTriage(repo, issue.number)}>Triage</Item>
-              <Item onClick={() => copyTriage(repo, issue.number)}>Copy triage command</Item>
-              <Sep />
-            </>
-          )}
-          <Item onClick={() => openUrl(issue.url)}>Open on GitHub</Item>
-        </More>
-      </span>
     </li>
   );
 }
