@@ -32,7 +32,7 @@ Local-first and user-controlled. It runs on your own `gh` and your own logged-in
 - Runs beside the user's terminal and GitHub; invokes `gh`, `claude` and `git` found through the login-shell PATH.
 - Multiple GitHub accounts; each Project belongs to exactly one account, which reads, posts and triages for it.
 - Reviews read a per-PR worktree built from fetched refs, never touching the user's branches or working tree.
-- Keyboard-driven (`j`/`k`, `Enter`, `/`, `cmd+k`, `[`/`]` and more) alongside the mouse.
+- Everything works with `Tab` and `Enter` as well as the mouse; the Inbox adds shortcuts (`/`, `cmd+k`, `[`/`]`, `r`), and an open Review has its own.
 - Inbox refreshes on demand, on window focus and on a timer; last-polled data shows at startup.
 - Issue triage hands off to the user's own Claude Code session.
 
