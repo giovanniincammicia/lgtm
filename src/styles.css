@@ -488,8 +488,7 @@ ul.repos li {
   isolation: isolate;
 }
 
-.card.child,
-.lane li.ghost.child {
+.lane li {
   position: relative;
 }
 
@@ -509,8 +508,23 @@ ul.repos li {
 }
 
 .lane li.ghost.child::before {
+  /* No border on a ghost, unlike a card: 1px keeps the lines in one column. */
+  left: calc(-1 * var(--s3) + 1px);
   width: var(--s2);
   height: calc(var(--s2) + 0.75rem);
+}
+
+.stack-past {
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--s2) - 2px);
+  bottom: -2px;
+  left: calc(-1 * var(--s3));
+  border-left: 2px solid var(--line-strong);
+}
+
+.ghost > .stack-past {
+  left: calc(-1 * var(--s3) + 1px);
 }
 
 .card .stacked-on {

@@ -39,10 +39,18 @@ export function matches(pr: Pr, query: string): boolean {
   return !q || text.toLowerCase().includes(q);
 }
 
+/** The lines of later children in the stack, where they run past this row. */
+export function StackLines({ depth, past }: { depth: number; past: number[] }) {
+  return [...new Set(past)].map((d) => (
+    <span key={d} className="stack-past" aria-hidden style={{ marginLeft: `calc(${d - depth} * var(--s4))` }} />
+  ));
+}
+
 export function PrCard({
   pr,
   chip,
   depth = 0,
+  lines,
   stackedOn,
   now,
   focused,
@@ -54,6 +62,7 @@ export function PrCard({
   pr: Pr;
   chip?: string;
   depth?: number;
+  lines?: { joined: boolean; past: number[] };
   stackedOn?: number;
   now: number;
   focused: boolean;
@@ -83,11 +92,12 @@ export function PrCard({
 
   return (
     <li
-      className={`card${focused ? " focused" : ""}${depth ? " child" : ""}`}
+      className={`card${focused ? " focused" : ""}${lines?.joined ? " child" : ""}`}
       style={depth ? { marginLeft: `calc(${depth} * var(--s4))` } : undefined}
       data-pr={pr.id}
       aria-current={focused || undefined}
     >
+      <StackLines depth={depth} past={lines?.past ?? []} />
       {stackedOn && <span className="muted small stacked-on">stacked on #{stackedOn}</span>}
       <Tip text={pr.title}>
         <button className="pr-title linkbtn" disabled={!onOpen} onClick={() => onOpen?.(pr)} aria-label={pr.title}>

@@ -39,6 +39,18 @@ export function step(lanes: string[][], at: string | null, key: "j" | "k" | "h" 
   return at;
 }
 
+/** For each row of a stack, given the rows' depths: is its parent above it, and at which depths a line to a later child runs past it. */
+export function stackLines(depths: number[]): { joined: boolean; past: number[] }[] {
+  const parentOf = depths.map((d, i) => {
+    for (let j = i - 1; j >= 0; j--) if (depths[j] < d) return depths[j] === d - 1 ? j : -1;
+    return -1;
+  });
+  return depths.map((_, i) => ({
+    joined: parentOf[i] >= 0,
+    past: depths.filter((_, j) => j > i && parentOf[j] >= 0 && parentOf[j] < i),
+  }));
+}
+
 type LabelledRepo = { labels: string[] | null };
 
 /** A Lane whose label none of the repos in scope has stays hidden; a repo with unknown labels keeps every Lane. */
