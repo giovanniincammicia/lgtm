@@ -101,7 +101,6 @@ body {
 }
 
 button,
-select,
 input,
 textarea {
   font: inherit;
@@ -112,8 +111,7 @@ textarea {
   padding: 3px 8px;
 }
 
-button,
-select {
+button {
   cursor: pointer;
 }
 
@@ -1958,10 +1956,6 @@ ul.reasons li span {
   gap: 6px;
 }
 
-.fform select {
-  max-width: 100%;
-}
-
 .fform input.narrow {
   width: 5rem;
 }
@@ -2970,6 +2964,11 @@ li.list-row:hover {
 :root button.select:is(:not(:disabled):hover, [data-popup-open]) {
   background: var(--pane);
   border-color: var(--muted);
+}
+
+/* Narrow pane: as wide as its text. */
+:root .fpane button.select {
+  min-width: 0;
 }
 
 .select > .icon-svg {
