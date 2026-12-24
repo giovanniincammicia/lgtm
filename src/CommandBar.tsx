@@ -51,7 +51,8 @@ function Bar({ onClose }: { onClose: () => void }) {
 
   const groups = search(offered(), query);
   const flat = groups.flatMap((g) => g.hits);
-  const at = Math.max(0, flat.findIndex((c) => keyOf(c) === active));
+  // Nothing is picked before a word or an arrow, so Enter on a bar just opened does nothing.
+  const at = Math.max(query.trim() ? 0 : -1, flat.findIndex((c) => keyOf(c) === active));
   const go = (i: number) => {
     const next = Math.max(0, Math.min(flat.length - 1, i));
     if (!flat[next]) return;
@@ -92,7 +93,7 @@ function Bar({ onClose }: { onClose: () => void }) {
         aria-expanded={flat.length > 0}
         aria-controls="cmd-list"
         aria-autocomplete="list"
-        aria-activedescendant={flat.length ? `cmd-${at}` : undefined}
+        aria-activedescendant={flat[at] ? `cmd-${at}` : undefined}
         aria-label="Type an action, a page, a PR or an Issue"
         placeholder="Type an action, a page, a PR or an Issue"
         spellCheck={false}

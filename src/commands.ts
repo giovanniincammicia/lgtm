@@ -21,7 +21,7 @@ export type Command = {
 /** The fields a command can do without. */
 export type More = Omit<Partial<Command>, "group" | "label" | "run">;
 
-/** In the order they show with nothing typed; the first must be harmless, as Enter does it. The order also breaks ties, so actions come before long lists. */
+/** In the order they show with nothing typed. The order also breaks ties, so actions come before long lists. */
 const GROUPS = [
   "This page",
   "Review",
