@@ -1,0 +1,134 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+body{margin:0;font-family:var(--font-sans,system-ui);color:var(--foreground,#171717)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--border,#ddd);background:var(--background,#fff);color:var(--foreground,#171717);cursor:pointer}
+.tabs button[data-on]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:transparent}
+.why{font-size:13px;color:var(--muted-foreground,#666);margin:0 0 10px}
+/* app mock, scoped fixed palette from src/styles.css */
+.app{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--r1:6px;--r2:10px;--bg:#fff;--pane:#f4f5f8;--raise:#e9ecf1;--hover:#e2e6ec;--line:#d9dde4;--line-strong:#c6ccd5;--fg:#1c2129;--muted:#5d6675;--accent:#2f6fdb;--accent-soft:#e6eefc;--red:#c93c3c;--amber-soft:#fbf1dc;--amber-ink:#8f5d00;--green:#23885a;--shadow:0 8px 24px rgb(20 25 35/.12),0 1px 3px rgb(20 25 35/.08);
+ background:var(--bg);color:var(--fg);font:14.5px/1.5 "Atkinson Hyperlegible Next",system-ui,sans-serif;border-radius:var(--radius,10px);padding:24px 28px 20px;border:1px solid var(--line);position:relative}
+@media (prefers-color-scheme:dark){.app{--bg:#0f1115;--pane:#151820;--raise:#1c2029;--hover:#232833;--line:#2a2f3a;--line-strong:#363c49;--fg:#d9dde5;--muted:#8a92a3;--accent:#6aa2ff;--accent-soft:#1a2740;--red:#ef5d5d;--amber-soft:#2e2512;--amber-ink:#e8a93a;--green:#4cc38a;--shadow:0 8px 24px rgb(0 0 0/.45)}}
+.app *{box-sizing:border-box}
+.app h1{margin:0 0 20px;font-size:22px;line-height:1.25}
+.app h2{margin:0;font-size:17px}
+.app h3{margin:24px 0 8px;font-size:13px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.app button,.app select,.app input{font:inherit;font-size:13.5px;color:inherit;background:var(--raise);border:1px solid var(--line);border-radius:var(--r1);height:32px;padding:0 10px;cursor:pointer}
+.app input{background:var(--bg);cursor:text}
+.app button:hover{background:var(--hover)}
+.app button.primary{background:var(--accent);color:#fff;border-color:transparent}
+.app button.ghost{background:transparent;border-color:transparent}
+.app button.ghost:hover{background:var(--hover)}
+.app button.danger{color:var(--red)}
+.app button.icon{width:32px;padding:0;background:transparent;border-color:transparent;color:var(--muted);font-size:15px}
+.app button.icon:hover{background:var(--hover);color:var(--fg)}
+.app button.icon.danger:hover{color:var(--red)}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.group{margin-top:20px}
+.ghead{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 8px;margin-bottom:4px;border-radius:var(--r1)}
+.list{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.lrow{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 8px;border-bottom:1px solid var(--line)}
+.lrow:hover,.ghead.hov:hover{background:var(--pane)}
+.repo{font-weight:500;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:var(--raise);color:var(--muted);font-size:12px;font-weight:500;border:0}
+.chip.warn{background:var(--amber-soft);color:var(--amber-ink)}
+button.chip{height:22px;font-size:12px;padding:0 8px;border-radius:999px}
+.clone{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.cdot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.cdot.ok{background:var(--green)}.cdot.hollow{background:transparent;box-shadow:inset 0 0 0 1.5px var(--muted)}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap;cursor:pointer}
+.switch{display:inline-flex;width:34px;height:20px;padding:2px;border-radius:999px;background:var(--line-strong)}
+.switch .t{width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .12s}
+.switch.on{background:var(--accent)}.switch.on .t{transform:translateX(14px)}
+.hoverset{display:flex;gap:2px;opacity:0;transition:opacity .12s}
+.lrow:hover .hoverset,.ghead:hover .hoverset,.hoverset:focus-within{opacity:1}
+.sel{background:var(--accent-soft)!important;box-shadow:inset 3px 0 0 var(--accent)}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(250px,1fr);gap:20px;align-items:start}
+.detail{border:1px solid var(--line);border-radius:var(--r2);padding:16px;background:var(--pane);position:sticky;top:0}
+.detail label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+.detail .full{width:100%}
+.detail .acts{display:grid;gap:6px;margin-top:14px}
+.detail .acts button{text-align:left}
+.toolbar{display:flex;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r2);background:var(--pane);margin-top:16px;min-height:46px;position:sticky;top:0;z-index:2}
+.menu{position:absolute;z-index:20;min-width:210px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r2);box-shadow:var(--shadow);font-size:13px}
+.mi{display:flex;align-items:center;height:30px;padding:0 12px;border-radius:var(--r1);cursor:default}
+.mi:hover{background:var(--hover)}.mi.danger{color:var(--red)}.mi.dis{opacity:.5}
+.msep{margin:4px 0;border-top:1px solid var(--line)}
+.log{margin-top:14px;font-size:12.5px;color:var(--muted);font-family:"Atkinson Hyperlegible Mono",ui-monospace,monospace;min-height:1.5em}
+.log b{color:var(--fg);font-weight:500}
+.foot{display:flex;align-items:center;gap:8px;font-size:13px}
+.ed input{height:28px}
+.ed select{height:28px;font-size:13px}
+</style></head><body>
+<div class="tabs" id="tabs"></div>
+<p class="why" id="why"></p>
+<div class="app" id="app"></div>
+<script>
+const V={
+ A:["A · Azioni al passaggio","Niente menu: icone a destra di ogni riga, visibili al passaggio del mouse (o con Tab). Clic sul nome per rinominare, clic sul chip account per cambiarlo."],
+ B:["B · Pannello di dettaglio","Clic su un Project o un repo: a destra compare un pannello con tutte le sue azioni scritte per esteso. La lista resta pulita."],
+ C:["C · Barra + clic destro","Clic su una riga per selezionarla: la barra in alto mostra le azioni della riga scelta. Clic destro apre le stesse azioni in un menu."],
+ D:["D · Modalità modifica","Vista normale pulita (solo Auto-review). Il bottone Modifica trasforma le righe in campi e bottoni; Fine torna alla vista normale."]};
+let v="A",sel=null,edit=false,menu=null,log="";
+const P=[{id:1,name:"Alomana",account:"gio-alomana",ok:true},{id:2,name:"Side projects",account:"giovanni",ok:false}];
+const R=[{n:"alomana/platform",p:1,c:"/home/g/Projects/platform",auto:true},{n:"alomana/docs",p:1,cached:true,auto:false},{n:"alomana/infra",p:1,auto:false},{n:"giovanni/lgtm",p:2,c:"/home/g/Projects/lgtm",auto:true},{n:"octo/dotfiles",p:null,cached:true,auto:false}];
+const ACC=["gio-alomana","giovanni-work"];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const say=t=>{log=t;draw()};
+const pname=id=>id==null?"No Project":P.find(p=>p.id===id).name;
+function groups(){return[...P.map(p=>({p,rs:R.filter(r=>r.p===p.id)})),{p:null,rs:R.filter(r=>r.p===null)}]}
+function cloneTag(r){return r.c?`<span class="clone" title="${esc(r.c)}"><i class="cdot ok"></i>Linked clone</span>`:r.cached?`<span class="clone muted"><i class="cdot"></i>Cache</span>`:`<span class="clone muted"><i class="cdot hollow"></i>Not cloned</span>`}
+function sw(r){return`<span class="sw" onclick="event.stopPropagation();R.find(x=>x.n==='${r.n}').auto^=1;say('Auto-review ${r.n}: '+(R.find(x=>x.n==='${r.n}').auto?'on':'off'))">Auto-review <span class="switch ${r.auto?"on":""}"><span class="t"></span></span></span>`}
+function chip(p){return`<span class="chip ${p.ok?"":"warn"}">${esc(p.account)}${p.ok?"":" · signed out"}</span>`}
+function head(extra=""){return`<h1>Repositories</h1><div class="row"><button class="primary" onclick="say('Apre: Add repo (cartelle e Find clones dentro, nel tab Find clones)')">＋ Add repo</button><button onclick="say('Apre: New Project…')">New Project</button><span class="grow"></span>${extra}</div>`}
+function foot(){return`<h3>Cache clones</h3><div class="foot"><span class="muted grow">Copies the app made for repos with no linked clone.</span><button class="danger" onclick="say('Clear cache clones')">Clear cache clones</button></div>`}
+const projMove=r=>[...P.map(p=>`<option value="${p.id}" ${r.p===p.id?"selected":""}>${esc(p.name)}</option>`),`<option value="" ${r.p==null?"selected":""}>No Project</option>`].join("");
+const accOpts=p=>[...(ACC.includes(p.account)?[]:[`<option disabled selected>${esc(p.account)} (signed out)</option>`]),...ACC.map(a=>`<option ${a===p.account?"selected":""}>${a}</option>`)].join("");
+function signedOut(p){return p.ok?"":` <button class="ghost small" style="height:24px" onclick="event.stopPropagation();say('Reload accounts')">Reload accounts</button>`}
+
+// A
+function A(){let h=head();for(const{p,rs}of groups()){h+=`<section class="group"><header class="ghead hov"><h2 ${p?`style="cursor:text" title="Click to rename" onclick="say('Rinomina in riga: ${p.name}')"`:""}>${esc(p?p.name:"No Project")}</h2>${p?`<button class="chip ${p.ok?"":"warn"}" title="Change account" onclick="openMenu(event,'acc',${p.id})">${esc(p.account)}${p.ok?"":" · signed out"} ▾</button>`+signedOut(p):""}<span class="grow"></span>${p?`<button class="ghost small" onclick="say('Add repos from GitHub… → ${p.name}')">＋ From GitHub</button><span class="hoverset"><button class="icon" title="Issues board Lanes…" onclick="say('Issues board Lanes… ${p.name}')">☰</button><button class="icon danger" title="Delete project" onclick="say('Delete ${p.name}?')">🗑</button></span>`:""}</header><ul class="list">`;
+ for(const r of rs)h+=`<li class="lrow"><span class="repo">${r.n}</span>${cloneTag(r)}<span class="grow"></span><span class="hoverset">${r.c?`<button class="icon" title="Copy path" onclick="say('Copy path ${r.c}')">⧉</button>`:""}<button class="icon" title="${r.c?"Change clone folder…":"Link a local clone…"}" onclick="say('${r.c?"Change clone folder":"Link a local clone"}… ${r.n}')">📁</button><button class="icon" title="Move to project" onclick="openMenu(event,'move','${r.n}')">↪</button><button class="icon danger" title="Untrack" onclick="say('Untrack ${r.n}')">✕</button></span>${sw(r)}</li>`;
+ h+=`</ul></section>`}return h+foot()}
+
+// B
+function B(){let h=head(),l="";for(const{p,rs}of groups()){const k=p?"p"+p.id:null;l+=`<section class="group"><header class="ghead ${p?"hov":""} ${sel===k&&k?"sel":""}" ${p?`style="cursor:pointer" onclick="pick('${k}')"`:""}><h2>${esc(p?p.name:"No Project")}</h2>${p?chip(p):""}<span class="grow"></span>${p?'<span class="muted">›</span>':""}</header><ul class="list">`;
+ for(const r of rs)l+=`<li class="lrow ${sel===r.n?"sel":""}" style="cursor:pointer" onclick="pick('${r.n}')"><span class="repo">${r.n}</span>${cloneTag(r)}<span class="grow"></span>${sw(r)}</li>`;l+=`</ul></section>`}
+ let d=`<p class="muted small" style="margin:0">Pick a Project or a repo to see what you can change.</p>`;
+ if(sel&&sel[0]==="p"&&!sel.includes("/")){const p=P.find(x=>"p"+x.id===sel);d=`<h2>${esc(p.name)}</h2><label>Name</label><input class="full" value="${esc(p.name)}" onchange="say('Rename → '+this.value)"><label>GitHub account</label><select class="full" onchange="say('Change account → '+this.value)">${accOpts(p)}</select>${p.ok?"":`<p class="small" style="color:var(--amber-ink);margin:6px 0 0">gh is signed out of ${p.account}. <a href="#" onclick="say('Reload accounts');return false">Reload accounts</a></p>`}<div class="acts"><button onclick="say('Add repos from GitHub… → ${p.name}')">＋ Add repos from GitHub…</button><button onclick="say('Issues board Lanes… ${p.name}')">Issues board Lanes…</button><button class="danger" onclick="say('Delete ${p.name}?')">Delete project</button></div>`}
+ else if(sel){const r=R.find(x=>x.n===sel);d=`<h2 style="font-size:15px">${r.n}</h2><label>Clone folder</label>${r.c?`<div class="row"><input class="full" readonly value="${r.c}" style="font-family:monospace;font-size:12.5px"><button class="icon" title="Copy path" onclick="say('Copy path')">⧉</button></div>`:`<p class="muted small" style="margin:0">${r.cached?"Uses a cache clone.":"Not cloned yet; a cache clone is made on first review."}</p>`}<div class="acts" style="margin-top:6px"><button onclick="say('${r.c?"Change clone folder":"Link a local clone"}… ${r.n}')">${r.c?"Change clone folder…":"Link a local clone…"}</button></div><label>Project</label><select class="full" onchange="say('Move ${r.n} → '+this.options[this.selectedIndex].text)">${projMove(r)}</select><div class="acts"><button class="danger" title="Leaves its Project and the Inbox. Reviews are kept." onclick="say('Untrack ${r.n}')">Untrack</button></div>`}
+ return h+`<div class="split">${`<div>${l}</div>`}<aside class="detail" style="margin-top:20px">${d}</aside></div>`+foot()}
+
+// C
+function C(){let t;if(!sel)t=`<span class="muted small">Select a Project or a repo. Right-click works too.</span>`;
+ else if(!sel.includes("/")){const p=P.find(x=>"p"+x.id===sel);t=`<b class="small" style="margin-right:6px">${esc(p.name)}</b><button onclick="say('Add repos from GitHub… → ${p.name}')">＋ From GitHub…</button><button onclick="say('Rename ${p.name}…')">Rename…</button><button onclick="say('Lanes ${p.name}')">Lanes…</button><button onclick="openMenu(event,'acc',${p.id})">Account ▾</button><span class="grow"></span><button class="danger" onclick="say('Delete ${p.name}?')">Delete</button>`}
+ else{const r=R.find(x=>x.n===sel);t=`<b class="small" style="margin-right:6px">${r.n}</b>${r.c?`<button onclick="say('Copy path')">Copy path</button>`:""}<button onclick="say('${r.c?"Change clone folder":"Link a local clone"}…')">${r.c?"Change folder…":"Link clone…"}</button><button onclick="openMenu(event,'move','${r.n}')">Move to ▾</button><span class="grow"></span><button class="danger" onclick="say('Untrack ${r.n}')">Untrack</button>`}
+ let h=head()+`<div class="toolbar">${t}</div>`;
+ for(const{p,rs}of groups()){const k=p?"p"+p.id:null;h+=`<section class="group"><header class="ghead ${p?"hov":""} ${sel===k&&k?"sel":""}" ${p?`style="cursor:default" onclick="pick('${k}')" oncontextmenu="pick('${k}',1);openMenu(event,'ctxp',${p.id});return false"`:""}><h2>${esc(p?p.name:"No Project")}</h2>${p?chip(p)+signedOut(p):""}</header><ul class="list">`;
+ for(const r of rs)h+=`<li class="lrow ${sel===r.n?"sel":""}" style="cursor:default" onclick="pick('${r.n}')" oncontextmenu="pick('${r.n}',1);openMenu(event,'ctxr','${r.n}');return false"><span class="repo">${r.n}</span>${cloneTag(r)}<span class="grow"></span>${sw(r)}</li>`;h+=`</ul></section>`}return h+foot()}
+
+// D
+function D(){let h=head(edit?`<button class="primary" onclick="edit=false;say('Fine')">Done</button>`:`<button onclick="edit=true;say('Modifica')">✎ Edit</button>`);
+ for(const{p,rs}of groups()){h+=`<section class="group ed"><header class="ghead">${p&&edit?`<input value="${esc(p.name)}" style="font-weight:700;font-size:16px;width:180px" onchange="say('Rename → '+this.value)"><select onchange="say('Change account → '+this.value)">${accOpts(p)}</select><span class="grow"></span><button class="ghost small" onclick="say('Add repos from GitHub…')">＋ From GitHub…</button><button class="ghost small" onclick="say('Lanes')">Lanes…</button><button class="icon danger" title="Delete project" onclick="say('Delete ${p.name}?')">🗑</button>`:`<h2>${esc(p?p.name:"No Project")}</h2>${p?chip(p)+signedOut(p):""}`}</header><ul class="list">`;
+ for(const r of rs)h+=`<li class="lrow"><span class="repo">${r.n}</span>${edit?`<span class="grow"></span>${r.c?`<button class="ghost small" title="${r.c}" onclick="say('Copy path')">⧉ Copy path</button>`:""}<button class="small" onclick="say('Folder… ${r.n}')">${r.c?"Change folder…":"Link clone…"}</button><select onchange="say('Move → '+this.options[this.selectedIndex].text)">${projMove(r)}</select><button class="icon danger" title="Untrack" onclick="say('Untrack ${r.n}')">✕</button>`:`${cloneTag(r)}<span class="grow"></span>${sw(r)}`}</li>`;h+=`</ul></section>`}
+ return h+(edit?foot():"")}
+
+function pick(k,keep){sel=keep||sel!==k?k:null;menu=null;draw()}
+function openMenu(e,kind,id){e.stopPropagation();e.preventDefault();const box=document.getElementById("app").getBoundingClientRect();menu={kind,id,x:e.clientX-box.left,y:e.clientY-box.top+6};draw()}
+function menuHtml(){if(!menu)return"";let it=[];const{kind,id}=menu;
+ if(kind==="acc"){const p=P.find(x=>x.id===id);it=[...(ACC.includes(p.account)?[]:[[p.account+" (signed out)",null,"dis"]]),...ACC.map(a=>[(a===p.account?"✓ ":"")+a,`Change account → ${a}`])]}
+ if(kind==="move"){const r=R.find(x=>x.n===id);it=[...P.map(p=>[(r.p===p.id?"✓ ":"")+p.name,`Move ${id} → ${p.name}`]),[(r.p==null?"✓ ":"")+"No Project",`Move ${id} → No Project`]]}
+ if(kind==="ctxp"){const p=P.find(x=>x.id===id);it=[["Add repos from GitHub…","Add from GitHub"],["Rename…","Rename"],["Issues board Lanes…","Lanes"],["Change account ›","(sottomenu account)"],"-",["Delete project","Delete "+p.name,"danger"]]}
+ if(kind==="ctxr"){const r=R.find(x=>x.n===id);it=[...(r.c?[["Copy path","Copy path"]]:[]),[r.c?"Change clone folder…":"Link a local clone…","Folder"],["Move to project ›","(sottomenu project)"],"-",["Untrack","Untrack "+id,"danger"]]}
+ return`<div class="menu" style="left:${Math.min(menu.x,560)}px;top:${menu.y}px" onclick="event.stopPropagation()">${it.map(i=>i==="-"?'<div class="msep"></div>':`<div class="mi ${i[2]||""}" onclick="${i[1]?`menu=null;say('${i[1].replace(/'/g,"")}')`:""}">${esc(i[0])}</div>`).join("")}</div>`}
+function draw(){document.getElementById("tabs").innerHTML=Object.keys(V).map(k=>`<button ${k===v?"data-on":""} onclick="v='${k}';sel=null;edit=false;menu=null;log='';draw()">${V[k][0]}</button>`).join("");
+ document.getElementById("why").textContent=V[v][1];
+ document.getElementById("app").innerHTML={A,B,C,D}[v]()+menuHtml()+`<div class="log">${log?"→ <b>"+esc(log)+"</b> (finto, nessun cambio reale)":"Clicca le azioni: qui vedi cosa farebbero."}</div>`}
+document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
+document.addEventListener("keydown",e=>{if(e.target.closest("input,select"))return;const ks=Object.keys(V),i=ks.indexOf(v);if(e.key==="ArrowRight"||e.key==="ArrowLeft"){v=ks[(i+(e.key==="ArrowRight"?1:ks.length-1))%ks.length];sel=null;edit=false;menu=null;log="";draw()}});
+draw();
+</script></body></html>
