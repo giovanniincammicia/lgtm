@@ -1679,7 +1679,7 @@ impl App {
             &self.spawner,
             &d.account,
             SUBMIT_REVIEW,
-            serde_json::json!({ "review": review, "event": d.verdict, "body": d.body }),
+            serde_json::json!({ "review": review, "event": d.verdict, "body": "" }),
         )?;
         let url = submit["submitPullRequestReview"]["pullRequestReview"]["url"]
             .as_str()

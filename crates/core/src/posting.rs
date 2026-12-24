@@ -19,8 +19,6 @@ pub struct PostDraft {
     /// The PR is the posting account's own: only COMMENT is allowed.
     pub own_pr: bool,
     pub verdict: String,
-    /// The user's own words; never the AI summary.
-    pub body: String,
     pub comments: Vec<DraftComment>,
     pub head_moved: bool,
     pub new_commits: Option<u64>,
@@ -33,6 +31,7 @@ pub struct PostDraft {
 pub struct DraftComment {
     pub finding: i64,
     pub title: String,
+    pub severity: Option<String>,
     pub path: String,
     pub side: Option<String>,
     pub start_line: Option<i64>,
@@ -44,7 +43,6 @@ pub struct DraftComment {
 #[derive(Debug, Clone, Deserialize)]
 pub struct DraftEdit {
     pub verdict: String,
-    pub body: String,
     /// (Finding id, comment text, ticked).
     pub comments: Vec<(i64, String, bool)>,
 }
@@ -121,12 +119,12 @@ pub fn draft(conn: &Connection, pr: &str, account: &str, own_pr: bool) -> Result
     let (review, commit) = to_post(conn, pr)?;
     conn.execute("INSERT OR IGNORE INTO post_drafts (review_id) SELECT id FROM reviews WHERE pr_id = ?1", [pr])
         .map_err(err)?;
-    let (id, verdict, body, stored, pending_review): (i64, Option<String>, String, String, Option<String>) = conn
+    let (id, verdict, stored, pending_review): (i64, Option<String>, String, Option<String>) = conn
         .query_row(
-            "SELECT d.id, verdict, body, comments, pending_review_id FROM post_drafts d
+            "SELECT d.id, verdict, comments, pending_review_id FROM post_drafts d
              JOIN reviews ON reviews.id = d.review_id WHERE reviews.pr_id = ?1 AND kind = 'review'",
             [pr],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .map_err(err)?;
     let stored: HashMap<String, Stored> = serde_json::from_str(&stored).unwrap_or_default();
@@ -142,6 +140,7 @@ pub fn draft(conn: &Connection, pr: &str, account: &str, own_pr: bool) -> Result
             DraftComment {
                 finding: f.id,
                 title: f.title.clone(),
+                severity: f.severity.clone(),
                 path: f.anchor.file.clone(),
                 side: line.map(|_| if f.anchor.side.as_deref() == Some("old") { "LEFT" } else { "RIGHT" }.into()),
                 start_line: start,
@@ -170,7 +169,6 @@ pub fn draft(conn: &Connection, pr: &str, account: &str, own_pr: bool) -> Result
         commit,
         own_pr,
         verdict,
-        body,
         comments,
         head_moved: false,
         new_commits: None,
@@ -198,8 +196,8 @@ pub fn save(conn: &Connection, id: i64, e: &DraftEdit, own_pr: bool) -> Result<(
     }
     let stored = serde_json::to_string(&stored).map_err(|e| e.to_string())?;
     conn.execute(
-        "UPDATE post_drafts SET verdict = ?2, body = ?3, comments = ?4 WHERE id = ?1",
-        params![id, e.verdict, e.body, stored],
+        "UPDATE post_drafts SET verdict = ?2, comments = ?3 WHERE id = ?1",
+        params![id, e.verdict, stored],
     )
     .map_err(err)?;
     Ok(())
@@ -209,9 +207,8 @@ pub fn check(d: &PostDraft) -> Result<(), String> {
     if d.own_pr && d.verdict != "COMMENT" {
         return Err("On your own PR you can only comment.".into());
     }
-    // The ticked comments carry the review; a body is needed only when there are none.
-    if d.verdict != "APPROVE" && d.body.trim().is_empty() && !d.comments.iter().any(|c| c.ticked) {
-        return Err("Write a body or tick a comment: GitHub needs one to comment or request changes.".into());
+    if d.verdict != "APPROVE" && !d.comments.iter().any(|c| c.ticked) {
+        return Err("Tick a comment: GitHub needs one to comment or request changes.".into());
     }
     if d.comments.iter().any(|c| c.ticked && c.text.trim().is_empty()) {
         return Err("A ticked comment is empty; write it or untick it.".into());
