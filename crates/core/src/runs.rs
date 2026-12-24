@@ -111,26 +111,25 @@ pub fn recover(conn: &Connection, now: &str) -> Result<usize, String> {
     .map_err(err)
 }
 
-type RowRun = (i64, String, Option<String>, Option<String>, Option<i64>, Option<String>, Option<String>, bool);
+type RowRun = (i64, String, Option<String>, Option<String>, Option<String>, Option<String>, bool);
 
 pub fn row(conn: &Connection, pr: &str, polled: Option<&Pr>, paused_until: Option<i64>) -> Result<Option<RowReview>, String> {
     let pick = |states: &str, order: &str| -> Result<Option<RowRun>, String> {
         conn.query_row(
             &format!(
-                "SELECT runs.id, runs.state, impact, impact_reason, merge_confidence, head_sha, parent_head_sha, manual FROM runs
+                "SELECT runs.id, runs.state, impact, impact_reason, head_sha, parent_head_sha, manual FROM runs
                  JOIN reviews ON reviews.id = runs.review_id
                  WHERE reviews.pr_id = ?1 AND runs.state IN ({states}) ORDER BY {order} LIMIT 1"
             ),
             [pr],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
         )
         .optional()
         .map_err(err)
     };
     let active = pick("'queued', 'running'", "runs.id")?;
     let shown = pick("'complete', 'incomplete'", "runs.state = 'complete' DESC, runs.id DESC")?;
-    let (impact, impact_reason, merge_confidence) =
-        shown.as_ref().map_or((None, None, None), |s| (s.2.clone(), s.3.clone(), s.4));
+    let (impact, impact_reason) = shown.as_ref().map_or((None, None), |s| (s.2.clone(), s.3.clone()));
     let incomplete = shown.as_ref().is_some_and(|s| s.1 == "incomplete");
     let must_fix = match &shown {
         // The Findings scope of `review::load_run`.
@@ -163,7 +162,6 @@ pub fn row(conn: &Connection, pr: &str, polled: Option<&Pr>, paused_until: Optio
         run,
         impact,
         impact_reason,
-        merge_confidence,
         must_fix,
         incomplete,
         stale,

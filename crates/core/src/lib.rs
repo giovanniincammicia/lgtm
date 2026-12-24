@@ -27,7 +27,7 @@ pub use app::{App, AppConfig, AutoReviewCost, CloneProposal, Clock, CreatedIssue
 pub use chat::{Message, Proposal, Thread};
 pub use diff::{Change, DiffFile, Noise, PrDiff, Stripped};
 pub use doctor::{Check, LoginKind};
-pub use github::{Account, FailingCheck, IssuePeek};
+pub use github::{Account, IssuePeek};
 pub use issue_drafts::IssueDraft;
 pub use inbox::{
     BaseRef, BranchName, ClosingIssue, Ghost, Group, Inbox, InboxProject, Label, Login, Nodes, Oid, ParentPr, Pr, RepoRef,
