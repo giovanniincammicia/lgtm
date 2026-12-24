@@ -3026,3 +3026,37 @@ li.warn span {
   border-radius: var(--r1);
   background: var(--bg);
 }
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.pill {
+  height: 30px;
+  border-radius: var(--r-full);
+  font-size: var(--t-s);
+}
+
+.pill[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.setup-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+
+.setup-opt p {
+  margin: 2px 0 0;
+}
+
+.setup-opt code {
+  overflow-wrap: anywhere;
+}

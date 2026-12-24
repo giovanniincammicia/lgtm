@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Switch } from "@base-ui/react/switch";
 import { Modal, Toggle } from "./ui";
 
 type PendingRepo = { repo: string; clone: string | null; tracked: boolean };
@@ -111,19 +112,14 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
   return (
     <Modal open={!!repo} onClose={onClose} error={error} title={repo ? `Set up ${repo.repo}` : ""}>
       <form className="stack-s" onSubmit={submit}>
-        <label htmlFor="setup-project" className="field-label">
-          Project
-        </label>
-        <select id="setup-project" value={project} onChange={(e) => setProject(e.target.value)}>
-          <option value="">No Project</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
+        <p className="muted">New repo found. Which Project does it belong to? Its gh account and Issues Lanes come from the Project.</p>
+        <div className="pills" role="group" aria-label="Project">
+          {[...projects.map((p) => [String(p.id), p.name]), ["", "No Project"], ["new", "+ New Project"]].map(([v, label]) => (
+            <button key={v} type="button" className="pill" aria-pressed={project === v} onClick={() => setProject(v)}>
+              {label}
+            </button>
           ))}
-          <option value="new">New Project…</option>
-        </select>
-        <p className="muted small">Its gh account and Issues board Lanes come from the Project.</p>
+        </div>
         {creating && (
           <>
             <label htmlFor="setup-name" className="field-label">
@@ -151,31 +147,29 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
           </>
         )}
         {repo?.clone && (
-          <label className="row">
-            <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} />
-            <span>
-              Link the local clone <code>{repo.clone}</code>
-            </span>
-          </label>
+          <Option label="Link local clone" on={link} onChange={setLink}>
+            <code>{repo.clone}</code>
+          </Option>
         )}
-        <Toggle label="Auto-review" title="Review new PRs that need my review or are mine as they appear" on={autoReview} onChange={setAutoReview} />
-        {cost && (
-          <p className="muted small">
-            {cost.text}{" "}
-            {cost.guard_link && (
-              <button
-                type="button"
-                className="linkbtn link"
-                onClick={() => {
-                  onClose();
-                  openSettings("Review");
-                }}
-              >
-                Change the guard
-              </button>
-            )}
-          </p>
-        )}
+        <Option label="Auto-review" on={autoReview} onChange={setAutoReview}>
+          {cost && (
+            <>
+              {cost.text}{" "}
+              {cost.guard_link && (
+                <button
+                  type="button"
+                  className="linkbtn link"
+                  onClick={() => {
+                    onClose();
+                    openSettings("Review");
+                  }}
+                >
+                  Change the guard
+                </button>
+              )}
+            </>
+          )}
+        </Option>
         <footer className="row end">
           <button type="button" className="ghost" onClick={onSkip} disabled={busy}>
             Skip
@@ -186,5 +180,19 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
         </footer>
       </form>
     </Modal>
+  );
+}
+
+function Option({ label, on, onChange, children }: { label: string; on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <div className="setup-opt">
+      <Switch.Root className="switch" checked={on} onCheckedChange={onChange} aria-label={label}>
+        <Switch.Thumb className="thumb" />
+      </Switch.Root>
+      <div>
+        <strong>{label}</strong>
+        <p className="muted small">{children}</p>
+      </div>
+    </div>
   );
 }
