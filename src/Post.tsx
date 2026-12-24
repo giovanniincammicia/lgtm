@@ -223,24 +223,6 @@ export async function copyText(text: string) {
   }
 }
 
-export const copyMarkdown = (prId: string, finding?: number) =>
-  invoke<string>("review_markdown", { id: prId, finding: finding ?? null })
-    .then(copyText)
-    .then(
-      () => null,
-      (e) => String(e),
-    );
-
-export function CopyMarkdownButton({ prId }: { prId: string }) {
-  const [note, setNote] = useState<string | null>(null);
-  return (
-    <>
-      <button onClick={() => copyMarkdown(prId).then((e) => setNote(e ?? "Copied."))}>Copy Markdown</button>
-      {note && <span role="status">{note}</span>}
-    </>
-  );
-}
-
 /** Every edit is saved locally as made; Post sends only the stored draft, by its id. */
 export function CommentPreview({
   prId,
