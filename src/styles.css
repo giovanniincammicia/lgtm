@@ -2651,6 +2651,13 @@ li.list-row:hover {
   text-decoration: underline;
 }
 
+:is(.settings, .dialog, .setup) button:has(> .icon-svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+}
+
 .hover-acts {
   display: flex;
   gap: 2px;
