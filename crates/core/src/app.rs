@@ -19,7 +19,7 @@ use crate::{
     diff::{self, PrDiff},
     doctor::Check,
     findings::{self, FindingEdit, NewFinding},
-    github::{self, Account, FailingCheck, IssuePeek},
+    github::{self, Account, IssuePeek},
     issue_drafts::{self, IssueDraft},
     inbox::{self, ClosingIssue, Inbox, InboxProject, Pr, StackLine, Status},
     launch,
@@ -497,11 +497,6 @@ impl App {
             projects,
             poll_error: None,
         })
-    }
-
-    pub fn failing_checks(&self, pr: &str) -> Result<Vec<FailingCheck>, String> {
-        let pr = self.cached_pr(pr)?;
-        github::failing_checks(&self.spawner, &pr.account, &pr.id)
     }
 
     /// GitHub links closing Issues only for PRs into the default branch; for other bases the

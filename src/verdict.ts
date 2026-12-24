@@ -53,8 +53,11 @@ function stateChip(r: RowReview): VerdictChip | null {
   if (r.state === "queued")
     return r.waitingUntil != null ? chip("held", `Held until ${hhmm(r.waitingUntil)}`, waitingText(r)!) : chip("queued", "Review queued");
   if (r.state === "running") return chip("reviewing", "Reviewing");
-  if (r.incomplete) return chip("incomplete", "Review Incomplete", "The Review ended Incomplete: it stopped early, so some Findings may be missing");
   const stale = staleText(r);
+  if (r.incomplete) {
+    const why = "The Review ended Incomplete: it stopped early, so some Findings may be missing";
+    return chip("incomplete", "Review Incomplete", stale ? `${why}. ${stale}` : why);
+  }
   return stale ? chip("stale", "Review Stale", stale) : null;
 }
 

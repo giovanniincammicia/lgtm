@@ -155,7 +155,6 @@ export function IssuesPage() {
         {projects?.length === 0 && <p className="muted">No Projects yet: create one in Settings.</p>}
         {view && view.repos.length === 0 && <p className="muted">This Project has no repos.</p>}
         {view && view.repos.length > 0 && allLanes.every((l) => !l.issues.length) && <p className="muted">No open Issues.</p>}
-        {side && repo === null && <p className="muted">Pick a repo on the left to triage its new Issues.</p>}
         {view && view.repos.length > 0 && (
           <>
             <div className="board" style={{ "--lanes": lanes.length } as CSSProperties}>

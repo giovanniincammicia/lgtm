@@ -52,7 +52,6 @@ pub struct RowReview {
     /// From the Review shown, kept while a re-run is queued or running.
     pub impact: Option<String>,
     pub impact_reason: Option<String>,
-    pub merge_confidence: Option<i64>,
     /// Open, unresolved must-fix Findings of the Run shown (its Review's manual ones included).
     pub must_fix: u32,
     pub incomplete: bool,

@@ -130,42 +130,6 @@ pub fn ended_prs(spawner: &Spawner, login: &str, ids: &[String]) -> Result<Vec<S
         .collect())
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct FailingCheck {
-    pub name: String,
-    pub url: Option<String>,
-}
-
-const CHECKS_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullRequest { statusCheckRollup {
-  contexts(first: 100) { nodes { __typename
-    ... on CheckRun { name conclusion detailsUrl }
-    ... on StatusContext { context state targetUrl } } } } } } }"#;
-
-/// Fetched on hover, not in the poll query.
-// shortcut: first 100 checks only; page through `contexts` if a repo ever runs more.
-pub fn failing_checks(spawner: &Spawner, login: &str, id: &str) -> Result<Vec<FailingCheck>, String> {
-    let (query, id) = (format!("query={CHECKS_QUERY}"), format!("id={id}"));
-    let out = gh_as(spawner, login, &["api", "graphql", "-f", &query, "-f", &id])?;
-    let page: Value = serde_json::from_str(&out).map_err(|e| format!("checks: {e}"))?;
-    let nodes = page.pointer("/data/node/statusCheckRollup/contexts/nodes").and_then(Value::as_array);
-    let text = |n: &Value, k: &str| n.get(k).and_then(Value::as_str).map(str::to_owned);
-    Ok(nodes
-        .into_iter()
-        .flatten()
-        .filter_map(|n| {
-            let (name, outcome, url) = match text(n, "__typename").as_deref() {
-                Some("CheckRun") => (text(n, "name"), text(n, "conclusion"), text(n, "detailsUrl")),
-                _ => (text(n, "context"), text(n, "state"), text(n, "targetUrl")),
-            };
-            let failed = matches!(
-                outcome.as_deref(),
-                Some("FAILURE" | "ERROR" | "TIMED_OUT" | "CANCELLED" | "ACTION_REQUIRED" | "STARTUP_FAILURE")
-            );
-            failed.then(|| FailingCheck { name: name.unwrap_or_default(), url })
-        })
-        .collect())
-}
-
 pub fn pr_body(spawner: &Spawner, login: &str, id: &str) -> Result<String, String> {
     let query = "query=query($id: ID!) { node(id: $id) { ... on PullRequest { body } } }";
     let out = gh_as(spawner, login, &["api", "graphql", "-f", query, "-f", &format!("id={id}")])?;

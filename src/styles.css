@@ -365,12 +365,14 @@ nav {
 }
 
 .chead .icon-btn,
+.chat-head .icon-btn,
 .fpane .tabs .icon-btn {
   display: flex;
   padding: 6px;
 }
 
 .chead .icon-btn[aria-expanded="true"],
+.chat-head .icon-btn[aria-expanded="true"],
 .fpane .tabs .icon-btn[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent);
@@ -526,13 +528,16 @@ ul.repos li {
 }
 
 .card .pr-title {
+  font-weight: 500;
+}
+
+/* On the span: WebKitGTK ignores line-clamp on a button. */
+.card .pr-title span {
   display: -webkit-box;
+  font-size: inherit;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-weight: 500;
-  text-align: left;
-  overflow-wrap: anywhere;
 }
 
 .card-meta .prnum:hover {
@@ -743,13 +748,9 @@ ul.repos li {
   border: 0;
 }
 
-.lane li.ghost,
-.details li {
+.lane li.ghost {
   padding: 0;
   border: 0;
-}
-
-.lane li.ghost {
   font-size: var(--t-s);
   color: var(--muted);
 }
@@ -790,18 +791,8 @@ ul.repos li {
   margin: 0;
 }
 
-.details ul {
-  margin: var(--s1) 0 0;
-  padding-left: var(--s4);
-  color: var(--fail);
-}
-
 .details p {
   margin: var(--s2) 0 0;
-}
-
-.details .stale {
-  color: var(--amber-ink);
 }
 
 @media (max-width: 56rem) {
@@ -1917,23 +1908,49 @@ pre.suggest {
   padding: 0.75rem;
 }
 
+.chat-settings {
+  max-height: var(--available-height);
+  overflow-y: auto;
+}
+
 .chat-threads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 0.5rem 0.75rem 0;
+  display: grid;
+  max-height: 14rem;
+  overflow-y: auto;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
 }
 
 .chat-threads > button {
-  display: inline-flex;
-  gap: 4px;
+  display: flex;
+  gap: var(--s1);
   align-items: center;
-  max-width: 100%;
+  min-width: 0;
+  padding: var(--s1);
+  background: none;
+  border: 0;
+  text-align: left;
 }
 
-.chat-earlier {
-  flex-basis: 100%;
-  font-size: 0.85em;
+.chat-threads > button:hover {
+  background: var(--hover);
+}
+
+.chat-threads > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.chat-threads .menu-check {
+  flex: none;
+}
+
+.chat-threads > button[aria-current] > .ell {
+  font-weight: 700;
+}
+
+.chat-threads > .muted {
+  padding: var(--s1);
+  font-size: var(--t-xs);
 }
 
 .askbar {
@@ -1961,26 +1978,20 @@ pre.suggest {
 
 .chat-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  align-items: center;
+  gap: 10px;
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--line);
   font-size: var(--t-s);
 }
 
+.chat-head .tag,
+.chat-threads .tag {
+  flex: none;
+}
 
-.chat-spend {
+.chat-head .icon-btn {
   margin-left: auto;
-}
-
-.chat-stale {
-  color: var(--amber-ink);
-}
-
-.chat-actions {
-  display: flex;
-  gap: 10px;
 }
 
 .chat-log {
@@ -1988,6 +1999,27 @@ pre.suggest {
   flex: 1;
   padding: 0.5rem 0.75rem;
   font-size: var(--t-m);
+}
+
+.chat-log:has(> .chat-empty) {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-empty {
+  max-width: 20rem;
+  margin: auto;
+  text-align: center;
+}
+
+.chat-empty h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--t-l);
+}
+
+.chat-empty p {
+  margin: 0;
+  font-size: var(--t-s);
 }
 
 .chat-msg {
