@@ -244,6 +244,7 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 - **Primary:** Review Blue fill, white text (black in dark), weight 600; hover brightens slightly (`filter: brightness(1.08)`).
 - **Danger:** Signal Red fill with white text in dialogs; red text only in plain contexts.
 - **Ghost / icon:** transparent, Slate text; icon buttons are square at control height.
+- **Split button** (`.split`): the review header's Re-run and its arrow, two buttons sharing one hairline. The arrow menu holds everything secondary: model for the next review, Review history, log, delete. An 8px Caution Amber dot inside Re-run means the Review needs attention (Stale, or not complete); the reason is in its tooltip, on hover and keyboard focus. While a review runs, the button is a spinner and Stop, with no dot.
 - **Top bar nav:** transparent, Slate text; the current page gets a Raised Grey fill and Ink text.
 - **Focus:** 2px Review Blue outline, 1px offset. **Disabled:** 50% opacity.
 
@@ -273,7 +274,7 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 - **Segmented tabs:** Raised Grey track with 3px inset; active segment is Desk White with Segment lift and Ink text, others Slate.
 
 ### Disclosures
-Content that starts closed (Fixed and Ignored Findings, Hidden files, View prompt) sits in a Desk White box with a hairline and 10px corners (`.disc-box`). Each header (`.disc`) is 36px: a chevron, a 13px semibold label and, when it holds a list, a count pill on the right. Neighbouring disclosures share one box, split by a hairline. Findings inside are flat one-line rows, not cards: a Pass Green check marks a Fixed one, which drops its severity; an Ignored one keeps its severity as muted text.
+Content that starts closed (Fixed and Ignored Findings, Hidden files) sits in a Desk White box with a hairline and 10px corners (`.disc-box`). Each header (`.disc`) is 36px: a chevron, a 13px semibold label and, when it holds a list, a count pill on the right. Neighbouring disclosures share one box, split by a hairline. Findings inside are flat one-line rows, not cards: a Pass Green check marks a Fixed one, which drops its severity; an Ignored one keeps its severity as muted text.
 
 ### Finding Card (signature)
 The unit of a Review. Raised Grey, hairline border, 6px radius, a 3px left stripe — Caution Amber for a *problem*, Improvement Violet for an *improvement* — then a header line of semibold title and severity badge, and muted metadata below. Focus is the standard blue outline. The stripe is the only place kind is encoded by colour.

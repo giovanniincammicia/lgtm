@@ -364,7 +364,6 @@ nav {
   font-size: var(--t-xs);
 }
 
-.ws-head .icon-btn,
 .chead .icon-btn,
 .chat-head .icon-btn,
 .fpane .tabs .icon-btn {
@@ -1019,59 +1018,48 @@ kbd {
   gap: 0.5rem;
 }
 
-.run-meta {
+.ws-head .actions > button,
+.split > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h);
+}
+
+.split {
+  display: inline-flex;
+}
+
+.split > button:hover,
+.split > button[data-popup-open] {
+  background: var(--hover);
+}
+
+.split > button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.split:has(> .icon) > button:first-child {
+  border-radius: var(--r1) 0 0 var(--r1);
+}
+
+.split > .icon {
+  margin-left: -1px;
+  padding: 3px 6px;
+  border-radius: 0 var(--r1) var(--r1) 0;
+}
+
+.attn {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.log-note {
   font-size: var(--t-s);
   overflow-wrap: anywhere;
-}
-
-.run-log {
-  margin: 0.5rem 0;
-  padding: 0;
-  list-style: none;
-  max-height: 18rem;
-  overflow-y: auto;
-  font-size: var(--t-s);
-  border: 1px solid var(--line);
-}
-
-.run-log li {
-  display: grid;
-  grid-template-columns: 6.5rem 9rem minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.25rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.run-log li:last-child {
-  border-bottom: none;
-}
-
-.run-log .what {
-  font-weight: 600;
-}
-
-.run-log .detail {
-  overflow-wrap: anywhere;
-}
-
-.run-log .warn {
-  color: var(--amber-ink);
-}
-
-.run-usage {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.25rem 1rem;
-  margin: 0.5rem 0;
-  font-size: var(--t-s);
-}
-
-.run-usage dt {
-  color: var(--muted);
-}
-
-.run-usage dd {
-  margin: 0;
 }
 
 .prompt-view {
@@ -1092,14 +1080,6 @@ button.primary {
   border-color: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
-}
-
-.confirm {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--t-m);
 }
 
 .impact-red { background: var(--red); color: var(--on-chip); }
@@ -2123,73 +2103,6 @@ pre.suggest {
   font: inherit;
 }
 
-.timeline {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.tl-dot {
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  border: 2px solid var(--muted);
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-
-.tl-dot.failed {
-  border-color: var(--red);
-}
-
-.tl-dot[aria-current] {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.tl-dot.failed[aria-current] {
-  background: var(--red);
-  border-color: var(--red);
-}
-
-.notices {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--amber-ink);
-  cursor: default;
-}
-
-.notices-pop {
-  display: none;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 60;
-  width: min(340px, calc(100vw - 32px));
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  background: var(--bg);
-  color: var(--fg);
-  font-size: var(--t-s);
-  box-shadow: var(--shadow);
-}
-
-.notices:hover .notices-pop,
-.notices:focus-within .notices-pop {
-  display: flex;
-}
-
-.ws-head .notices-pop .linkbtn {
-  color: var(--accent);
-  text-decoration: underline;
-}
-
 .latest-bar {
   display: flex;
   flex-wrap: wrap;
@@ -2380,6 +2293,17 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
 .menu-caret {
   margin-left: auto;
   color: var(--muted);
+}
+
+.menu-item > .icon-svg {
+  width: 1em;
+  height: 1em;
+}
+
+.menu-cap {
+  padding: var(--s1) var(--s3) 0;
+  color: var(--muted);
+  font-size: var(--t-xs);
 }
 
 .menu-check {
@@ -3319,16 +3243,9 @@ li.warn span {
   font-weight: 600;
 }
 
-.stripped > ul,
-.run-details > .disc > :not(summary) {
+.stripped > ul {
   margin: 0;
   padding: var(--s2) var(--s3) var(--s3);
-}
-
-.run-details > .disc > .prompt-view {
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 calc(var(--r2) - 1px) calc(var(--r2) - 1px);
 }
 
 .disc:last-child > .ffold.fline:last-child > .fcard {

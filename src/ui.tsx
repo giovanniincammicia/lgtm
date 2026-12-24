@@ -19,9 +19,9 @@ export function Tip({
   children: ReactElement<{ "aria-label"?: string }>;
 }) {
   const id = useId();
-  const describe = children.props["aria-label"] !== text;
+  const describe = !!text && children.props["aria-label"] !== text;
   return (
-    <Tooltip.Root>
+    <Tooltip.Root disabled={!text}>
       <Tooltip.Trigger delay={0} render={children} aria-describedby={describe ? id : undefined} />
       {describe && (
         <span id={id} className="sr-only">
@@ -39,11 +39,11 @@ export function Tip({
   );
 }
 
-export function More({ label, children }: { label: string; children: ReactNode }) {
+export function More({ label, trigger = "⋯", children }: { label: string; trigger?: ReactNode; children: ReactNode }) {
   return (
     <Menu.Root>
       <Menu.Trigger className="icon" aria-label={label}>
-        ⋯
+        {trigger}
       </Menu.Trigger>
       <Popup align="end">{children}</Popup>
     </Menu.Root>
@@ -88,6 +88,15 @@ export function Choice<V>(props: {
   );
 }
 
+export function MenuGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Menu.Group>
+      <Menu.GroupLabel className="menu-cap">{label}</Menu.GroupLabel>
+      {children}
+    </Menu.Group>
+  );
+}
+
 export const Sep = () => <Menu.Separator className="menu-sep" />;
 
 export function Sub<V>(props: {
@@ -111,7 +120,7 @@ export function Sub<V>(props: {
   );
 }
 
-function Radios<V>({ value, options, onPick }: { value: V; options: { value: V; label: ReactNode; disabled?: boolean }[]; onPick: (v: V) => void }) {
+export function Radios<V>({ value, options, onPick }: { value: V; options: { value: V; label: ReactNode; disabled?: boolean }[]; onPick: (v: V) => void }) {
   return (
     <Menu.RadioGroup value={value} onValueChange={(v) => v !== value && onPick(v as V)}>
       {options.map((o, i) => (
@@ -334,6 +343,7 @@ const ICONS = {
   refresh: <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />,
   copy: <path d="M5.5 5.5h7v7h-7zM3.5 10.5v-7h7" />,
   move: <path d="M2.5 8h10M9 4.5L12.5 8 9 11.5" />,
+  down: <path d="M4 6l4 4 4-4" />,
   download: <path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M2.5 13.5h11" />,
   x: <path d="M4 4l8 8M12 4l-8 8" />,
   lanes: <path d="M2.5 3h3v10h-3zM6.5 3h3v7h-3zM10.5 3h3v4h-3z" />,

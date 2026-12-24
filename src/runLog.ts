@@ -1,3 +1,5 @@
+import type { Review } from "./Tour";
+
 export type Progress = { at: string; phase: string; tool: string | null; detail: string | null; error: string | null };
 
 type Window = { utilization: number; resetsAt: number };
@@ -22,7 +24,17 @@ export function modelLabel(run: { model: string; model_id: string | null; model_
   return `${run.model_name ?? run.model_id ?? run.model}${run.effort ? ` · ${run.effort}` : ""}`;
 }
 
-export function step(p: Progress): [string, string | null] {
+export function runWhen(r: Review["run"]) {
+  return r.started_at
+    ? new Date(r.started_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "not started";
+}
+
+export function runLabel(r: Review["run"]) {
+  return [runWhen(r), r.head_sha?.slice(0, 7), r.model_id ?? r.model].filter(Boolean).join(" · ");
+}
+
+function step(p: Progress): [string, string | null] {
   if (p.phase === "started") return ["Agent started", null];
   if (p.phase === "section") return ["Section", p.detail];
   if (p.phase === "warning") return ["Warning", p.detail];
@@ -32,7 +44,7 @@ export function step(p: Progress): [string, string | null] {
 
 const fmt = (n: number) => n.toLocaleString();
 
-export function usage(run: RunUsage): [string, string][] {
+function usage(run: RunUsage): [string, string][] {
   const rows: [string, string][] = [["Model", modelLabel(run)]];
   const t = run.tokens;
   if (t)
@@ -49,7 +61,7 @@ export function usage(run: RunUsage): [string, string][] {
   return rows;
 }
 
-export const promptTemplate = (run: RunUsage) => `${run.prompt_edited ? "edited" : "default"} template`;
+const promptTemplate = (run: RunUsage) => `${run.prompt_edited ? "edited" : "default"} template`;
 
 export function runLogText(progress: Progress[], run: RunUsage, prompt: string | null) {
   const steps = progress.map((p) => {

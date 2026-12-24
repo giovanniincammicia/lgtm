@@ -25,7 +25,7 @@ The AI review of one PR; each PR has at most one.
 _Avoid_: Report
 
 **Run**:
-One generation of a Review, for example after a new push or a re-run. An internal term: the app presents one Review that updates, with Runs as dots on a small timeline.
+One generation of a Review, for example after a new push or a re-run. An internal term: the app presents one Review that updates, with its Runs listed under "Review history" in the Re-run menu.
 _Avoid_: Attempt, version
 
 **Incomplete**:
