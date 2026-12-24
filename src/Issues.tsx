@@ -10,7 +10,6 @@ import { copyText } from "./Post";
 import { toast, toastError } from "./toast";
 import { Icon, Item, More, ProjectSwitch, Resizer, Sep, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
-import { Hint } from "./Hints";
 
 type Project = { id: number; name: string; account: string; account_available: boolean };
 export type TriageIssue = Omit<Issue, "state"> & { updatedAt: string };
@@ -151,9 +150,6 @@ export function IssuesPage() {
           {project !== null && <TopRefresh busy={loading} onClick={load} title="Refresh (r)" />}
         </header>
         {error && <p role="alert">{error}</p>}
-        <Hint name="issues">
-          Each Project's open Issues, in Lanes by label. An Issue with none of the Lanes' labels is Untriaged and waits in Triage.
-        </Hint>
         {projects?.length === 0 && <p className="muted">No Projects yet: create one in Settings.</p>}
         {view && view.repos.length === 0 && <p className="muted">This Project has no repos.</p>}
         {view && view.repos.length > 0 && allLanes.every((l) => !l.issues.length) && <p className="muted">No open Issues.</p>}

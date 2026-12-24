@@ -9,6 +9,7 @@ import { Icon, Resizer } from "./ui";
 import { FileTree } from "./FileTree";
 import { rows } from "./tree";
 import { ImpactChip, ImpactTip } from "./VerdictChips";
+import { hintDone, OfferHint } from "./Hints";
 import { openTriage } from "./CreateIssue";
 import { IMPACT, failedNotice, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
 
@@ -364,6 +365,7 @@ export function ReviewTour({
       if (e.key === "ArrowRight") stepRef.current(1);
       else if (e.key === "ArrowLeft") stepRef.current(-1);
       else return;
+      hintDone("sections");
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -374,6 +376,7 @@ export function ReviewTour({
   const loose = open.filter((f) => f.section === null);
   return (
     <div className="tour" ref={top}>
+      <OfferHint name="sections" when={!byFile && review.sections.length > 0} />
       <Resizer name="rail-w" edge="left" />
       <Resizer name="pane-w" edge="right" />
       <nav className="rail" aria-label="Review pages">

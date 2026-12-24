@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     ffi::OsString,
     path::{Path, PathBuf},
     process::Stdio,
@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, Local, NaiveDate, SecondsFormat, Utc};
 use serde::Serialize;
 
 use crate::{
@@ -185,6 +185,9 @@ pub struct App {
 }
 
 type Clones = Vec<(String, PathBuf)>;
+
+/// In the order they are first shown.
+const HINTS: [&str; 3] = ["find-pr", "sections", "diff-lines"];
 
 const RESCAN: chrono::Duration = chrono::Duration::minutes(10);
 
@@ -934,7 +937,52 @@ impl App {
         self.set_setting("launched", "1")
     }
 
-    pub fn dismissed_hints(&self) -> Result<Vec<String>, String> {
+    /// The hint to show now, if any. It counts as shown only once `hint_shown` is called.
+    pub fn next_hint(&self, relevant: &[String]) -> Result<Option<String>, String> {
+        let shown = self.hints_shown()?;
+        let done = self.dismissed_hints()?;
+        let today = self.today();
+        let open = |name: &str| relevant.iter().any(|r| r == name) && !done.iter().any(|d| d == name);
+        if let Some((name, _)) = shown.iter().find(|(_, day)| **day == today) {
+            return Ok(open(name).then(|| name.clone()));
+        }
+        Ok(HINTS
+            .into_iter()
+            .filter(|name| open(name))
+            // A day after today means the computer's clock moved back.
+            .filter(|name| shown.get(*name).is_none_or(|day| !(0..7).contains(&(today - *day).num_days())))
+            .min_by_key(|name| shown.get(*name))
+            .map(str::to_owned))
+    }
+
+    pub fn hint_shown(&self, name: &str) -> Result<(), String> {
+        // Still due? The page may report a hint it drew before midnight.
+        if self.next_hint(&[name.to_owned()])?.is_none() {
+            return Ok(());
+        }
+        let mut shown = self.hints_shown()?;
+        shown.insert(name.to_owned(), self.today());
+        self.set_setting("hints_shown", &serde_json::to_string(&shown).map_err(|e| e.to_string())?)
+    }
+
+    /// The day each hint last showed. The first read marks as done what the user did before hints had dates.
+    fn hints_shown(&self) -> Result<BTreeMap<String, NaiveDate>, String> {
+        if let Some(json) = self.setting("hints_shown")? {
+            return serde_json::from_str(&json).map_err(|e| format!("hints_shown setting: {e}"));
+        }
+        let asked = chat::asked_about_lines(self.store.lock().unwrap().conn())?;
+        if asked {
+            self.dismiss_hint("diff-lines")?;
+        }
+        self.set_setting("hints_shown", "{}")?;
+        Ok(BTreeMap::new())
+    }
+
+    fn today(&self) -> NaiveDate {
+        (self.clock)().with_timezone(&Local).date_naive()
+    }
+
+    fn dismissed_hints(&self) -> Result<Vec<String>, String> {
         match self.setting("hints_dismissed")? {
             Some(json) => serde_json::from_str(&json).map_err(|e| format!("hints_dismissed setting: {e}")),
             None => Ok(Vec::new()),
@@ -950,7 +998,8 @@ impl App {
     }
 
     pub fn reset_hints(&self) -> Result<(), String> {
-        self.set_setting("hints_dismissed", "[]")
+        self.set_setting("hints_dismissed", "[]")?;
+        self.set_setting("hints_shown", "{}")
     }
 
     pub fn first_project_notice(&self) -> Result<Vec<String>, String> {

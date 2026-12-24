@@ -805,6 +805,7 @@ fn a_diff_range_always_starts_a_new_thread_while_sections_and_changes_reopen() {
     let a = p.app.ask("PR_7", "range", "src/lib.rs:1-1").unwrap();
     let b = p.app.ask("PR_7", "range", "src/lib.rs:1-1").unwrap();
     let old = p.app.ask("PR_7", "range", "src/lib.rs:1-1 (old)").unwrap();
+    assert_eq!(p.app.next_hint(&["diff-lines".into()]).unwrap(), None, "a question on lines asked before the update counts");
 
     assert_ne!(a.id, b.id);
     assert_eq!(old.label, "src/lib.rs:1-1 (old)");
