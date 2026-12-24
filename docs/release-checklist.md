@@ -79,6 +79,9 @@ Both:
 - [ ] Windows only: the Review shows no spurious whole-file changes on files with CRLF line
       endings, and a repo with deep paths (the worktree path over 260 characters, if you have
       one) reviews without a "Filename too long" error.
+- [ ] With the window behind another app, a review that ends shows one OS notification (macOS may ask
+      for permission first) and no message in the app; clicking it brings the window forward. With
+      the window in front, only the message in the app shows. A review you stop shows neither.
 
 ## 4. Chat
 

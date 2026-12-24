@@ -14,6 +14,7 @@ import { Icon, Modal, Tip } from "./ui";
 import { attention } from "./verdict";
 import { Hint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
+import { toast, toastError } from "./toast";
 
 export type OpenPr = {
   id: string;
@@ -100,7 +101,6 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
   const [range, setRange] = useState<string | null>(null);
   const [linked, setLinked] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [logNote, setLogNote] = useState<{ run: number; text: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -316,13 +316,8 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
   const needs = attention(queue, shown?.run);
   const busy = queued || running;
   const blocked = busy ? null : claudeDown;
-  const downloadLog = (id: number) => {
-    const done = (text: string) => setLogNote({ run: id, text });
-    downloadRunLog(id, pr.repository.nameWithOwner, pr.number).then(
-      (path) => done(`Saved to ${path}`),
-      (e) => done(String(e)),
-    );
-  };
+  const downloadLog = (id: number) =>
+    downloadRunLog(id, pr.repository.nameWithOwner, pr.number).then((path) => toast("Review log saved", { detail: path }), toastError);
   return (
     <div className="workspace">
       <header className="ws-head">
@@ -383,11 +378,6 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
           setRuns([]);
         }}
       />
-      {logNote && logNote.run === shown?.run.id && (
-        <p className="muted log-note" role="status">
-          {logNote.text}
-        </p>
-      )}
       {error && <p role="alert">{error}</p>}
       {claudeDown && (
         <p className="notice" role="status">

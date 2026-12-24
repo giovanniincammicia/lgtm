@@ -5,6 +5,7 @@ import { Item, Modal, More, Sep, Tip } from "./ui";
 import { ago, startsRun, verdictLine, waitingText, type Impact } from "./verdict";
 import { VerdictChipView } from "./VerdictChips";
 import { copyText } from "./Post";
+import { toast, toastError } from "./toast";
 
 // Only the fields the Inbox shows; the Rust `Pr` carries the whole poll data.
 export type Pr = {
@@ -63,20 +64,13 @@ export function PrCard({
 }) {
   const r = pr.review;
   const [deleting, setDeleting] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const ci = pr.statusCheckRollup?.state;
   const ciFailed = ci === "FAILURE" || ci === "ERROR";
   const review =
     r?.state === "queued" ? "Cancel queued review" : r?.state === "running" ? "Stop review" : r ? "Re-run review" : "Review";
 
-  const copyLink = () => {
-    copyText(pr.url).then(
-      () => setCopied("Link copied"),
-      (e) => setCopied(String(e.message ?? e)),
-    );
-    setTimeout(() => setCopied(null), 2500);
-  };
+  const copyLink = () => copyText(pr.url).then(() => toast("Link copied"), toastError);
 
   const remove = () =>
     invoke("delete_review", { id: pr.id }).then(
@@ -112,11 +106,6 @@ export function PrCard({
           <VerdictChipView key={c.kind} c={c} />
         ))}
         <span className="grow" />
-        {copied && (
-          <span className="muted small" role="status">
-            {copied}
-          </span>
-        )}
         <More label={`Actions for #${pr.number}`}>
           {waitingText(r) && (
             <Item onClick={() => onReview?.(pr, true)} disabled={!onReview || !!claudeDown} title={claudeDown ?? undefined}>

@@ -8,6 +8,7 @@ import { GhBlock, Setup } from "./Setup";
 import { HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
 import { REVIEW_KEYS } from "./Tour";
+import { toast } from "./toast";
 import { Icon, KeysHelp, Tip, TopSlot, TopTools } from "./ui";
 
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
@@ -15,6 +16,8 @@ const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch
   .then((first) =>
     first ? "setup" : invoke<{ blocks: boolean }[]>("gh_checks").then((c) => (c.some((x) => x.blocks) ? "blocked" : "app"), () => "app" as const),
   );
+
+type ReviewEnd = { pr: OpenPr; outcome: "done" | "incomplete" | "failed" };
 
 type Page = "inbox" | "issues" | "settings" | "how";
 
@@ -41,6 +44,26 @@ export function App() {
     };
     window.addEventListener("lgtm-settings", go);
     return () => window.removeEventListener("lgtm-settings", go);
+  }, []);
+
+  const openId = useRef<string>(undefined);
+  openId.current = open?.id;
+  useEffect(() => {
+    const name = ({ pr }: ReviewEnd) => `${pr.repository.nameWithOwner} #${pr.number}`;
+    const off = listen<ReviewEnd[]>("reviews-ended", ({ payload: ends }) => {
+      const failed = ends.some((e) => e.outcome !== "done");
+      if (ends.length > 1)
+        return toast(`${ends.length} Reviews ended`, { detail: ends.map((e) => `${name(e)}: ${e.outcome}`).join("\n"), error: failed });
+      const [{ pr, outcome }] = ends;
+      toast(`Review ${outcome}: ${name(ends[0])}`, {
+        detail: pr.title,
+        action: openId.current === pr.id ? undefined : { label: "Open", run: () => setOpen(pr) },
+        error: failed,
+      });
+    });
+    return () => {
+      off.then((f) => f());
+    };
   }, []);
 
   // Asked in the page: the webview may not show a native confirm.

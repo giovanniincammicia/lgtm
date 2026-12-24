@@ -136,6 +136,22 @@ pub struct PickerRepo {
     pub project: Option<i64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EndedAs {
+    Done,
+    /// It ended early; what it submitted is kept.
+    Incomplete,
+    /// It ended with nothing to show.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ReviewEnd {
+    pub pr: Pr,
+    pub outcome: EndedAs,
+}
+
 /// Everything the UI can do goes through here: Tauri commands stay thin wrappers so tests
 /// drive the same methods.
 pub struct App {
@@ -1307,14 +1323,19 @@ impl App {
     }
 
     pub fn run_next(&self) -> Result<Option<i64>, String> {
-        self.take(None, &|| {})
+        Ok(self.take(None, &|| {})?.map(|(run, _)| run))
     }
 
-    pub fn work_queue(&self, on_change: &dyn Fn()) {
+    /// `on_end` hears of every Review this queue finishes, but not of one the user stopped or
+    /// one cut off by quitting.
+    pub fn work_queue(&self, on_change: &dyn Fn(), on_end: &dyn Fn(ReviewEnd)) {
         while !self.quitting.load(Ordering::SeqCst) {
             match self.take(None, on_change) {
-                Ok(Some(_)) => {
+                Ok(Some((_, end))) => {
                     on_change();
+                    if let Some(end) = end {
+                        on_end(end);
+                    }
                     continue;
                 }
                 Ok(None) => {}
@@ -1334,7 +1355,7 @@ impl App {
         Ok(run)
     }
 
-    fn take(&self, run: Option<i64>, on_start: &dyn Fn()) -> Result<Option<i64>, String> {
+    fn take(&self, run: Option<i64>, on_start: &dyn Fn()) -> Result<Option<(i64, Option<ReviewEnd>)>, String> {
         let _one = self.queue.lock().unwrap();
         if self.quitting.load(Ordering::SeqCst) {
             return Ok(None);
@@ -1358,8 +1379,9 @@ impl App {
         self.log.write(&format!("run {run} started"));
         let timeout = Duration::from_secs_f64(self.run_timeout_minutes().unwrap_or(20.0).max(0.0) * 60.0);
         let mut out = Outcome { timeout, ..Outcome::default() };
-        let driven = self.pr(&pr).and_then(|pr| {
-            self.drive_run(run, review, &pr, &model, effort, &halt, Instant::now() + timeout, &mut out)
+        let pr = self.pr(&pr);
+        let driven = pr.as_ref().map_err(String::clone).and_then(|pr| {
+            self.drive_run(run, review, pr, &model, effort, &halt, Instant::now() + timeout, &mut out)
         });
         if let Err(e) = driven {
             out.error = Some(e);
@@ -1368,7 +1390,16 @@ impl App {
         self.active.lock().unwrap().take();
         runs::finish(self.store.lock().unwrap().conn(), run, &out, &self.now())?;
         self.log.write(&format!("run {run} ended, finalized: {}, halted: {}", out.finalized, out.halted));
-        Ok(Some(run))
+        let end = match (pr, out.halted) {
+            (Err(_), _) | (_, runs::STOP | runs::EXIT) => None,
+            (Ok(pr), _) if out.finalized => Some(ReviewEnd { pr, outcome: EndedAs::Done }),
+            (Ok(pr), _) => {
+                let shown = self.review_at(&pr.id, run).ok().flatten();
+                let kept = shown.is_some_and(|r| !r.sections.is_empty() || r.run.impact.is_some());
+                Some(ReviewEnd { pr, outcome: if kept { EndedAs::Incomplete } else { EndedAs::Failed } })
+            }
+        };
+        Ok(Some((run, end)))
     }
 
     fn now(&self) -> String {

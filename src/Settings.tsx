@@ -7,6 +7,7 @@ import { PromptsSection } from "./Prompts";
 import { RepoSetupNotice } from "./RepoSetup";
 import { Choice, Field, Icon, Modal, Resizer, Seg, Toggle } from "./ui";
 import { copyText } from "./Post";
+import { toast } from "./toast";
 
 type Account = { login: string; active: boolean; ok: boolean };
 type Project = { id: number; name: string; account: string; account_available: boolean };
@@ -512,7 +513,6 @@ function Repositories({ newProject }: { newProject?: string[] }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [repos, setRepos] = useState<Repo[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(newProject ? { kind: "new-project", tick: newProject } : null);
   const [renaming, setRenaming] = useState<number | null>(null);
 
@@ -547,7 +547,7 @@ function Repositories({ newProject }: { newProject?: string[] }) {
     setDialog(d);
   };
   const clearCache = () =>
-    act("clear_cache").then(() => setStatus("Cache clones removed."), () => {});
+    act("clear_cache").then(() => toast("Cache clones removed"), () => {});
 
   const groups: { project: Project | null; repos: Repo[] }[] = [
     ...projects.map((p) => ({ project: p, repos: repos.filter((r) => r.project === p.id) })),
@@ -566,11 +566,6 @@ function Repositories({ newProject }: { newProject?: string[] }) {
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {status && (
-        <p role="status" className="muted">
-          {status}
-        </p>
-      )}
       <RepoSetupNotice refresh={repos} onDone={load} />
       {accounts === null && !error && <p className="muted">Reading accounts from gh…</p>}
       {accounts?.length === 0 && (
@@ -675,7 +670,7 @@ function Repositories({ newProject }: { newProject?: string[] }) {
         onRoots={() => open({ kind: "roots" })}
         onClose={close}
         onAdded={(name) => {
-          setStatus(`Added ${name}.`);
+          toast(`Added ${name}`);
           load();
         }}
       />

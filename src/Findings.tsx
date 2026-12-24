@@ -7,6 +7,7 @@ import { AskContext, ChatPane } from "./Chat";
 import { FileTree } from "./FileTree";
 import { Icon } from "./ui";
 import { GhMark } from "./VerdictChips";
+import { toast, toastError } from "./toast";
 
 // A function, not a constant: Tour and Findings import each other, so SEVERITY isn't set at load.
 const severityOptions = () =>
@@ -64,7 +65,6 @@ export function FindingsPane({
   const [filtering, setFiltering] = useState(false);
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
   const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!mustOnly) return;
@@ -89,7 +89,7 @@ export function FindingsPane({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const act = (p: Promise<unknown>) => p.then(onChanged, (e) => setError(String(e)));
+  const act = (p: Promise<unknown>) => p.then(onChanged, toastError);
   const section = filter.section === "page" ? page : filter.section;
   const pool = review.findings.filter(
     (f) =>
@@ -174,7 +174,6 @@ export function FindingsPane({
         <ChatPane prId={prId} asked={asked} onReviewChanged={onChanged} />
       ) : (
         <div className="fscroll" ref={list}>
-          {error && <p role="alert">{error}</p>}
           {filtering && (
             <div className="filters">
               <select aria-label="Kind" value={filter.kind} onChange={set("kind")}>
@@ -262,7 +261,6 @@ export function FindingsPane({
 function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise<unknown>) => void }) {
   const [editing, setEditing] = useState(false);
   const [commenting, setCommenting] = useState(false);
-  const [triage, setTriage] = useState<string | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
   const { ask } = useContext(AskContext);
   const item = (label: string, run: () => void) => (
@@ -280,7 +278,12 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
     return (
       <EditForm
         f={f}
-        onSave={(edit) => act(invoke("edit_finding", { finding: f.id, edit }).then(() => setEditing(false)))}
+        onSave={(edit) =>
+          invoke("edit_finding", { finding: f.id, edit }).then(() => {
+            setEditing(false);
+            act(Promise.resolve());
+          })
+        }
         onCancel={() => setEditing(false)}
       />
     );
@@ -292,9 +295,8 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
           <CreateIssueButton
             finding={f.id}
             onCreated={({ issue, triage: t }) => {
-              if (!t) setTriage(null);
-              else if ("Ok" in t) launched(t.Ok).then((s) => setTriage(`Triage on #${issue.number} ${s}`));
-              else setTriage(`Triage did not open: ${t.Err}`);
+              if (t && "Ok" in t) launched(`Triage on #${issue.number}`, t.Ok).then(toast, toastError);
+              else if (t) toastError(`Triage did not open: ${t.Err}`);
               act(Promise.resolve());
             }}
           />
@@ -308,11 +310,6 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
             {item("Edit", () => setEditing(true))}
           </div>
         </details>
-        {triage && (
-          <span className="muted" role="status">
-            {triage}
-          </span>
-        )}
       </div>
       {commenting && (
         <CommentPreview prId={prId} finding={f.id} onClose={() => setCommenting(false)} onPosted={() => act(Promise.resolve())} />
@@ -356,15 +353,17 @@ function TextFields({ v, set }: { v: Edit; set: (v: Edit) => void }) {
   );
 }
 
-function EditForm({ f, onSave, onCancel }: { f: Finding; onSave: (e: Edit) => void; onCancel: () => void }) {
+function EditForm({ f, onSave, onCancel }: { f: Finding; onSave: (e: Edit) => Promise<unknown>; onCancel: () => void }) {
   const [v, setV] = useState<Edit>({ kind: f.kind, severity: f.severity, title: f.title, why: f.why });
+  const [error, setError] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSave(v);
+    onSave(v).catch((e) => setError(String(e)));
   };
   return (
     <form className="fcard fform" onSubmit={submit} aria-label="Edit finding">
       <TextFields v={v} set={setV} />
+      {error && <p role="alert">{error}</p>}
       <div className="factions">
         <button className="primary">Save</button>
         <button type="button" onClick={onCancel}>
