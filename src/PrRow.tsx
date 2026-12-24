@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Popover } from "@base-ui/react/popover";
 import { openUrl, repoUrl } from "./Linked";
-import { Item, Modal, More, Sep } from "./ui";
+import { Item, Modal, More, Sep, Tip } from "./ui";
 import { ago, staleText, startsRun, verdictLine, waitingText, type Impact } from "./verdict";
 import { ImpactChip, VerdictChipView } from "./VerdictChips";
 import { copyText } from "./Post";
@@ -128,9 +128,11 @@ export function PrCard({
       onBlur={() => setWithin(false)}
     >
       {stackedOn && <span className="muted small stacked-on">stacked on #{stackedOn}</span>}
-      <button className="pr-title linkbtn" disabled={!onOpen} onClick={() => onOpen?.(pr)} title={pr.title}>
-        {pr.title}
-      </button>
+      <Tip text={pr.title}>
+        <button className="pr-title linkbtn" disabled={!onOpen} onClick={() => onOpen?.(pr)} aria-label={pr.title}>
+          <span>{pr.title}</span>
+        </button>
+      </Tip>
       <span className="muted small card-meta">
         <button className="linkbtn prnum" onClick={() => openUrl(pr.url)} title="Open on GitHub">
           #{pr.number}
