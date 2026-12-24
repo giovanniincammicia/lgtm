@@ -1071,56 +1071,6 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-.run-log {
-  margin: 0.5rem 0;
-  padding: 0;
-  list-style: none;
-  max-height: 18rem;
-  overflow-y: auto;
-  font-size: var(--t-s);
-  border: 1px solid var(--line);
-}
-
-.run-log li {
-  display: grid;
-  grid-template-columns: 6.5rem 9rem minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.25rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.run-log li:last-child {
-  border-bottom: none;
-}
-
-.run-log .what {
-  font-weight: 600;
-}
-
-.run-log .detail {
-  overflow-wrap: anywhere;
-}
-
-.run-log .warn {
-  color: var(--amber-ink);
-}
-
-.run-usage {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.25rem 1rem;
-  margin: 0.5rem 0;
-  font-size: var(--t-s);
-}
-
-.run-usage dt {
-  color: var(--muted);
-}
-
-.run-usage dd {
-  margin: 0;
-}
-
 .prompt-view {
   max-height: 24rem;
   overflow: auto;
@@ -3261,16 +3211,9 @@ li.warn span {
   font-weight: 600;
 }
 
-.stripped > ul,
-.run-details > .disc > :not(summary) {
+.stripped > ul {
   margin: 0;
   padding: var(--s2) var(--s3) var(--s3);
-}
-
-.run-details > .disc > .prompt-view {
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 calc(var(--r2) - 1px) calc(var(--r2) - 1px);
 }
 
 .disc:last-child > .ffold.fline:last-child > .fcard {

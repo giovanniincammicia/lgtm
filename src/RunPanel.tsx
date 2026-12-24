@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { promptTemplate, runLogText, runWhen, step, usage, type Progress, type RunUsage } from "./runLog";
+import { runLogText, runWhen, type Progress, type RunUsage } from "./runLog";
 import type { Review } from "./Tour";
 import { Icon, Item, MenuGroup, More, Radios, Sep, Sub } from "./ui";
 
@@ -137,78 +137,6 @@ export function ReviewMenu({
         </Item>
       )}
     </More>
-  );
-}
-
-export function RunDetails({ runId }: { runId: number }) {
-  const [progress, setProgress] = useState<Progress[]>([]);
-  const [run, setRun] = useState<RunUsage | null>(null);
-  const [prompt, setPrompt] = useState<string | null | undefined>(undefined);
-  const log = useRef<HTMLOListElement>(null);
-
-  useEffect(() => {
-    let on = true;
-    const load = () => {
-      invoke<Progress[]>("run_progress", { run: runId }).then((p) => on && setProgress(p));
-      invoke<RunUsage | null>("run", { run: runId }).then((r) => on && setRun(r));
-    };
-    load();
-    // shortcut: polls once a second while the Run works; move to a push channel if it ever lags.
-    const timer = setInterval(load, 1000);
-    return () => {
-      on = false;
-      clearInterval(timer);
-    };
-  }, [runId]);
-
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [progress.length]);
-
-  return (
-    <div className="run-details">
-      <ol ref={log} className="run-log" aria-label="Review progress" aria-live="polite">
-        {progress.map((p, i) => {
-          const [what, detail] = step(p);
-          return (
-            <li key={i} className={p.error || p.phase === "warning" ? "warn" : undefined}>
-              <time className="muted">{new Date(p.at).toLocaleTimeString()}</time>
-              <span className="what">{what}</span>
-              <span className="detail">
-                {detail}
-                {p.error && p.phase !== "ended" && <span className="muted"> ({p.error})</span>}
-              </span>
-            </li>
-          );
-        })}
-        <li className="muted">
-          <time />
-          <span className="what">Working…</span>
-        </li>
-      </ol>
-      {run && (
-        <dl className="run-usage">
-          {usage(run).map(([name, value]) => (
-            <Fragment key={name}>
-              <dt>{name}</dt>
-              <dd>{value}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      )}
-      <details
-        className="disc-box disc"
-        onToggle={(e) => {
-          if ((e.target as HTMLDetailsElement).open && prompt === undefined)
-            invoke<string | null>("run_prompt", { run: runId }).then(setPrompt, (e) => setPrompt(String(e)));
-        }}
-      >
-        <summary>
-          View prompt{run && <span className="muted"> · {promptTemplate(run)}</span>}
-        </summary>
-        {prompt === null ? <p className="muted">Not rendered yet.</p> : <pre className="prompt-view">{prompt}</pre>}
-      </details>
-    </div>
   );
 }
 

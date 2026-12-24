@@ -6,7 +6,7 @@ import { parsePatchFiles, type DiffLineAnnotation, type FileDiffMetadata } from 
 import { FileDiff } from "@pierre/diffs/react";
 import { Annotation, ReviewTour, type Ann, type Review } from "./Tour";
 import { AskContext, type Asked } from "./Chat";
-import { ReviewMenu, RunDetails, downloadRunLog, type ModelChoice } from "./RunPanel";
+import { ReviewMenu, downloadRunLog, type ModelChoice } from "./RunPanel";
 import { runLabel } from "./runLog";
 import { IssueChips, StackNav, openUrl, repoUrl } from "./Linked";
 import { ApproveButton } from "./Post";
@@ -36,6 +36,8 @@ type PrDiff = {
 };
 
 type Style = "unified" | "split";
+
+const REVIEWING = "Reviewing this PR. This can take several minutes.";
 
 function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -335,9 +337,16 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
           <span className="actions">
             {review !== undefined && (
               <span className="split">
-                <Tip text={[blocked, needs].filter(Boolean).join(" ")} side="bottom">
+                <Tip text={running ? REVIEWING : [blocked, needs].filter(Boolean).join(" ")} side="bottom">
                   <button onClick={() => !blocked && generate()} aria-disabled={!!blocked}>
                     {review && !busy && <Icon name="refresh" />}
+                    {running && (
+                      <span className="spin" aria-hidden>
+                        <svg viewBox="0 0 16 16">
+                          <circle cx="8" cy="8" r="6" />
+                        </svg>
+                      </span>
+                    )}
                     {queued ? "Cancel" : running ? "Stop" : review ? "Re-run" : "Generate review"}
                     {needs && <span className="attn" />}
                   </button>
@@ -394,11 +403,9 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
           {choice.warning}
         </p>
       )}
-      {(queued || running) && (
-        <p className="muted" role="status">
-          {running
-            ? "Reviewing this PR. This can take several minutes."
-            : "Queued: it starts when the reviews ahead of it finish."}
+      {busy && (
+        <p className={running ? "sr-only" : "muted"} role="status">
+          {running ? REVIEWING : "Queued: it starts when the reviews ahead of it finish."}
         </p>
       )}
       {viewing !== null && (
@@ -407,7 +414,6 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
           <button onClick={() => setViewing(null)}>Back to latest</button>
         </div>
       )}
-      {running && <RunDetails runId={queue!.run} />}
       {shown ? (
         <AskContext.Provider value={{ ask: viewing === null ? ask : undefined, asked }}>
           <ReviewTour

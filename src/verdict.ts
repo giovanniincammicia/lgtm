@@ -32,10 +32,11 @@ export function staleText(r: RowReview | null): string | null {
 }
 
 export function attention(queue: RowReview | null, run?: Pick<Review["run"], "state" | "error">): string {
+  if (!startsRun(queue)) return "";
   const texts: string[] = [];
   if (queue?.stale) texts.push("New commits since this review.");
   if (queue?.staleParent != null) texts.push(`Parent #${queue.staleParent} has new commits.`);
-  if (texts.length && startsRun(queue)) texts.push(`Re-run to update ${queue?.stale ? "it" : "this review"}.`);
+  if (texts.length) texts.push(`Re-run to update ${queue?.stale ? "it" : "this review"}.`);
   if (run && run.state !== "complete")
     texts.push(`This Review is ${run.state}${run.error ? `: ${run.error.replace(/\.$/, "")}` : ""}. It shows what that update submitted.`);
   return texts.join(" ");

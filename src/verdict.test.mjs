@@ -237,6 +237,6 @@ test("the Re-run dot says what needs attention, one short text per reason, and i
   );
 });
 
-test("the Re-run dot doesn't ask for a re-run while one is queued or running", () => {
-  assert.equal(attention(reviewed({ state: "running", stale: true }), undefined), "New commits since this review.");
+test("the Re-run dot is off while a review is queued or running", () => {
+  for (const state of ["queued", "running"]) assert.equal(attention(reviewed({ state, stale: true }), { state: "incomplete", error: null }), "");
 });

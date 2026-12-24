@@ -324,7 +324,7 @@ export function ApproveButton({ prId }: { prId: string }) {
   };
   return (
     <>
-      <button onClick={() => setAsking(true)}>Approve…</button>
+      <button onClick={() => setAsking(true)}>Approve</button>
       {asking && (
         <dialog ref={dialog} className="post" aria-label="Approve this PR" onClose={() => setAsking(false)}>
           <h3>Approve this PR on GitHub?</h3>

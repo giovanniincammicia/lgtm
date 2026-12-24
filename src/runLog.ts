@@ -34,7 +34,7 @@ export function runLabel(r: Review["run"]) {
   return [runWhen(r), r.head_sha?.slice(0, 7), r.model_id ?? r.model].filter(Boolean).join(" · ");
 }
 
-export function step(p: Progress): [string, string | null] {
+function step(p: Progress): [string, string | null] {
   if (p.phase === "started") return ["Agent started", null];
   if (p.phase === "section") return ["Section", p.detail];
   if (p.phase === "warning") return ["Warning", p.detail];
@@ -44,7 +44,7 @@ export function step(p: Progress): [string, string | null] {
 
 const fmt = (n: number) => n.toLocaleString();
 
-export function usage(run: RunUsage): [string, string][] {
+function usage(run: RunUsage): [string, string][] {
   const rows: [string, string][] = [["Model", modelLabel(run)]];
   const t = run.tokens;
   if (t)
@@ -61,7 +61,7 @@ export function usage(run: RunUsage): [string, string][] {
   return rows;
 }
 
-export const promptTemplate = (run: RunUsage) => `${run.prompt_edited ? "edited" : "default"} template`;
+const promptTemplate = (run: RunUsage) => `${run.prompt_edited ? "edited" : "default"} template`;
 
 export function runLogText(progress: Progress[], run: RunUsage, prompt: string | null) {
   const steps = progress.map((p) => {
