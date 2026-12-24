@@ -6,6 +6,7 @@ import { Md } from "./Markdown";
 import { ModelPicker, type ModelChoice } from "./RunPanel";
 import { useClaudeDown } from "./Doctor";
 import { Icon } from "./ui";
+import { useCommands } from "./commands";
 
 type Tokens = { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number };
 type Thread = {
@@ -45,10 +46,10 @@ const SUBJECT: Record<string, string> = {
 };
 const label = (t: Thread) => (t.kind === "pr" ? "This PR" : `${KIND[t.kind] ?? t.kind} · ${t.label}`);
 
-/** `n` changes on every Ask so asking the same item again refocuses it. */
-export type Asked = { id: number; n: number };
+/** `n` changes on every Ask so asking the same item again refocuses it. `focus`: the message box takes the keyboard focus. */
+export type Asked = { id: number; n: number; focus?: boolean };
 
-export const AskContext = createContext<{ ask?: (kind: string, item: string) => void; asked: Asked | null }>({ asked: null });
+export const AskContext = createContext<{ ask?: (kind: string, item: string, focus?: boolean) => void; asked: Asked | null }>({ asked: null });
 
 function spend(t: Thread) {
   if (!t.tokens) return null;
@@ -84,23 +85,31 @@ export function ChatPane({ prId, asked, onReviewChanged }: { prId: string; asked
     load();
   }, [asked, load]);
 
+  useCommands(() =>
+    (threads ?? [])
+      .filter((t) => t.id !== open)
+      .map((t) => ({ id: String(t.id), group: "Threads", label: `Thread: ${label(t)}`, find: true, run: () => setOpen(t.id) })),
+  );
+
   if (error) return <p className="muted pad chat-pad">{error}</p>;
   if (!threads) return null;
   const thread = threads.find((t) => t.id === open);
   return (
     <div className="chat">
       {thread && <ThreadHeader thread={thread} threads={threads} onPick={setOpen} onChanged={load} />}
-      {thread && <ThreadView key={thread.id} thread={thread} onChanged={load} onReviewChanged={onReviewChanged} />}
+      {thread && <ThreadView key={thread.id} thread={thread} asked={asked} onChanged={load} onReviewChanged={onReviewChanged} />}
     </div>
   );
 }
 
 function ThreadView({
   thread,
+  asked,
   onChanged,
   onReviewChanged,
 }: {
   thread: Thread;
+  asked: Asked | null;
   onChanged: () => void;
   onReviewChanged?: () => void;
 }) {
@@ -111,6 +120,10 @@ function ThreadView({
   const [error, setError] = useState<string | null>(null);
   const claudeDown = useClaudeDown();
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (asked?.focus && asked.id === thread.id) box.current?.focus();
+  }, [asked, thread.id]);
 
   useEffect(() => {
     invoke<Message[]>("messages", { thread: thread.id }).then(setMessages, (e) => setError(String(e)));
@@ -155,6 +168,8 @@ function ThreadView({
         onChanged();
       });
   };
+  const stop = () => invoke("stop_turn", { thread: thread.id }).catch((e) => setError(String(e)));
+  useCommands(() => (running ? [{ group: "This PR", label: "Stop the chat reply", run: stop }] : []));
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) send(e as unknown as FormEvent);
   };
@@ -181,6 +196,7 @@ function ThreadView({
       {claudeDown && <p className="notice">{claudeDown}</p>}
       <form className="chat-compose" onSubmit={send}>
         <textarea
+          ref={box}
           aria-label="Message"
           rows={3}
           value={draft}
@@ -189,7 +205,7 @@ function ThreadView({
           onKeyDown={onKey}
         />
         {running ? (
-          <button type="button" onClick={() => invoke("stop_turn", { thread: thread.id }).catch((e) => setError(String(e)))}>
+          <button type="button" onClick={stop}>
             Stop
           </button>
         ) : (
@@ -306,6 +322,10 @@ function ThreadHeader({
       (e) => setError(String(e)),
     );
   };
+  useCommands(() => [
+    { group: "Threads", label: "Thread settings", words: "model delete", find: true, run: () => toggle(true) },
+    ...(thread.started ? [{ group: "Threads" as const, label: "Copy terminal command", find: true, run: copyCommand }] : []),
+  ]);
   const commits = thread.new_commits;
   const row = (t: Thread) => (
     <Popover.Close key={t.id} aria-current={t.id === thread.id || undefined} onClick={() => onPick(t.id)} title={label(t)}>

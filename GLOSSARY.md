@@ -88,6 +88,10 @@ _Avoid_: Auto-run, background review
 The one-time choices for a newly found repo: its Project, its local clone, and its Auto-review switch. Its account and Lanes come from the Project. Skipping it leaves the repo usable with no Project and Auto-review off.
 _Avoid_: Onboarding, repo config
 
+**Command bar**:
+The box that opens with Ctrl/Cmd K on every page to find something or do an action of the app.
+_Avoid_: Palette, quick open, omni-bar
+
 **Repos folder**:
 A folder on your machine that the app searches for local clones. You may have several.
 _Avoid_: Scan root, projects folder, clone folder

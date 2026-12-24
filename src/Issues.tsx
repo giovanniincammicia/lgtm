@@ -7,17 +7,19 @@ import { openTriage } from "./CreateIssue";
 import { copyText } from "./Post";
 import { toast, toastError } from "./toast";
 import { ago } from "./verdict";
+import { useCommands, type Command } from "./commands";
 import { Icon, ProjectSwitch, Resizer, Tip, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
 
 type Project = { id: number; name: string; account: string; account_available: boolean };
 export type TriageIssue = Omit<Issue, "state"> & { updatedAt: string };
 export type TriageRepo = { name: string; clone: string | null; labels: string[] | null };
-type IssuesView = { repos: TriageRepo[]; lanes: { title: string; label: string | null; issues: TriageIssue[] }[] };
+export type IssuesView = { repos: TriageRepo[]; lanes: { title: string; label: string | null; issues: TriageIssue[] }[] };
 
-export function IssuesPage() {
+/** `start`: the Project to show, and the Issue whose peek to open. */
+export function IssuesPage({ start }: { start?: { project: number; url: string } }) {
   const [projects, setProjects] = useState<Project[] | null>(() => recall<Project[]>("projects")?.value ?? null);
-  const [project, setProject] = useState<number | null>(() => recall<Project[]>("projects")?.value[0]?.id ?? null);
+  const [project, setProject] = useState<number | null>(() => start?.project ?? recall<Project[]>("projects")?.value[0]?.id ?? null);
   const [view, setView] = useState<IssuesView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +107,25 @@ export function IssuesPage() {
   const side = !!view && view.repos.length > 1;
   const target = picked ?? (view?.repos.length === 1 ? view.repos[0] : undefined);
 
+  useCommands(() => [
+    ...(project !== null ? [{ group: "This page", label: "Refresh", keys: "r", run: load } satisfies Command] : []),
+    ...inScope.flatMap((r): Command[] => {
+      const off = r.clone ? null : "Link a clone first (Settings)";
+      const more = { group: "This page", detail: r.name, off, find: !target } as const;
+      return [
+        { ...more, label: "Triage new", run: () => openTriage(r.name) },
+        { ...more, label: "Copy triage command", words: "new", run: () => copyTriage(r.name) },
+      ];
+    }),
+    ...(side && repo !== null ? [{ group: "Repos", label: "Show all repos", run: () => setRepo(null) } satisfies Command] : []),
+    ...(side ? view.repos : [])
+      .filter((r) => r.name !== repo)
+      .map((r): Command => ({ group: "Repos", label: `Show only ${r.name}`, find: true, run: () => setRepo(r.name) })),
+    ...(projects ?? [])
+      .filter((p) => p.id !== project)
+      .map((p): Command => ({ id: String(p.id), group: "Projects", label: `Switch to ${p.name}`, run: () => setProject(p.id) })),
+  ]);
+
   return (
     <div className={side ? "inbox with-side" : "inbox"}>
       <ProjectSwitch value={project} onPick={setProject} options={(projects ?? []).map((p) => ({ value: p.id, label: p.name }))} />
@@ -152,6 +173,7 @@ export function IssuesPage() {
                           laneLabel={lane.label}
                           triage={lane.label === null && !!view.repos.find((r) => same(r.name, repo))?.clone}
                           now={now}
+                          open={i.url === start?.url}
                           load={() => invoke<Peek>("project_issue_peek", { project, repo, number: i.number })}
                         />
                       );
@@ -181,6 +203,7 @@ function IssueCard({
   laneLabel,
   triage,
   now,
+  open,
   load,
 }: {
   issue: TriageIssue;
@@ -188,14 +211,29 @@ function IssueCard({
   laneLabel: string | null;
   triage: boolean;
   now: number;
+  open: boolean;
   load: () => Promise<Peek>;
 }) {
   const repo = issue.repository.nameWithOwner;
   const labels = issue.labels.nodes.filter((l) => l.name.toLowerCase() !== laneLabel?.toLowerCase());
   const rest = labels.slice(2).map((l) => l.name).join(", ");
+  const command = (verb: string, run: () => void): Command => ({
+    id: `${verb} ${issue.url}`,
+    group: "Issue actions",
+    label: `${verb} · #${issue.number} ${issue.title}`,
+    detail: own ? undefined : repo,
+    verb,
+    run,
+  });
+  useCommands(() => [
+    ...(triage
+      ? [command("Triage", () => openTriage(repo, issue.number)), command("Copy triage command", () => copyTriage(repo, issue.number))]
+      : []),
+    command("Open on GitHub", () => openUrl(issue.url)),
+  ]);
   return (
     <li className="card">
-      <IssuePeek issue={issue} chip={issue.title} card refText={own ? `#${issue.number}` : `${repo}#${issue.number}`} load={load}>
+      <IssuePeek startOpen={open} issue={issue} chip={issue.title} card refText={own ? `#${issue.number}` : `${repo}#${issue.number}`} load={load}>
         {triage && <button onClick={() => copyTriage(repo, issue.number)}>Copy triage command</button>}
       </IssuePeek>
       <span className="muted small card-meta">

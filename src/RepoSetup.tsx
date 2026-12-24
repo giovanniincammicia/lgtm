@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { invoke } from "@tauri-apps/api/core";
 import { Switch } from "@base-ui/react/switch";
 import { Modal, Select, Toggle } from "./ui";
+import { useCommands, type Command } from "./commands";
 
 type PendingRepo = { repo: string; clone: string | null; tracked: boolean };
 type Project = { id: number; name: string };
@@ -26,6 +27,13 @@ export function RepoSetupNotice({ refresh, onDone }: { refresh?: unknown; onDone
   };
   const skip = (p: PendingRepo) =>
     invoke("skip_repo_setup", { name: p.repo }).then(done, (e) => setError(String(e)));
+
+  useCommands(() =>
+    pending.flatMap((p): Command[] => [
+      { group: "This page", label: `Set up ${p.repo}`, words: "new repo", run: () => setOpen(p) },
+      { group: "This page", label: `Skip setup of ${p.repo}`, words: "new repo", find: true, run: () => skip(p) },
+    ]),
+  );
 
   if (!pending.length && !error) return null;
   return (

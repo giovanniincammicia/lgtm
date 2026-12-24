@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { copyText } from "./Post";
 import { toastWhile } from "./toast";
+import { useCommands, type Command } from "./commands";
 
 type IssueDraft = { id: number; finding: number; account: string; repo: string; title: string; body: string };
 
@@ -25,7 +26,15 @@ export const openTriage = (repo: string, issue?: number) =>
   toastWhile("Opening triage…", invoke<Launch>("triage", { repo, issue }).then((l) => launched("Triage", l)));
 
 /** Every edit is saved locally as made; Create sends only the stored draft, by its id. */
-export function CreateIssueButton({ finding, onCreated }: { finding: number; onCreated: (created: CreatedIssue) => void }) {
+export function CreateIssueButton({
+  finding,
+  command,
+  onCreated,
+}: {
+  finding: number;
+  command: (verb: string, run: () => void) => Command;
+  onCreated: (created: CreatedIssue) => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<IssueDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +69,8 @@ export function CreateIssueButton({ finding, onCreated }: { finding: number; onC
       }, (e) => setError(String(e)))
       .finally(() => setCreating(false));
   };
+
+  useCommands(() => [command("Create issue", open)]);
 
   const noTitle = draft != null && draft.title.trim() === "";
   return (

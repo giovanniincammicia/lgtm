@@ -6,6 +6,7 @@ import { ago, startsRun, verdictLine, waitingText, type Impact } from "./verdict
 import { VerdictChipView } from "./VerdictChips";
 import { copyText } from "./Post";
 import { toast, toastError } from "./toast";
+import { useCommands, type Command } from "./commands";
 
 // Only the fields the Inbox shows; the Rust `Pr` carries the whole poll data.
 export type Pr = {
@@ -87,6 +88,23 @@ export function PrCard({
       },
       (e) => setError(String(e)),
     );
+
+  const command = (verb: string, run: () => void, off?: string | null): Command => ({
+    id: `${verb} ${pr.id}`,
+    group: "PR actions",
+    label: `${verb} · #${pr.number} ${pr.title}`,
+    verb,
+    off,
+    run,
+  });
+  useCommands(() => [
+    ...(onReview && waitingText(r) ? [command("Review now", () => onReview(pr, true), claudeDown)] : []),
+    ...(onReview ? [command(review, () => onReview(pr), startsRun(r) ? claudeDown : null)] : []),
+    command("Open on GitHub", () => openUrl(pr.url)),
+    command("Copy PR link", copyLink),
+    command("Open the repo on GitHub", () => openUrl(repoUrl(pr))),
+    ...(r?.state === "reviewed" ? [command("Delete review…", () => setDeleting(true))] : []),
+  ]);
 
   return (
     <li

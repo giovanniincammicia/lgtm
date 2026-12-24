@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openSettings } from "./RepoSetup";
 import { toast, toastError } from "./toast";
+import { useCommands } from "./commands";
 
 type HintName = "find-pr" | "sections" | "diff-lines";
 
 const TEXT: Record<HintName, ReactNode> = {
   "find-pr": (
     <>
-      Press <kbd>Ctrl/⌘ K</kbd> to find any PR, in every Project.
+      Press <kbd>Ctrl/⌘ K</kbd> to find anything and do most actions, on every page.
     </>
   ),
   sections: (
@@ -154,6 +155,7 @@ const PLACES: [string, ReactNode][] = [
   ["Findings", "Problems and improvements the Review points out, beside it. Ignore them, edit them, or post them to GitHub: nothing is posted until you click Post in the preview."],
   ["Chat", "Ask about the PR, a Finding, a Section, a Change or selected lines. A reply can propose changes to the Review; they take effect only when you Apply them."],
   ["Issues", "Each Project's Issues on a board of Lanes, one per label. An Issue with none of those labels is Untriaged and waits in Triage. A Finding can become an Issue."],
+  ["Command bar", "Press Ctrl/⌘ K on any page to find a PR, an Issue, a Section, a Finding or a file, and to do most of what the buttons do."],
   ["Settings", "Repos and Projects, Auto-review, models, prompts, and Doctor for when a tool stops working."],
 ];
 
@@ -166,6 +168,7 @@ export function HowItWorks({ onDone, doneLabel = "Go to the Inbox" }: { onDone: 
       },
       toastError,
     );
+  useCommands(() => [{ group: "This page", label: "Show hints again", run: showAgain }]);
   return (
     <div className="setup how">
       <h1>How lgtm works</h1>

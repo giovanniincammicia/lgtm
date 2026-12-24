@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Icon } from "./ui";
+import { useCommands } from "./commands";
 
 /** `blocks` is set only on a failed gh, the one failure that stops lgtm. */
 export type Check = { name: string; ok: boolean; detail: string; fix: string | null; blocks: boolean };
@@ -57,6 +58,7 @@ export function CheckList({ checks }: { checks: Check[] }) {
 export function Doctor() {
   const { checks, error, run } = useChecks("doctor");
   const problems = checks?.filter((c) => !c.ok).length ?? 0;
+  useCommands(() => (checks === null && !error ? [] : [{ group: "This page", label: "Check again", run }]));
 
   return (
     <section aria-labelledby="doctor-title">

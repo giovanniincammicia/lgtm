@@ -8,7 +8,8 @@ import { ProjectSwitch, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
 import { RepoSetupNotice } from "./RepoSetup";
 import { UpdateNotice } from "./Update";
-import { FirstProjectNotice, hintDone, OfferHint } from "./Hints";
+import { useCommands, type Command } from "./commands";
+import { FirstProjectNotice } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 
 type Row = {
@@ -23,7 +24,7 @@ type InboxProject = {
   needs_review: number;
   groups: Group[];
 };
-type Inbox = {
+export type Inbox = {
   polled_at: string | null;
   projects: InboxProject[];
   selected: number | null;
@@ -36,7 +37,7 @@ export const INBOX_KEYS: [string, string][] = [
   ["r", "Refresh"],
   ["/", "Filter"],
   ["[  ]", "Previous / next Project"],
-  ["Ctrl/⌘  K", "Find and open a PR"],
+  ["Ctrl/⌘  K", "Command bar: actions, pages, PRs, Issues"],
   ["F6", "Go to the messages in the corner"],
   ["Esc", "Close"],
 ];
@@ -49,6 +50,12 @@ export function typing(target: EventTarget | null): boolean {
   );
 }
 
+export function pickProject(id: number | null) {
+  const cached = recall<Inbox>("inbox");
+  if (cached) remember("inbox", { ...cached.value, selected: id }, cached.at);
+  return invoke("select_project", { project: id });
+}
+
 export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
   const [inbox, setInbox] = useState<Inbox | null>(() => recall<Inbox>("inbox")?.value ?? null);
   const [selected, setSelected] = useState<number | null | undefined>(
@@ -58,7 +65,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [filter, setFilter] = useState("");
-  const [palette, setPalette] = useState(false);
   const inFlight = useRef(false);
   const filterBox = useRef<HTMLInputElement>(null);
   const claudeDown = useClaudeDown();
@@ -151,7 +157,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
   const select = useCallback((id: number | null) => {
     setSelected(id);
     setFilter("");
-    invoke("select_project", { project: id }).catch((e) => setError(String(e)));
+    pickProject(id).catch((e) => setError(String(e)));
   }, []);
 
   const current =
@@ -177,18 +183,12 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
       if (row.depth) stackedOn[row.id] = path[row.depth - 1];
     }
   }
-  const keys = useRef({ inbox, current, refresh, select, palette });
-  keys.current = { inbox, current, refresh, select, palette };
+  const keys = useRef({ inbox, current, refresh, select });
+  keys.current = { inbox, current, refresh, select };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = keys.current;
-      if (e.key === "k" && (e.metaKey || e.ctrlKey) && !e.altKey) {
-        e.preventDefault();
-        setPalette((p) => !p);
-        hintDone("find-pr");
-        return;
-      }
-      if (k.palette || e.metaKey || e.ctrlKey || e.altKey || typing(e.target))
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target))
         return;
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el?.closest('[role="menu"], [role="dialog"]')) return;
@@ -214,6 +214,14 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  useCommands(() => [
+    { group: "This page", label: "Refresh", keys: "r", run: refresh },
+    { group: "This page", label: "Filter", keys: "/", run: () => filterBox.current?.focus() },
+    ...(inbox?.projects ?? [])
+      .filter((p) => p.id !== current?.id)
+      .map((p): Command => ({ id: String(p.id), group: "Projects", label: `Switch to ${p.name}`, run: () => select(p.id) })),
+  ]);
+
   return (
     <div className="inbox">
       <ProjectSwitch
@@ -226,7 +234,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
         <UpdateNotice />
         <RepoSetupNotice refresh={inbox?.polled_at} onDone={reload} />
         <FirstProjectNotice refresh={inbox?.polled_at} />
-        <OfferHint name="find-pr" when={(inbox?.projects.length ?? 0) > 1} />
         <TopRefresh busy={polling} onClick={refresh} title={`Refresh (r) · ${inbox?.polled_at ? `updated ${ago(inbox.polled_at, now)}` : "not polled yet"}`} />
         {!current && (
           <header>
@@ -316,81 +323,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
           </div>
         )}
       </section>
-      {palette && inbox && (
-        <Palette
-          inbox={inbox}
-          onPick={(pr) => onOpen?.(pr)}
-          onClose={() => setPalette(false)}
-        />
-      )}
-    </div>
-  );
-}
-
-function Palette({
-  inbox,
-  onPick,
-  onClose,
-}: {
-  inbox: Inbox;
-  onPick: (pr: Pr) => void;
-  onClose: () => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [index, setIndex] = useState(0);
-  const all = inbox.projects.flatMap((p) =>
-    p.groups.flatMap((g) => g.prs.map((pr) => ({ project: p, pr }))),
-  );
-  const hits = all.filter((h) => matches(h.pr, query)).slice(0, 50);
-  const at = Math.min(index, Math.max(0, hits.length - 1));
-
-  return (
-    <div className="palette-bg" onClick={onClose}>
-      <div
-        className="palette jump"
-        role="dialog"
-        aria-label="Jump to a PR"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <input
-          autoFocus
-          type="search"
-          placeholder="Jump to a PR: title, repo, author or #number"
-          aria-label="Jump to a PR"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setIndex(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") onClose();
-            else if (e.key === "ArrowDown")
-              setIndex(Math.min(at + 1, hits.length - 1));
-            else if (e.key === "ArrowUp") setIndex(Math.max(at - 1, 0));
-            else if (e.key === "Enter" && hits[at])
-              onPick(hits[at].pr);
-            else return;
-            e.preventDefault();
-          }}
-        />
-        <ul role="listbox">
-          {hits.map((h, i) => (
-            <li
-              key={h.pr.id}
-              role="option"
-              aria-selected={i === at}
-              onMouseEnter={() => setIndex(i)}
-              onClick={() => onPick(h.pr)}
-            >
-              <span className="ell">{h.pr.title}</span>
-              <span className="muted">#{h.pr.number}</span>
-              <span className="muted mono ell">{h.pr.repository.nameWithOwner}</span>
-              <span className="muted ell">{h.project.name}</span>
-            </li>
-          ))}
-          {hits.length === 0 && <li className="muted none">No PRs match.</li>}
-        </ul>
-      </div>
     </div>
   );
 }

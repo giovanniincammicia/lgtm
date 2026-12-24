@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useCommands } from "./commands";
 
 type Verdict = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
 
@@ -41,10 +42,13 @@ const lines = (c: DraftComment) =>
 /** Every edit is saved locally as made; Post sends only the stored draft, by its id. */
 export function PostButton({
   prId,
+  onReveal,
   onPosted,
   onRerun,
 }: {
   prId: string;
+  /** Shows the pane the button and its dialog are in. */
+  onReveal: () => void;
   onPosted: () => void;
   onRerun?: () => void;
 }) {
@@ -99,6 +103,18 @@ export function PostButton({
       .then(() => setDraft({ ...draft, pending_review: null }), (e) => setError(String(e)))
       .finally(() => setPosting(false));
   };
+
+  useCommands(() => [
+    {
+      group: "This PR",
+      label: "Post all to GitHub…",
+      words: "findings review request changes",
+      run: () => {
+        onReveal();
+        open();
+      },
+    },
+  ]);
 
   const ticked = draft?.comments.filter((c) => c.ticked) ?? [];
   const needsBody = draft != null && draft.verdict !== "APPROVE" && draft.body.trim() === "" && ticked.length === 0;
@@ -312,6 +328,8 @@ export function ApproveButton({ prId }: { prId: string }) {
   useEffect(() => {
     if (asking) dialog.current?.showModal();
   }, [asking]);
+
+  useCommands(() => (done || !account ? [] : [{ group: "This PR", label: "Approve", run: () => setAsking(true) }]));
 
   if (done) return <span className="muted">Approved</span>;
   if (!account) return null;

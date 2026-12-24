@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { runLogText, runWhen, type Progress, type RunUsage } from "./runLog";
 import type { Review } from "./Tour";
+import { useCommands } from "./commands";
 import { Icon, Item, MenuGroup, More, Radios, Select, Sep, Sub } from "./ui";
 
 export type Model = {
@@ -71,6 +72,13 @@ export function ReviewMenu({
 }) {
   const { error, options } = useModelOptions(model);
   const pickModel = onModel && (error || (options && model));
+  useCommands(() =>
+    onModel && options && model
+      ? options
+          .filter((o) => o.value !== key(model))
+          .map((o) => ({ id: o.value, group: "Model for the next review", label: o.label, words: "model effort", find: true, run: () => onModel(o.choice) }))
+      : [],
+  );
   if (!pickModel && !runs.length && !onDownload && !onDelete) return null;
   return (
     <More label="Review options" trigger={<Icon name="down" />}>

@@ -7,14 +7,15 @@ import { FileDiff } from "@pierre/diffs/react";
 import { Annotation, ReviewTour, type Ann, type Review } from "./Tour";
 import { AskContext, type Asked } from "./Chat";
 import { ReviewMenu, downloadRunLog, type ModelChoice } from "./RunPanel";
-import { runLabel } from "./runLog";
+import { runLabel, runWhen } from "./runLog";
 import { IssueChips, StackNav, openUrl, repoUrl } from "./Linked";
-import { ApproveButton } from "./Post";
+import { ApproveButton, copyText } from "./Post";
 import { Icon, Modal, Tip } from "./ui";
 import { attention } from "./verdict";
 import { hintDone, OfferHint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 import { toast, toastError } from "./toast";
+import { useCommands, type Command, type More } from "./commands";
 
 // WebKit sends the scroll to the top when a diff redraws (bugs.webkit.org/show_bug.cgi?id=308027). The library
 // holds the diff's height against that, but only while editing.
@@ -75,6 +76,18 @@ function DeleteReview({ prId, open, onClose, onDeleted }: { prId: string; open: 
       </footer>
     </Modal>
   );
+}
+
+/** Offers what the header of a file's diff does. */
+function FileCommands({ file, viewed, onEditor, onViewed }: { file: string; viewed: boolean; onEditor?: () => void; onViewed?: () => void }) {
+  useCommands(() => {
+    const command = (verb: string, run: () => void): Command => ({ group: "File actions", label: `${verb} · ${file}`, verb, run });
+    return [
+      ...(onEditor ? [command("Open in editor", onEditor)] : []),
+      ...(onViewed ? [command(viewed ? "Mark as not viewed" : "Mark as viewed", onViewed)] : []),
+    ];
+  });
+  return null;
 }
 
 export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => void }) {
@@ -260,7 +273,13 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
   );
 
   const renderDiff = (f: FileDiffMetadata, annotations: DiffLineAnnotation<Ann>[] = []) => (
-    <div className="diffwrap" key={f.cacheKey ?? f.name}>
+    <div className="diffwrap" key={f.cacheKey ?? f.name} data-file={f.name}>
+      <FileCommands
+        file={f.name}
+        viewed={viewed.has(f.name)}
+        onEditor={linked ? () => openInEditor(f.name, firstLine(f.name)) : undefined}
+        onViewed={viewing === null ? () => markViewed(f.name, !viewed.has(f.name)) : undefined}
+      />
       <OfferHint name="diff-lines" when={viewing === null && !!review && !claudeDown && !viewed.has(f.name)} />
       <FileDiff<Ann>
         fileDiff={f}
@@ -307,11 +326,19 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
     </div>
   );
 
-  const ask = (kind: string, item: string) =>
-    invoke<{ id: number }>("ask", { id: pr.id, kind, item }).then(
-      (t) => setAsked((a) => ({ id: t.id, n: (a?.n ?? 0) + 1 })),
+  const openThread = (thread: Promise<{ id: number }>, focus?: boolean) =>
+    thread.then(
+      (t) => setAsked((a) => ({ id: t.id, n: (a?.n ?? 0) + 1, focus })),
       (e) => setError(String(e)),
     );
+  const ask = (kind: string, item: string, focus?: boolean) => openThread(invoke<{ id: number }>("ask", { id: pr.id, kind, item }), focus);
+  // The PR's own Thread always exists and comes first.
+  const askPr = () => openThread(invoke<{ id: number }[]>("threads", { id: pr.id }).then(([t]) => t), true);
+  const askLines = (focus?: boolean) => {
+    ask("range", range!, focus);
+    hintDone("diff-lines");
+    setRange(null);
+  };
 
   const run = review?.run;
   const shown = viewing === null ? review : earlier?.review;
@@ -323,6 +350,39 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
   const blocked = busy ? null : claudeDown;
   const downloadLog = (id: number) =>
     downloadRunLog(id, pr.repository.nameWithOwner, pr.number).then((path) => toast("Review log saved", { detail: path }), toastError);
+
+  useCommands(() => {
+    const it = (group: Command["group"], label: string, run: () => void, more?: More): Command => ({ group, label, run, ...more });
+    const action = queued ? "Cancel queued review" : running ? "Stop review" : review ? "Re-run review" : "Generate review";
+    return [
+      ...(review === undefined ? [] : [it("Review", action, generate, { off: blocked })]),
+      ...(viewing !== null ? [it("Review", "Back to latest", () => setViewing(null))] : []),
+      ...(shown && !running ? [it("Review", "Download review log", () => downloadLog(shown.run.id))] : []),
+      ...(review && !busy ? [it("Review", "Delete review…", () => setDeleting(true))] : []),
+      ...runs
+        .filter((r) => r.id !== (viewing ?? run?.id))
+        .reverse()
+        .map((r) =>
+          it("Review history", `Review of ${runWhen(r)}`, () => pickRun(r.id), {
+            id: String(r.id),
+            detail: r.state === "complete" ? r.head_sha?.slice(0, 7) : r.state,
+            words: "earlier version history",
+            find: true,
+          }),
+        ),
+      ...(review && viewing === null ? [it("This PR", "Ask about this PR", askPr, { words: "chat ai" })] : []),
+      ...(range && review && viewing === null ? [it("This PR", `Ask AI about ${range}`, () => askLines(true))] : []),
+      it("This PR", "Open on GitHub", () => openUrl(pr.url), { detail: `#${pr.number}` }),
+      it("This PR", "Copy PR link", () => copyText(pr.url).then(() => toast("Link copied"), toastError)),
+      it("This PR", "Open the repo on GitHub", () => openUrl(repoUrl(pr)), { detail: pr.repository.nameWithOwner }),
+      ...(shownDiff ? [style === "split" ? it("This page", "Unified diff", () => pick("unified")) : it("This page", "Split diff", () => pick("split"))] : []),
+      // With a Review its Files list offers them.
+      ...(shown || viewing !== null ? [] : files).map((f) =>
+        it("Files", f.name, () => document.querySelector(`[data-file="${CSS.escape(f.name)}"]`)?.scrollIntoView(), { words: "file", find: true }),
+      ),
+    ];
+  });
+
   return (
     <div className="workspace">
       <header className="ws-head">
@@ -423,11 +483,7 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
             <div className="askbar" role="dialog" aria-label="Ask AI about the selected lines">
               <button
                 className="primary"
-                onClick={() => {
-                  ask("range", range);
-                  hintDone("diff-lines");
-                  setRange(null);
-                }}
+                onClick={() => askLines()}
               >
                 Ask AI about <code>{range}</code>
               </button>
