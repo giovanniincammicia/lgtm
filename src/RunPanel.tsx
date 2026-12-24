@@ -88,7 +88,7 @@ export function ReviewMenu({
   return (
     <More label="Review options" trigger={<Icon name="down" />}>
       {pickModel && (
-        <MenuGroup label="Model for the next run">
+        <MenuGroup label="Model for the next review">
           {options && model ? (
             <Sub
               label={options.find((o) => o.value === key(model))!.label}

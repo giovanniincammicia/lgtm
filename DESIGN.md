@@ -244,7 +244,7 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 - **Primary:** Review Blue fill, white text (black in dark), weight 600; hover brightens slightly (`filter: brightness(1.08)`).
 - **Danger:** Signal Red fill with white text in dialogs; red text only in plain contexts.
 - **Ghost / icon:** transparent, Slate text; icon buttons are square at control height.
-- **Split button** (`.split`): the review header's Re-run and its arrow, two buttons sharing one hairline. The arrow menu holds everything secondary: model for the next run, Review history, log, delete. An 8px Caution Amber dot inside Re-run means the Review needs attention (Stale, or not complete); the reason is in its tooltip, on hover and keyboard focus.
+- **Split button** (`.split`): the review header's Re-run and its arrow, two buttons sharing one hairline. The arrow menu holds everything secondary: model for the next review, Review history, log, delete. An 8px Caution Amber dot inside Re-run means the Review needs attention (Stale, or not complete); the reason is in its tooltip, on hover and keyboard focus.
 - **Top bar nav:** transparent, Slate text; the current page gets a Raised Grey fill and Ink text.
 - **Focus:** 2px Review Blue outline, 1px offset. **Disabled:** 50% opacity.
 

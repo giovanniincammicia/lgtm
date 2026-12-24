@@ -1130,6 +1130,10 @@ kbd {
   padding: 0.75rem;
 }
 
+button.danger {
+  color: var(--fail);
+}
+
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
