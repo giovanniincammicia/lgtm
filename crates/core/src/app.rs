@@ -1679,11 +1679,6 @@ impl App {
         Ok(())
     }
 
-    pub fn review_markdown(&self, id: &str, finding: Option<i64>) -> Result<String, String> {
-        let repo = self.pr(id)?.repository.name_with_owner;
-        posting::markdown(self.store.lock().unwrap().conn(), id, &repo, finding)
-    }
-
     pub fn comment_draft(&self, id: &str, finding: Option<i64>) -> Result<CommentDraft, String> {
         let (pr, account, _) = self.poster(id)?;
         let repo = &pr.repository.name_with_owner;
@@ -1765,10 +1760,6 @@ impl App {
         issue_drafts::created(self.store.lock().unwrap().conn_mut(), &d, &badge)?;
         self.log.write(&format!("created issue {} from finding {finding}", badge.id));
         Ok((badge, d.repo))
-    }
-
-    pub fn remove_posted_badge(&self, finding: i64) -> Result<(), String> {
-        posting::remove_badge(self.store.lock().unwrap().conn(), finding)
     }
 
     pub fn delete_review(&self, id: &str) -> Result<(), String> {

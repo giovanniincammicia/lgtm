@@ -262,20 +262,6 @@ pub fn posted(conn: &mut Connection, d: &PostDraft, review: (&str, &str), commen
     tx.commit().map_err(err)
 }
 
-/// Clears Finding `id`'s Posted badge: it can be posted again.
-pub fn remove_badge(conn: &Connection, id: i64) -> Result<(), String> {
-    let rows = conn
-        .execute(
-            "UPDATE findings SET posted_kind = NULL, posted_id = NULL, posted_url = NULL, posted_commit = NULL WHERE id = ?1",
-            [id],
-        )
-        .map_err(err)?;
-    if rows == 0 {
-        return Err(format!("There is no Finding {id}."));
-    }
-    Ok(())
-}
-
 fn finding_markdown(f: &Finding, repo: &str, run: &review::Run) -> String {
     let a = &f.anchor;
     // Old-side lines live in the base commit.
@@ -301,18 +287,6 @@ fn review_markdown(summary: Option<&str>, findings: &[&Finding], repo: &str, run
     let summary = summary.filter(|s| !s.trim().is_empty()).map(|s| format!("{}\n", s.trim_end()));
     let parts = summary.into_iter().chain(findings.iter().map(|f| finding_markdown(f, repo, run)));
     parts.collect::<Vec<_>>().join("\n")
-}
-
-pub fn markdown(conn: &Connection, pr: &str, repo: &str, finding: Option<i64>) -> Result<String, String> {
-    let review = review::load(conn, pr)?.ok_or("This PR has no Review.")?;
-    let run = &review.run;
-    if let Some(id) = finding {
-        let f = review.findings.iter().find(|f| f.id == id).ok_or_else(|| format!("Finding {id} is not in this Review."))?;
-        return Ok(finding_markdown(f, repo, run));
-    }
-    let open: Vec<&Finding> =
-        review.findings.iter().filter(|f| f.state == "open" && !f.resolved).collect();
-    Ok(review_markdown(run.summary.as_deref(), &open, repo, run))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -346,7 +320,7 @@ pub fn comment_draft(
             let f =
                 review.findings.iter().find(|f| f.id == id).ok_or_else(|| format!("Finding {id} is not in this Review."))?;
             if f.posted.is_some() {
-                return Err("This Finding is already posted; remove its badge to post it again.".into());
+                return Err("This Finding is already posted.".into());
             }
             (vec![f], None)
         }

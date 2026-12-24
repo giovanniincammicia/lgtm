@@ -245,7 +245,7 @@ fn post_sends_one_pending_review_pinned_to_the_reviewed_commit_then_submits_it_a
 }
 
 #[test]
-fn posted_findings_get_a_badge_and_leave_later_previews_until_it_is_removed() {
+fn posted_findings_get_a_badge_and_leave_later_previews() {
     let p = pr7("carol");
     p.github_accepts();
     let d = p.app.post_draft("PR_7").unwrap();
@@ -263,9 +263,6 @@ fn posted_findings_get_a_badge_and_leave_later_previews_until_it_is_removed() {
     assert_eq!(next.body, "", "the posted draft is gone");
     assert!(next.comments.is_empty(), "posted Findings are left out: {:?}", lines(&next));
     assert_eq!(next.verdict, "COMMENT", "the posted Must fix no longer presets Request changes");
-
-    p.app.remove_posted_badge(p.finding("Hook runs twice")).unwrap();
-    assert_eq!(p.app.post_draft("PR_7").unwrap().comments.len(), 1, "back in once its badge is removed");
 }
 
 #[test]
@@ -302,7 +299,7 @@ fn ticked_comments_stand_in_for_an_empty_body() {
 }
 
 #[test]
-fn a_low_confidence_finding_is_ticked_in_the_post_draft_and_included_in_markdown_and_comments() {
+fn a_low_confidence_finding_is_ticked_in_the_post_draft_and_included_in_comments() {
     let p = pr7_with("carol", vec![finding(json!({"confidence": 0.3, "title": "Unsure"}))]);
     let unsure = p.finding("Unsure");
 
@@ -311,8 +308,9 @@ fn a_low_confidence_finding_is_ticked_in_the_post_draft_and_included_in_markdown
     assert!(c.ticked);
     assert_eq!(c.text, "**Unsure**\n\n_Should fix · 30% confidence_\n\nw");
 
-    assert!(p.app.review_markdown("PR_7", None).unwrap().contains("### Unsure\n\n_Should fix · 30% confidence_"));
-    assert!(p.app.comment_draft("PR_7", None).unwrap().findings.contains(&unsure));
+    let all = p.app.comment_draft("PR_7", None).unwrap();
+    assert!(all.body.contains("### Unsure\n\n_Should fix · 30% confidence_"));
+    assert!(all.findings.contains(&unsure));
     assert!(p.app.comment_draft("PR_7", Some(unsure)).unwrap().body.starts_with("### Unsure"));
 }
 
@@ -462,18 +460,6 @@ fn findings_markdown(p: &Pr7) -> String {
          ### Whole file\n\n_Should fix · 90% confidence_ · [src/lib.rs]({b})\n\nw\n\n```\nfn start() {{}}\n```\n\n\
          ### Name the hook\n\n_Improvement · 90% confidence_ · [src/lib.rs:21-22]({b}#L21-L22)\n\nfinish is vague.\n"
     )
-}
-
-#[test]
-fn copy_markdown_gives_the_summary_and_each_open_finding_or_just_one_finding() {
-    let p = pr7("carol");
-
-    let all = p.app.review_markdown("PR_7", None).unwrap();
-    assert_eq!(all, format!("The AI summary.\n\n{}", findings_markdown(&p)));
-
-    let one = p.app.review_markdown("PR_7", Some(p.finding("Name the hook"))).unwrap();
-    assert_eq!(one, format!("### Name the hook\n\n_Improvement · 90% confidence_ · [src/lib.rs:21-22]({}#L21-L22)\n\nfinish is vague.\n", blob(&p)));
-    assert!(p.h.gh_writes().is_empty(), "copying writes nothing");
 }
 
 const COMMENT_URL: &str = "https://github.com/acme/web/pull/7#issuecomment-1";

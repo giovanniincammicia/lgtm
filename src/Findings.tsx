@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { FindingCard, SEVERITY, SevChip, type Finding, type Review } from "./Tour";
-import { CommentPreview, PostButton, copyMarkdown } from "./Post";
+import { CommentPreview, PostButton } from "./Post";
 import { CreateIssueButton, launched } from "./CreateIssue";
 import { AskContext, ChatPane } from "./Chat";
 import { FileTree } from "./FileTree";
@@ -303,9 +303,7 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
           <summary aria-label="More actions">⋯</summary>
           <div className="menu">
             {!f.posted && item("Post as comment…", () => setCommenting(true))}
-            {item("Copy Markdown", () => act(copyMarkdown(prId, f.id).then((e) => e && Promise.reject(e))))}
             {item("Edit", () => setEditing(true))}
-            {f.posted && item("Remove badge", () => act(invoke("remove_posted_badge", { finding: f.id })))}
           </div>
         </details>
         {triage && (

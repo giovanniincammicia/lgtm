@@ -408,11 +408,6 @@ async fn delete_pending_review(app: State<'_, Arc<App>>, draft: i64) -> Result<(
 }
 
 #[tauri::command]
-fn review_markdown(app: State<'_, Arc<App>>, id: String, finding: Option<i64>) -> Result<String, String> {
-    app.review_markdown(&id, finding)
-}
-
-#[tauri::command]
 fn comment_draft(app: State<'_, Arc<App>>, id: String, finding: Option<i64>) -> Result<CommentDraft, String> {
     app.comment_draft(&id, finding)
 }
@@ -447,11 +442,6 @@ async fn create_issue(app: State<'_, Arc<App>>, draft: i64) -> Result<lgtm_core:
 #[tauri::command]
 async fn issue_lane(app: State<'_, Arc<App>>, finding: i64) -> Result<String, String> {
     blocking(app, move |a| a.issue_lane(finding)).await
-}
-
-#[tauri::command]
-fn remove_posted_badge(app: State<'_, Arc<App>>, finding: i64) -> Result<(), String> {
-    app.remove_posted_badge(finding)
 }
 
 #[tauri::command]
@@ -831,11 +821,9 @@ fn main() {
             approve_account,
             approve,
             delete_pending_review,
-            review_markdown,
             comment_draft,
             save_comment_draft,
             post_comment,
-            remove_posted_badge,
             issue_draft,
             save_issue_draft,
             create_issue,
