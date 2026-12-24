@@ -728,10 +728,6 @@ impl App {
         Ok(())
     }
 
-    pub fn open_on_github(&self, pr: &str) -> Result<(), String> {
-        self.open_url(&self.cached_pr(pr)?.url)
-    }
-
     /// Only http(s): the URL may come from the page.
     pub fn open_url(&self, url: &str) -> Result<(), String> {
         let parsed = url::Url::parse(url).map_err(|e| format!("not a web link ({e}): {url}"))?;

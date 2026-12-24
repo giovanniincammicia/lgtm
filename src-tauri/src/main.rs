@@ -463,11 +463,6 @@ async fn pr_file(app: State<'_, Arc<App>>, id: String, commit: String, path: Str
 }
 
 #[tauri::command]
-async fn open_on_github(app: State<'_, Arc<App>>, pr: String) -> Result<(), String> {
-    blocking(app, move |a| a.open_on_github(&pr)).await
-}
-
-#[tauri::command]
 async fn open_url(app: State<'_, Arc<App>>, url: String) -> Result<(), String> {
     blocking(app, move |a| a.open_url(&url)).await
 }
@@ -847,7 +842,6 @@ fn main() {
             reopen_finding,
             edit_finding,
             add_finding,
-            open_on_github,
             open_url,
             open_licences,
             linked_issues,

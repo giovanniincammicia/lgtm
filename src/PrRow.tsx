@@ -45,7 +45,6 @@ export function PrCard({
   depth = 0,
   stackedOn,
   now,
-  focused,
   onReview,
   claudeDown,
   onOpen,
@@ -56,7 +55,6 @@ export function PrCard({
   depth?: number;
   stackedOn?: number;
   now: number;
-  focused: boolean;
   onReview?: (pr: Pr, now?: boolean) => void;
   claudeDown?: string | null;
   onOpen?: (pr: Pr) => void;
@@ -83,10 +81,8 @@ export function PrCard({
 
   return (
     <li
-      className={`card${focused ? " focused" : ""}${depth ? " child" : ""}`}
+      className={depth ? "card child" : "card"}
       style={depth ? { marginLeft: `calc(${depth} * var(--s4))` } : undefined}
-      data-pr={pr.id}
-      aria-current={focused || undefined}
     >
       {stackedOn && <span className="muted small stacked-on">stacked on #{stackedOn}</span>}
       <Tip text={pr.title}>

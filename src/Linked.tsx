@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Popover } from "@base-ui/react/popover";
 import { invoke } from "@tauri-apps/api/core";
 import type { OpenPr } from "./Workspace";
+import { Tip } from "./ui";
 
 type StackLink = { number: number; url: string; pr: OpenPr | null };
 type StackLine = { parent: StackLink | null; children: StackLink[] };
@@ -107,80 +109,76 @@ function IssueChip({ prId, issue, own }: { prId: string; issue: Issue; own: bool
   );
 }
 
+/** `card`: the trigger is a card's title, cut at two lines with the full title in a tooltip, instead of a chip. */
 export function IssuePeek({
   issue,
   chip,
+  card,
   refText,
   load,
   children,
 }: {
-  issue: Issue;
+  issue: Omit<Issue, "state"> & { state?: string };
   chip: string;
+  card?: boolean;
   refText: string;
   load: () => Promise<Peek>;
   children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const [peek, setPeek] = useState<Peek | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const ref = useRef<HTMLSpanElement>(null);
 
-  const toggle = () => {
-    setOpen((o) => !o);
-    if (peek === undefined) {
-      setPeek(null);
-      load().then(setPeek, (e) => setError(String(e)));
-    }
+  const onOpenChange = (open: boolean) => {
+    if (!open || peek !== undefined) return;
+    setPeek(null);
+    load().then(setPeek, (e) => setError(String(e)));
   };
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", close);
-    };
-  }, [open]);
-
   return (
-    <span className="issue" ref={ref}>
-      <button className="issue-chip" aria-expanded={open} onClick={toggle}>
-        {chip}
-      </button>
-      {open && (
-        <div className="issue-peek" role="dialog" aria-label={`Issue ${refText}`}>
-          <strong>{issue.title}</strong> <span className="muted">{refText}</span>
-          <div className="peek-meta">
-            <span className={issue.state === "OPEN" ? "state-open" : "state-closed"}>
-              {issue.state === "OPEN" ? "Open" : "Closed"}
-            </span>
-            {issue.labels.nodes.map((l) => (
-              <span key={l.name} className="label">
-                <span className="swatch" style={{ background: `#${l.color}` }} />
-                {l.name}
-              </span>
-            ))}
-            {peek && <span className="muted">{peek.assignees.length ? peek.assignees.join(", ") : "No assignee"}</span>}
-          </div>
-          {error ? (
-            <p role="alert">{error}</p>
-          ) : peek ? (
-            peek.body.trim() && <p className="peek-body">{peek.body + (peek.more ? "\n…" : "")}</p>
-          ) : (
-            <p className="muted" role="status">
-              Loading…
-            </p>
-          )}
-          <button className="linkbtn" onClick={() => openUrl(issue.url)}>
-            Open on GitHub
-          </button>
-          {children}
-        </div>
+    <Popover.Root onOpenChange={onOpenChange}>
+      {card ? (
+        <Tip text={chip}>
+          <Popover.Trigger className="pr-title linkbtn" aria-label={chip}>
+            <span>{chip}</span>
+          </Popover.Trigger>
+        </Tip>
+      ) : (
+        <Popover.Trigger className="issue-chip">{chip}</Popover.Trigger>
       )}
-    </span>
+      <Popover.Portal>
+        <Popover.Positioner className="menu-pos" align="start" sideOffset={4}>
+          <Popover.Popup className="issue-peek" aria-label={`Issue ${refText}`}>
+            <strong>{issue.title}</strong> <span className="muted">{refText}</span>
+            <div className="peek-meta">
+              {issue.state && (
+                <span className={issue.state === "OPEN" ? "state-open" : "state-closed"}>{issue.state === "OPEN" ? "Open" : "Closed"}</span>
+              )}
+              {issue.labels.nodes.map((l) => (
+                <span key={l.name} className="label">
+                  <span className="swatch" style={{ background: `#${l.color}` }} />
+                  {l.name}
+                </span>
+              ))}
+              {peek && <span className="muted">{peek.assignees.length ? peek.assignees.join(", ") : "No assignee"}</span>}
+            </div>
+            {error ? (
+              <p role="alert">{error}</p>
+            ) : peek ? (
+              peek.body.trim() && <p className="peek-body">{peek.body + (peek.more ? "\n…" : "")}</p>
+            ) : (
+              <p className="muted" role="status">
+                Loading…
+              </p>
+            )}
+            <div className="peek-foot">
+              {children}
+              <button className="linkbtn" onClick={() => openUrl(issue.url)}>
+                Open on GitHub
+              </button>
+            </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
