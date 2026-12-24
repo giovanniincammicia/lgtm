@@ -178,7 +178,7 @@ Token names map to the CSS custom properties in `src/styles.css`, which are the 
 ### Status
 - **Signal Red** (red): failing CI, must-fix severity, danger actions, red Impact.
 - **Caution Amber** (amber) with **Amber Wash** (amber-soft): Stale state, should-fix severity, the stripe of a *problem* Finding, amber Impact. Amber is for fills, stripes and squares only; amber **text** uses **Amber Ink** (amber-ink, `#8f5d00`: 5.6:1 on Desk White, 4.75:1 on Raised Grey; the same as Caution Amber in dark mode), because Caution Amber text is only 3.65:1 on white. A chip with **text on amber** (Size chip, should-fix badge) is filled with Amber Ink too: white on Caution Amber is 3.65:1, on Amber Ink 5.6:1; in dark mode the fill is the same amber, with black text.
-- **Pass Green** (green): passing CI, green Impact.
+- **Pass Green** (green): passing CI, green Impact, the check on a Fixed Finding.
 
 Dark-mode counterparts carry the `-dark` suffix and are brighter, lower-contrast variants of the same roles; text on accent and on severity chips flips to black in dark mode.
 
@@ -271,6 +271,9 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 - **Side bar:** Pane Grey, icons only, always shown; each icon's name shows in a tooltip.
 - **Tooltip** (`Tip` in `src/ui.tsx`): Desk White (Raised Grey in dark) with a Strong Hairline border, Ink text, Float shadow, 13px; 6px radius for a short name, 10px for the Impact one, which shows a Low / Medium / High scale with only the current level coloured and the reason in a Pane Grey "Why" box. Opens at once on hover and on keyboard focus. Use it instead of a native `title` where the words matter.
 - **Segmented tabs:** Raised Grey track with 3px inset; active segment is Desk White with Segment lift and Ink text, others Slate.
+
+### Disclosures
+Content that starts closed (Fixed and Ignored Findings, Review details, Hidden files, View prompt) sits in a Desk White box with a hairline and 10px corners (`.disc-box`). Each header (`.disc`) is 36px: a chevron, a 13px semibold label and, when it holds a list, a count pill on the right. Neighbouring disclosures share one box, split by a hairline. Findings inside are flat one-line rows, not cards: a Pass Green check marks a Fixed one, which drops its severity; an Ignored one keeps its severity as muted text.
 
 ### Finding Card (signature)
 The unit of a Review. Raised Grey, hairline border, 6px radius, a 3px left stripe — Caution Amber for a *problem*, Improvement Violet for an *improvement* — then a header line of semibold title and severity badge, and muted metadata below. Focus is the standard blue outline. The stripe is the only place kind is encoded by colour.

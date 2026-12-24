@@ -417,8 +417,8 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
       )}
       {running && <RunDetails runId={queue!.run} live />}
       {shown && !running && (
-        <details className="run-panel">
-          <summary className="muted">Review details</summary>
+        <details className="run-panel disc-box disc">
+          <summary>Review details</summary>
           <RunDetails runId={shown.run.id} live={false} />
         </details>
       )}
@@ -469,8 +469,10 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
                   {diff.files.filter((f) => viewed.has(f.path)).length} of {diff.files.length} viewed
                 </span>
                 {diff.stripped.length > 0 && (
-                  <details className="stripped">
-                    <summary className="muted">{plural(diff.stripped.length, "file")} hidden</summary>
+                  <details className="stripped disc-box disc">
+                    <summary>
+                      Hidden files <span className="n">{diff.stripped.length}</span>
+                    </summary>
                     <ul>
                       {diff.stripped.map((s) => (
                         <li key={s.path}>

@@ -1767,11 +1767,6 @@ impl App {
         Ok((badge, d.repo))
     }
 
-    pub fn resolved_on_github(&self, pr: &str) -> Result<Vec<String>, String> {
-        let (pr, account, _) = self.poster(pr)?;
-        github::resolved_threads(&self.spawner, &account, &pr.id)
-    }
-
     pub fn remove_posted_badge(&self, finding: i64) -> Result<(), String> {
         posting::remove_badge(self.store.lock().unwrap().conn(), finding)
     }

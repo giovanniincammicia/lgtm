@@ -450,11 +450,6 @@ async fn issue_lane(app: State<'_, Arc<App>>, finding: i64) -> Result<String, St
 }
 
 #[tauri::command]
-async fn resolved_on_github(app: State<'_, Arc<App>>, id: String) -> Result<Vec<String>, String> {
-    blocking(app, move |a| a.resolved_on_github(&id)).await
-}
-
-#[tauri::command]
 fn remove_posted_badge(app: State<'_, Arc<App>>, finding: i64) -> Result<(), String> {
     app.remove_posted_badge(finding)
 }
@@ -845,7 +840,6 @@ fn main() {
             save_issue_draft,
             create_issue,
             issue_lane,
-            resolved_on_github,
             ignore_finding,
             reopen_finding,
             edit_finding,
