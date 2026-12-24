@@ -6,18 +6,13 @@ import { CreateIssueButton, launched } from "./CreateIssue";
 import { AskContext, ChatPane } from "./Chat";
 import { FileTree } from "./FileTree";
 import { openUrl } from "./Linked";
-import { Icon, Item, More } from "./ui";
+import { Icon, Item, More, Select } from "./ui";
 import { GhMark } from "./VerdictChips";
 import { toast, toastError } from "./toast";
 import { useCommands, type Command } from "./commands";
 
 // A function, not a constant: Tour and Findings import each other, so SEVERITY isn't set at load.
-const severityOptions = () =>
-  Object.entries(SEVERITY).map(([value, label]) => (
-    <option key={value} value={value}>
-      {label}
-    </option>
-  ));
+const severityOptions = () => Object.entries(SEVERITY).map(([value, label]) => ({ value, label }));
 
 const CATEGORIES = [
   "correctness",
@@ -31,6 +26,8 @@ const CATEGORIES = [
 ];
 
 const words = (s: string) => s.replace(/_/g, " ");
+
+const categoryOptions = CATEGORIES.map((value) => ({ value, label: words(value) }));
 
 // A Finding always opens with its rows closed. Not done as it closes: WebKitGTK then keeps the open rows' height as a gap.
 const closeRows = (e: SyntheticEvent<HTMLDetailsElement>) => {
@@ -185,7 +182,7 @@ export function FindingsPane({
   );
   const showFixed = filter.state === "any" && fixed.length > 0;
   const showIgnored = filter.state !== "open" && ignored.length > 0;
-  const set = (k: keyof Filter) => (e: { target: { value: string } }) => setFilter({ ...filter, [k]: e.target.value });
+  const set = (k: keyof Filter) => (v: string) => setFilter({ ...filter, [k]: v });
 
   return (
     <aside className="fpane" aria-label="Findings and chat">
@@ -219,37 +216,48 @@ export function FindingsPane({
       <div className="fscroll" ref={list} hidden={tab === "chat"}>
         {filtering && (
           <div className="filters">
-            <select aria-label="Kind" value={filter.kind} onChange={set("kind")}>
-              <option value="">kind: any</option>
-              <option value="problem">problem</option>
-              <option value="improvement">improvement</option>
-            </select>
-            <select aria-label="Severity" value={filter.severity} onChange={set("severity")}>
-              <option value="">severity: any</option>
-              {severityOptions()}
-            </select>
-            <select aria-label="Category" value={filter.category} onChange={set("category")}>
-              <option value="">category: any</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {words(c)}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Section" value={filter.section} onChange={set("section")}>
-              <option value="page">Section: this page</option>
-              <option value="all">Section: all</option>
-              {review.sections.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.title}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Finding state" value={filter.state} onChange={set("state")}>
-              <option value="any">state: any</option>
-              <option value="open">Open</option>
-              <option value="ignored">Ignored</option>
-            </select>
+            <Select
+              label="Kind"
+              value={filter.kind}
+              onPick={set("kind")}
+              options={[
+                { value: "", label: "kind: any" },
+                { value: "problem", label: "problem" },
+                { value: "improvement", label: "improvement" },
+              ]}
+            />
+            <Select
+              label="Severity"
+              value={filter.severity}
+              onPick={set("severity")}
+              options={[{ value: "", label: "severity: any" }, ...severityOptions()]}
+            />
+            <Select
+              label="Category"
+              value={filter.category}
+              onPick={set("category")}
+              options={[{ value: "", label: "category: any" }, ...categoryOptions]}
+            />
+            <Select
+              label="Section"
+              value={filter.section}
+              onPick={set("section")}
+              options={[
+                { value: "page", label: "Section: this page" },
+                { value: "all", label: "Section: all" },
+                ...review.sections.map((s) => ({ value: s.id, label: s.title })),
+              ]}
+            />
+            <Select
+              label="Finding state"
+              value={filter.state}
+              onPick={set("state")}
+              options={[
+                { value: "any", label: "state: any" },
+                { value: "open", label: "Open" },
+                { value: "ignored", label: "Ignored" },
+              ]}
+            />
             {filter !== NO_FILTER && (
               <button className="linkbtn" onClick={() => setFilter(NO_FILTER)}>
                 Clear
@@ -376,20 +384,22 @@ function TextFields({ v, set }: { v: Edit; set: (v: Edit) => void }) {
   return (
     <>
       <div className="frow">
-        <select
-          aria-label="Kind"
+        <Select
+          label="Kind"
           value={v.kind}
-          onChange={(e) =>
-            set({ ...v, kind: e.target.value, severity: e.target.value === "problem" ? (v.severity ?? "should_fix") : null })
-          }
-        >
-          <option value="problem">Problem</option>
-          <option value="improvement">Improvement</option>
-        </select>
+          onPick={(kind) => set({ ...v, kind, severity: kind === "problem" ? (v.severity ?? "should_fix") : null })}
+          options={[
+            { value: "problem", label: "Problem" },
+            { value: "improvement", label: "Improvement" },
+          ]}
+        />
         {v.kind === "problem" && (
-          <select aria-label="Severity" value={v.severity ?? "should_fix"} onChange={(e) => set({ ...v, severity: e.target.value })}>
-            {severityOptions()}
-          </select>
+          <Select
+            label="Severity"
+            value={v.severity ?? "should_fix"}
+            onPick={(severity) => set({ ...v, severity })}
+            options={severityOptions()}
+          />
         )}
       </div>
       <input aria-label="Title" placeholder="Title" required value={v.title} onChange={(e) => set({ ...v, title: e.target.value })} />
@@ -409,7 +419,7 @@ function EditForm({ f, onSave, onCancel }: { f: Finding; onSave: (e: Edit) => Pr
   const [v, setV] = useState<Edit>({ kind: f.kind, severity: f.severity, title: f.title, why: f.why });
   const [error, setError] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => form.current?.querySelector("input")?.focus(), []);
+  useEffect(() => form.current?.querySelector<HTMLInputElement>("input[required]")?.focus(), []);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     onSave(v).catch((e) => setError(String(e)));
@@ -476,11 +486,16 @@ function ManualForm({
     <form className="fcard fform" ref={form} onSubmit={submit} aria-label="Add finding">
       <FileTree label="File" files={files} selected={file} onSelect={setFile} />
       <div className="frow">
-        <select aria-label="Side" value={side} onChange={(e) => setSide(e.target.value as typeof side)}>
-          <option value="">Whole file</option>
-          <option value="new">New lines</option>
-          <option value="old">Old lines</option>
-        </select>
+        <Select
+          label="Side"
+          value={side}
+          onPick={setSide}
+          options={[
+            { value: "", label: "Whole file" },
+            { value: "new", label: "New lines" },
+            { value: "old", label: "Old lines" },
+          ]}
+        />
         {side !== "" && (
           <>
             <input aria-label="From line" type="number" min={1} className="narrow" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -490,13 +505,7 @@ function ManualForm({
         )}
       </div>
       <TextFields v={v} set={setV} />
-      <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-        {CATEGORIES.map((c) => (
-          <option key={c} value={c}>
-            {words(c)}
-          </option>
-        ))}
-      </select>
+      <Select label="Category" value={category} onPick={setCategory} options={categoryOptions} />
       {error && <p role="alert">{error}</p>}
       <div className="factions">
         <button className="primary">Add</button>
