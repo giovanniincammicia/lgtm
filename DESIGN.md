@@ -18,8 +18,8 @@ colors:
   amber-soft: "#fbf1dc"
   amber-ink: "#8f5d00"
   green: "#23885a"
-  improvement: "#6b55d6"
   lane-teal: "#297c9b"
+  lane-violet: "#6b55d6"
   lane-plum: "#9a4989"
   surface-dark: "#0f1115"
   pane-dark: "#151820"
@@ -37,8 +37,8 @@ colors:
   amber-soft-dark: "#2e2512"
   amber-ink-dark: "#e8a93a"
   green-dark: "#4cc38a"
-  improvement-dark: "#8f7cf0"
   lane-teal-dark: "#5bb3c5"
+  lane-violet-dark: "#8f7cf0"
   lane-plum-dark: "#bf6da7"
 typography:
   headline:
@@ -163,26 +163,25 @@ lgtm rejects three looks outright: a GitHub clone (it is a companion to GitHub, 
 
 Cool, low-chroma greys carry the structure; saturated colour is rationed to action and status.
 
-Token names map to the CSS custom properties in `src/styles.css`, which are the source of truth: `surface` → `--bg`, `ink` → `--fg`, `improvement` → `--imp`, `lane-teal` → `--lane-2`, `lane-plum` → `--lane-4`, the rest by the same name (`--pane`, `--accent`…). `-dark` keys are the values those properties take under `prefers-color-scheme: dark`.
+Token names map to the CSS custom properties in `src/styles.css`, which are the source of truth: `surface` → `--bg`, `ink` → `--fg`, `lane-teal` → `--lane-2`, `lane-violet` → `--lane-3`, `lane-plum` → `--lane-4`, the rest by the same name (`--pane`, `--accent`…). `-dark` keys are the values those properties take under `prefers-color-scheme: dark`.
 
 ### Primary
 - **Review Blue** (accent): primary buttons, focus rings, the resize handle on hover, improvement severity badges. **Blue Wash** (accent-soft) is the background of one-time hints, which also carry a Review Blue info icon and left edge.
 
 ### Secondary
-- **Improvement Violet** (improvement): the left stripe of a Finding of kind *improvement*. It marks a kind, not a severity.
-- **Lane colours** (`--lane-1` to `--lane-5`): Review Blue, Lane Teal, Improvement Violet, Lane Plum, Slate. On the Issues board they tell one Lane from the next by its place in the Project's list, and start again after five. They mean nothing else.
+- **Lane colours** (`--lane-1` to `--lane-5`): Review Blue, Lane Teal, Lane Violet, Lane Plum, Slate. On the Issues board they tell one Lane from the next by its place in the Project's list, and start again after five. They mean nothing else.
 
 ### Neutral
 - **Desk White** (surface): the main canvas, cards on a lane, inputs, dialogs.
 - **Pane Grey** (pane): top bar, sidebars, board lanes — the second plane.
-- **Raised Grey** (raise): resting buttons, chips, Finding cards, segmented-tab tracks.
+- **Raised Grey** (raise): resting buttons, chips, the title row of a Finding card, segmented-tab tracks.
 - **Hover Grey** (hover): hover state for neutral buttons and rows.
 - **Hairline** (line) and **Strong Hairline** (line-strong): 1px dividers, card and input borders; the strong one for inputs in Settings and dialogs.
 - **Ink** (ink): body text. **Slate** (muted): metadata, secondary labels, inactive nav and tabs.
 
 ### Status
 - **Signal Red** (red): failing CI, must-fix severity, danger actions, red Impact.
-- **Caution Amber** (amber) with **Amber Wash** (amber-soft): Stale state, should-fix severity, the stripe of a *problem* Finding, amber Impact. Amber is for fills, stripes and squares only; amber **text** uses **Amber Ink** (amber-ink, `#8f5d00`: 5.6:1 on Desk White, 4.75:1 on Raised Grey; the same as Caution Amber in dark mode), because Caution Amber text is only 3.65:1 on white. A chip with **text on amber** (Size chip, should-fix badge) is filled with Amber Ink too: white on Caution Amber is 3.65:1, on Amber Ink 5.6:1; in dark mode the fill is the same amber, with black text.
+- **Caution Amber** (amber) with **Amber Wash** (amber-soft): Stale state, should-fix severity, amber Impact. Amber is for fills, stripes and squares only; amber **text** uses **Amber Ink** (amber-ink, `#8f5d00`: 5.6:1 on Desk White, 4.75:1 on Raised Grey; the same as Caution Amber in dark mode), because Caution Amber text is only 3.65:1 on white. A chip with **text on amber** (Size chip, should-fix badge) is filled with Amber Ink too: white on Caution Amber is 3.65:1, on Amber Ink 5.6:1; in dark mode the fill is the same amber, with black text.
 - **Pass Green** (green): passing CI, green Impact, the check on a Fixed Finding.
 
 Dark-mode counterparts carry the `-dark` suffix and are brighter, lower-contrast variants of the same roles; text on accent and on severity chips flips to black in dark mode.
@@ -236,7 +235,7 @@ The system is flat and tonal at rest: depth comes from stepping surface → pane
 
 ## Shapes
 
-Two radii and a pill. Controls (buttons, inputs, Finding cards, badges, tab tracks) use gently rounded 6px corners; containers (lanes, cards, dialogs, popovers) use 10px. Chips for linked Issues are full pills. Borders are 1px hairlines; the one heavier stroke is the 3px left stripe on a Finding card, which encodes its kind.
+Two radii and a pill. Controls (buttons, inputs, Finding cards, badges, tab tracks) use gently rounded 6px corners; containers (lanes, cards, dialogs, popovers) use 10px. Chips for linked Issues are full pills. Borders are 1px hairlines.
 
 ## Components
 
@@ -284,7 +283,7 @@ The passing result of an action, or a Review that ended (`toast` in `src/toast.t
 Content that starts closed (Fixed and Ignored Findings, Hidden files) sits in a Desk White box with a hairline and 10px corners (`.disc-box`). Each header (`.disc`) is 36px: a chevron, a 13px semibold label and, when it holds a list, a count pill on the right. Neighbouring disclosures share one box, split by a hairline. Findings inside are flat one-line rows, not cards: a Pass Green check marks a Fixed one, which drops its severity; an Ignored one keeps its severity as muted text.
 
 ### Finding Card (signature)
-The unit of a Review. Raised Grey, hairline border, 6px radius, a 3px left stripe — Caution Amber for a *problem*, Improvement Violet for an *improvement* — then a header line of semibold title and severity badge, and muted metadata below. Focus is the standard blue outline. The stripe is the only place kind is encoded by colour.
+The unit of a Review. Desk White, hairline border, 6px radius. On top a Raised Grey row with the severity badge and the semibold title, cut to one line while closed and shown in full when open. Then, in order: the actions (Ask, Ignore, Create issue, ⋯), the file, the explanation, the GitHub links with the posted commit written out. Last come closed rows (`.fold`, the Disclosures header with a muted summary on the right instead of a count): Suggested code, Evidence, Details. A row with nothing in it is left out, and every row is closed again each time the Finding opens. The badge is the only place kind and severity are encoded by colour.
 
 ## Do's and Don'ts
 
