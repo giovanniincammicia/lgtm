@@ -269,6 +269,7 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 ### Inputs / Fields
 - **Style:** Desk White fill, hairline (Strong Hairline in Settings/dialogs), 6px radius, inherits body font.
 - **Focus:** 2px Review Blue outline, 1px offset.
+- **Select** (`Select` in `src/ui.tsx`): the same look as an input, with a chevron; hover and open step to Pane Grey with a Slate border. Its list is the app menu: an option may have an icon, also shown when closed, and one Slate line that says what it does; the check is on the right. Use icons only when they tell the options apart. A choice between on and off is a switch, not a Select.
 
 ### Navigation
 - **Top bar:** sticky, 3rem, Pane Grey with a bottom hairline; app name at 18px semibold; page buttons as described above; a Project switcher slot after the title.

@@ -2401,6 +2401,33 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
   color: var(--accent);
 }
 
+.select-menu {
+  min-width: max(210px, var(--anchor-width));
+  max-width: max(26rem, var(--anchor-width));
+}
+
+.select-menu .menu-item {
+  height: auto;
+  min-height: 30px;
+  align-items: flex-start;
+  padding-block: 5px;
+}
+
+.select-menu small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  line-height: 1.4;
+}
+
+.select-menu .icon-svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
 .menu-sep {
   margin: var(--s1) 0;
   border-top: 1px solid var(--line);
@@ -2542,14 +2569,14 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
   margin: 0;
 }
 
-:is(.settings, .dialog, .setup) :is(button, select, input) {
+:is(.settings, .dialog, .setup) :is(button, input) {
   height: var(--control-h);
   padding: 0 var(--s3);
   font-size: var(--t-s);
   border-radius: var(--r1);
 }
 
-:is(.settings, .dialog, .setup) :is(select, input, textarea) {
+:is(.settings, .dialog, .setup) :is(input, textarea) {
   border: 1px solid var(--line-strong);
   background: var(--bg);
 }
@@ -2846,6 +2873,40 @@ li.list-row:hover {
   align-items: center;
   justify-content: center;
   gap: var(--s1);
+}
+
+/* :root, and after the rule above, so it wins over the button rules of Settings and dialogs. */
+:root button.select {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 180px;
+  max-width: 100%;
+  height: var(--control-h);
+  padding: 0 var(--s2) 0 var(--s3);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  font-size: var(--t-s);
+  font-weight: 400;
+  text-align: left;
+}
+
+:root button.select:is(:not(:disabled):hover, [data-popup-open]) {
+  background: var(--pane);
+  border-color: var(--muted);
+}
+
+.select > .icon-svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hover-acts {
