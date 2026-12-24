@@ -58,6 +58,26 @@ export function Item(props: { onClick: () => void; danger?: boolean; disabled?: 
   );
 }
 
+export function Choice<V>(props: {
+  label: string;
+  className: string;
+  trigger: ReactNode;
+  value: V;
+  options: { value: V; label: ReactNode; disabled?: boolean }[];
+  onPick: (v: V) => void;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger className={props.className} aria-label={props.label} title={props.label}>
+        {props.trigger}
+      </Menu.Trigger>
+      <Popup align="end">
+        <Radios {...props} />
+      </Popup>
+    </Menu.Root>
+  );
+}
+
 export const Sep = () => <Menu.Separator className="menu-sep" />;
 
 export function Sub<V>(props: {
@@ -296,6 +316,11 @@ const ICONS = {
   keyboard: <path d="M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6" />,
   filter: <path d="M2 3h12L9.5 8.5V13l-3-1.5V8.5z" />,
   refresh: <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />,
+  copy: <path d="M5.5 5.5h7v7h-7zM3.5 10.5v-7h7" />,
+  move: <path d="M2.5 8h10M9 4.5L12.5 8 9 11.5" />,
+  x: <path d="M4 4l8 8M12 4l-8 8" />,
+  lanes: <path d="M2.5 3h3v10h-3zM6.5 3h3v7h-3zM10.5 3h3v4h-3z" />,
+  trash: <path d="M2.5 4.5h11M6 4.5V2.5h4v2M4 4.5l.7 9h6.6l.7-9" />,
 };
 
 export function Icon({ name }: { name: keyof typeof ICONS }) {

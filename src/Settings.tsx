@@ -5,7 +5,7 @@ import { ModelPicker, type ModelChoice } from "./RunPanel";
 import { Doctor } from "./Doctor";
 import { PromptsSection } from "./Prompts";
 import { RepoSetupNotice } from "./RepoSetup";
-import { Field, Icon, Item, Modal, More, Resizer, Seg, Sep, Sub, Toggle } from "./ui";
+import { Choice, Field, Icon, Modal, Resizer, Seg, Toggle } from "./ui";
 import { copyText } from "./Post";
 
 type Account = { login: string; active: boolean; ok: boolean };
@@ -502,7 +502,6 @@ type Dialog =
   | { kind: "add"; tab: "folder" | "scan" }
   | { kind: "roots" }
   | { kind: "new-project"; tick?: string[] }
-  | { kind: "rename"; project: Project }
   | { kind: "delete"; project: Project }
   | { kind: "pick"; project: Project }
   | { kind: "lanes"; project: Project }
@@ -515,6 +514,7 @@ function Repositories({ newProject }: { newProject?: string[] }) {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(newProject ? { kind: "new-project", tick: newProject } : null);
+  const [renaming, setRenaming] = useState<number | null>(null);
 
   const load = useCallback(() => {
     Promise.all([invoke<Account[]>("accounts"), invoke<Project[]>("projects"), invoke<Repo[]>("repos")]).then(
@@ -561,19 +561,9 @@ function Repositories({ newProject }: { newProject?: string[] }) {
         <button className="primary" onClick={() => open({ kind: "add", tab: "folder" })}>
           <Icon name="plus" /> Add repo
         </button>
-        <span className="grow" />
-        <More label="More repository actions">
-          <Item onClick={() => open({ kind: "roots" })}>Repos folders…</Item>
-          <Item onClick={() => open({ kind: "add", tab: "scan" })}>Find clones now</Item>
-          <Item onClick={() => open({ kind: "new-project" })} disabled={!accounts?.length}>
-            New Project…
-          </Item>
-          <Item onClick={load}>Reload accounts</Item>
-          <Sep />
-          <Item danger onClick={clearCache}>
-            Clear cache clones
-          </Item>
-        </More>
+        <button onClick={() => open({ kind: "new-project" })} disabled={!accounts?.length}>
+          New Project
+        </button>
       </div>
       {error && <p role="alert">{error}</p>}
       {status && (
@@ -585,45 +575,82 @@ function Repositories({ newProject }: { newProject?: string[] }) {
       {accounts === null && !error && <p className="muted">Reading accounts from gh…</p>}
       {accounts?.length === 0 && (
         <p>
-          gh is not logged in to any GitHub account. Run <code>gh auth login</code>, then Reload accounts.
+          gh is not logged in to any GitHub account. Run <code>gh auth login</code>, then{" "}
+          <button className="linkbtn" onClick={load}>
+            reload accounts
+          </button>
+          .
         </p>
       )}
       <div className="stack">
         {groups.map(({ project: p, repos: rs }) => (
           <section key={p?.id ?? "none"}>
             <header className="group-head">
-              <h2>{p?.name ?? "No Project"}</h2>
+              {p && renaming === p.id ? (
+                <input
+                  className="rename"
+                  aria-label="Project name"
+                  defaultValue={p.name}
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") e.currentTarget.value = p.name;
+                    if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+                  }}
+                  onBlur={(e) => {
+                    const name = e.currentTarget.value.trim();
+                    setRenaming(null);
+                    if (name && name !== p.name) act("rename_project", { id: p.id, name }).catch(() => {});
+                  }}
+                />
+              ) : (
+                <h2>
+                  {p ? (
+                    <button className="name" title="Rename" onClick={() => setRenaming(p.id)}>
+                      {p.name}
+                    </button>
+                  ) : (
+                    "No Project"
+                  )}
+                </h2>
+              )}
               {p && (
-                <span
+                <Choice
+                  label="Change account"
                   className={p.account_available ? "chip" : "chip warn"}
-                  title={p.account_available ? "gh account" : `gh is no longer logged in to ${p.account}. Run gh auth login, or change the account.`}
-                >
-                  {p.account}
-                  {!p.account_available && " · signed out"}
-                </span>
+                  trigger={
+                    <>
+                      {p.account}
+                      {!p.account_available && " · signed out"} <span aria-hidden>▾</span>
+                    </>
+                  }
+                  value={p.account}
+                  options={[
+                    ...(accounts?.some((a) => a.login === p.account) ? [] : [{ value: p.account, label: `${p.account} (signed out)`, disabled: true }]),
+                    ...(accounts ?? []).map((a) => ({ value: a.login, label: a.login })),
+                  ]}
+                  onPick={(account) => act("set_project_account", { id: p.id, account }).catch(() => {})}
+                />
+              )}
+              {p && !p.account_available && (
+                <button className="linkbtn" title={`gh is no longer logged in to ${p.account}. Run gh auth login, then reload.`} onClick={load}>
+                  Reload accounts
+                </button>
               )}
               <span className="grow" />
               {p && (
-                <More label={`${p.name} actions`}>
-                  <Item onClick={() => open({ kind: "pick", project: p })} disabled={!p.account_available}>
-                    Add repos from GitHub…
-                  </Item>
-                  <Item onClick={() => open({ kind: "rename", project: p })}>Rename…</Item>
-                  <Item onClick={() => open({ kind: "lanes", project: p })}>Issues board Lanes…</Item>
-                  <Sub
-                    label="Change account"
-                    value={p.account}
-                    options={[
-                      ...(accounts?.some((a) => a.login === p.account) ? [] : [{ value: p.account, label: `${p.account} (signed out)`, disabled: true }]),
-                      ...(accounts ?? []).map((a) => ({ value: a.login, label: a.login })),
-                    ]}
-                    onPick={(account) => act("set_project_account", { id: p.id, account }).catch(() => {})}
-                  />
-                  <Sep />
-                  <Item danger onClick={() => open({ kind: "delete", project: p })}>
-                    Delete project
-                  </Item>
-                </More>
+                <>
+                  <button className="ghost" onClick={() => open({ kind: "pick", project: p })} disabled={!p.account_available}>
+                    <Icon name="plus" /> Add from GitHub
+                  </button>
+                  <span className="hover-acts">
+                    <button className="icon" aria-label="Issues board Lanes" title="Issues board Lanes" onClick={() => open({ kind: "lanes", project: p })}>
+                      <Icon name="lanes" />
+                    </button>
+                    <button className="icon danger-ink" aria-label="Delete project" title="Delete project" onClick={() => open({ kind: "delete", project: p })}>
+                      <Icon name="trash" />
+                    </button>
+                  </span>
+                </>
               )}
             </header>
             <ul className="list">
@@ -635,11 +662,17 @@ function Repositories({ newProject }: { newProject?: string[] }) {
           </section>
         ))}
       </div>
+      <h2 className="sub">Cache clones</h2>
+      <div className="row">
+        <p className="muted grow">Copies the app made for repos with no linked clone. They are made again on the next review.</p>
+        <button onClick={clearCache}>Clear cache clones</button>
+      </div>
 
       <AddRepoDialog
         open={dialog?.kind === "add"}
         tab={dialog?.kind === "add" ? dialog.tab : "folder"}
         onTab={(tab) => setDialog({ kind: "add", tab })}
+        onRoots={() => open({ kind: "roots" })}
         onClose={close}
         onAdded={(name) => {
           setStatus(`Added ${name}.`);
@@ -654,16 +687,6 @@ function Repositories({ newProject }: { newProject?: string[] }) {
         ungrouped={repos.filter((r) => r.project === null).map((r) => r.name)}
         tick={dialog?.kind === "new-project" ? dialog.tick : undefined}
         act={act}
-        onClose={close}
-      />
-      <TextDialog
-        error={error}
-        open={dialog?.kind === "rename"}
-        title="Rename project"
-        label="Name"
-        initial={dialog?.kind === "rename" ? dialog.project.name : ""}
-        submit="Rename"
-        onSubmit={(name) => dialog?.kind === "rename" && act("rename_project", { id: dialog.project.id, name }).then(close)}
         onClose={close}
       />
       <TextDialog
@@ -733,6 +756,32 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
         </span>
       )}
       <span className="grow" />
+      <span className="hover-acts">
+        {r.clone && (
+          <button className="icon" aria-label="Copy path" title="Copy path" onClick={() => quiet(copyText(r.clone!))}>
+            <Icon name="copy" />
+          </button>
+        )}
+        <button className="icon" aria-label={r.clone ? "Change clone folder" : "Link a local clone"} title={r.clone ? "Change clone folder" : "Link a local clone"} onClick={onLink}>
+          <Icon name="folder" />
+        </button>
+        <Choice
+          label="Move to project"
+          className="icon"
+          trigger={<Icon name="move" />}
+          value={r.project}
+          options={[...projects.map((p) => ({ value: p.id as number | null, label: p.name })), { value: null, label: "No Project" }]}
+          onPick={(project) => quiet(act("move_repo", { name: r.name, project }))}
+        />
+        <button
+          className="icon danger-ink"
+          aria-label="Untrack"
+          title="Untrack: leaves its Project and the Inbox. Reviews are kept; add it again any time."
+          onClick={() => quiet(act("untrack_repo", { name: r.name }))}
+        >
+          <Icon name="x" />
+        </button>
+      </span>
       <Toggle
         label="Auto-review"
         name={`Auto-review ${r.name}`}
@@ -740,25 +789,6 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
         on={r.auto_review}
         onChange={(on) => quiet(act("set_repo_auto_review", { name: r.name, on }))}
       />
-      <More label={`${r.name} actions`}>
-        {r.clone && <Item onClick={() => quiet(copyText(r.clone!))}>Copy path</Item>}
-        <Item onClick={onLink}>{r.clone ? "Change clone folder…" : "Link a local clone…"}</Item>
-        <Sub
-          label="Move to project"
-          value={r.project}
-          options={[...projects.map((p) => ({ value: p.id as number | null, label: p.name })), { value: null, label: "No Project" }]}
-          onPick={(project) => quiet(act("move_repo", { name: r.name, project }))}
-        />
-        {r.project !== null && <Item onClick={() => quiet(act("move_repo", { name: r.name, project: null }))}>Remove from project</Item>}
-        <Sep />
-        <Item
-          danger
-          title="Stop tracking: leaves its Project and the Inbox. Reviews are kept; add it again any time."
-          onClick={() => quiet(act("untrack_repo", { name: r.name }))}
-        >
-          Untrack
-        </Item>
-      </More>
     </li>
   );
 }
@@ -936,6 +966,7 @@ function AddRepoDialog(props: {
   open: boolean;
   tab: "folder" | "scan";
   onTab: (t: "folder" | "scan") => void;
+  onRoots: () => void;
   onClose: () => void;
   onAdded: (name: string) => void;
 }) {
@@ -1001,7 +1032,13 @@ function AddRepoDialog(props: {
             "scan",
             "Scan for clones",
             <div className="stack-s">
-              <p className="muted small">Searched three levels deep under your Repos folders.</p>
+              <p className="muted small">
+                Searched three levels deep under your{" "}
+                <button className="linkbtn" onClick={props.onRoots}>
+                  Repos folders
+                </button>
+                .
+              </p>
               {proposals === null && !error && <p className="muted">Looking for clones…</p>}
               {proposals?.length === 0 && <p className="muted">No new clones found.</p>}
               {!!proposals?.length && (

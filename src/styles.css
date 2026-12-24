@@ -2603,7 +2603,69 @@ li.list-row:hover {
 
 .group-head {
   gap: var(--s3);
+  min-height: var(--control-h);
+  padding: 0 var(--s2);
   margin-bottom: var(--s2);
+}
+
+.settings .group-head h2 button.name {
+  height: auto;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: text;
+}
+
+.settings .group-head h2 button.name:hover {
+  background: none;
+  text-decoration: underline dotted;
+}
+
+.settings .group-head input.rename {
+  font-size: var(--t-l);
+  font-weight: 700;
+}
+
+.settings button.chip {
+  height: 22px;
+  padding: 0 var(--s2);
+  background: var(--raise);
+  font-size: var(--t-xs);
+}
+
+.settings button.chip.warn {
+  background: var(--amber-soft);
+}
+
+:is(.settings, .dialog) button.linkbtn {
+  height: auto;
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: inherit;
+  color: var(--accent);
+}
+
+:is(.settings, .dialog) button.linkbtn:not(:disabled):hover {
+  background: none;
+  text-decoration: underline;
+}
+
+.hover-acts {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--fade);
+}
+
+:is(li.list-row, .group-head):hover .hover-acts,
+.hover-acts:focus-within,
+.hover-acts:has([data-popup-open]) {
+  opacity: 1;
+}
+
+.settings button.icon.danger-ink:not(:disabled):hover {
+  color: var(--red);
 }
 
 .chip {
