@@ -241,7 +241,7 @@ fn stale_worktree_locks_are_cleared_at_launch() {
 }
 
 #[test]
-fn a_reviewed_row_carries_the_impact_and_merge_confidence() {
+fn a_reviewed_row_carries_the_impact_and_its_reason() {
     let (h, app) = three_prs();
     h.claude_script(&json!([
         { "call": "set_impact", "args": { "impact": "amber", "reason": "Touches start-up.", "summary": "Adds f." } },
@@ -254,8 +254,5 @@ fn a_reviewed_row_carries_the_impact_and_merge_confidence() {
     let pr = inbox.projects.iter().flat_map(|p| &p.groups).flat_map(|g| &g.prs).find(|p| p.id == "PR_7").unwrap();
     let review = pr.review.as_ref().unwrap();
     assert_eq!(review.state, RowState::Reviewed);
-    assert_eq!(
-        (review.impact.as_deref(), review.impact_reason.as_deref(), review.merge_confidence),
-        (Some("amber"), Some("Touches start-up."), Some(3))
-    );
+    assert_eq!((review.impact.as_deref(), review.impact_reason.as_deref()), (Some("amber"), Some("Touches start-up.")));
 }

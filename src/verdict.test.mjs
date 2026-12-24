@@ -8,7 +8,6 @@ const reviewed = (o = {}) => ({
   run: 1,
   impact: "red",
   impactReason: "Touches every request",
-  mergeConfidence: 3,
   mustFix: 0,
   incomplete: false,
   stale: false,
@@ -104,6 +103,12 @@ test("every chip has an accessible name and a tooltip that say what it is", () =
   assert.deepEqual(names(reviewed({ incomplete: true, impact: null }))[0], [
     "Review Incomplete",
     "The Review ended Incomplete: it stopped early, so some Findings may be missing",
+  ]);
+  assert.deepEqual(names(reviewed({ incomplete: true, stale: true, impact: null })), [
+    [
+      "Review Incomplete",
+      "The Review ended Incomplete: it stopped early, so some Findings may be missing. Stale — new pushes since this review",
+    ],
   ]);
 });
 

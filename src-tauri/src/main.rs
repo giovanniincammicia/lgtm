@@ -3,7 +3,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use lgtm_core::{
-    Account, App, AppConfig, AutoReviewCost, Check, CloneProposal, CommentDraft, DraftEdit, FailingCheck, FindingEdit, Inbox, IssueDraft, Model,
+    Account, App, AppConfig, AutoReviewCost, Check, CloneProposal, CommentDraft, DraftEdit, FindingEdit, Inbox, IssueDraft, Model,
     ModelChoice, NewFinding,
     PendingRepo, PickerRepo, PostDraft, PrDiff, Progress, Project, Prompt, Repo, Review, RowReview, Run, Tour,
 };
@@ -461,11 +461,6 @@ async fn pr_file(app: State<'_, Arc<App>>, id: String, commit: String, path: Str
 }
 
 #[tauri::command]
-async fn failing_checks(app: State<'_, Arc<App>>, pr: String) -> Result<Vec<FailingCheck>, String> {
-    blocking(app, move |a| a.failing_checks(&pr)).await
-}
-
-#[tauri::command]
 async fn open_on_github(app: State<'_, Arc<App>>, pr: String) -> Result<(), String> {
     blocking(app, move |a| a.open_on_github(&pr)).await
 }
@@ -839,7 +834,6 @@ fn main() {
             reopen_finding,
             edit_finding,
             add_finding,
-            failing_checks,
             open_on_github,
             open_url,
             open_licences,

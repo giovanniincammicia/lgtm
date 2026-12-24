@@ -746,13 +746,9 @@ ul.repos li {
   border: 0;
 }
 
-.lane li.ghost,
-.details li {
+.lane li.ghost {
   padding: 0;
   border: 0;
-}
-
-.lane li.ghost {
   font-size: var(--t-s);
   color: var(--muted);
 }
@@ -793,18 +789,8 @@ ul.repos li {
   margin: 0;
 }
 
-.details ul {
-  margin: var(--s1) 0 0;
-  padding-left: var(--s4);
-  color: var(--fail);
-}
-
 .details p {
   margin: var(--s2) 0 0;
-}
-
-.details .stale {
-  color: var(--amber-ink);
 }
 
 @media (max-width: 56rem) {
