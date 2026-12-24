@@ -20,7 +20,6 @@ export function RunTimeline({
   onPick: (run: number) => void;
 }) {
   if (runs.length === 0) return null;
-  const current = runs.find((r) => r.id === shown);
   return (
     <span className="timeline" role="group" aria-label="Versions">
       {runs.map((r) => (
@@ -33,7 +32,6 @@ export function RunTimeline({
           onClick={() => onPick(r.id)}
         />
       ))}
-      {current && <span className="muted tl-label">{runLabel(current)}</span>}
     </span>
   );
 }
