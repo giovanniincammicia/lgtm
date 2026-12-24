@@ -300,14 +300,68 @@ nav {
 }
 
 .tip {
-  max-width: 22rem;
+  max-width: 20rem;
   padding: var(--s1) var(--s2);
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r1);
   box-shadow: var(--shadow);
   font-size: var(--t-s);
-  white-space: pre-line;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tip {
+    background: var(--raise);
+  }
+}
+
+.tip:has(.itip) {
+  padding: var(--s3);
+  border-radius: var(--r2);
+  font-weight: 400;
+}
+
+.itip {
+  display: grid;
+  gap: 10px;
+  min-width: 14rem;
+}
+
+.iscale {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s1);
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+.iscale i {
+  display: block;
+  height: 4px;
+  margin-bottom: var(--s1);
+}
+
+.iscale i:not([class]) {
+  background: var(--line-strong);
+}
+
+.iscale .on {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.iwhy {
+  padding: var(--s2) 10px;
+  border-radius: var(--r1);
+  background: var(--pane);
+}
+
+.iwhy b {
+  display: block;
+  font-size: var(--t-xs);
 }
 
 .chead .icon-btn,

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Tip } from "./ui";
 import { IMPACT, impactTip, type Impact, type VerdictChip } from "./verdict";
 
@@ -54,15 +55,49 @@ export function VerdictChipView({ c }: { c: VerdictChip }) {
   }
 }
 
+const SCALE = [
+  ["green", "Low"],
+  ["amber", "Medium"],
+  ["red", "High"],
+] as const;
+
+export function ImpactTip({ impact, reason, children }: { impact: Impact; reason?: string | null; children: ReactElement<{ "aria-label"?: string }> }) {
+  return (
+    <Tip
+      text={impactTip(impact, reason)}
+      body={
+        <div className="itip">
+          <div className="iscale">
+            {SCALE.map(([level, name]) => (
+              <span key={level} className={level === impact ? "on" : undefined}>
+                <i className={level === impact ? `impact-${level}` : undefined} />
+                {name}
+              </span>
+            ))}
+          </div>
+          {reason && (
+            <div className="iwhy">
+              <b>Why</b>
+              {reason}
+            </div>
+          )}
+        </div>
+      }
+    >
+      {children}
+    </Tip>
+  );
+}
+
 export function ImpactChip({ impact, reason, quiet }: { impact: Impact; reason?: string | null; quiet?: boolean }) {
   return (
-    <Tip text={impactTip(impact, reason)}>
+    <ImpactTip impact={impact} reason={reason}>
       <span className={quiet ? "chip ichip quiet" : "chip ichip"} role="img" aria-label={IMPACT[impact]} tabIndex={0}>
         <i className={`imark impact-${impact}`} aria-hidden />
         <span className="ell" aria-hidden>
           {IMPACT[impact]}
         </span>
       </span>
-    </Tip>
+    </ImpactTip>
   );
 }
