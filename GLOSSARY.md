@@ -9,8 +9,8 @@ Anything a Review points out about a PR, of kind *problem* (something possibly w
 _Avoid_: Suggestion, issue, comment
 
 **Finding state**:
-Where you have put a Finding: *Open* or *Ignored*. Only you set it. There is no *Accepted* state: which Findings go into a GitHub review is chosen in the post preview's checklist, not stored on the Finding. The *resolved* marker a Run sets and the Posted badge are separate from it.
-_Avoid_: Status, Todo/Done, Resolved (as a state)
+Where you have put a Finding: *Open* or *Ignored*. Only you set it. There is no *Accepted* state: which Findings go into a GitHub review is chosen in the post preview's checklist, not stored on the Finding. The *Fixed* marker a Run sets when it finds the problem gone from the code and the Posted badge are separate from it.
+_Avoid_: Status, Todo/Done, Resolved (GitHub's word for a closed conversation)
 
 **Section**:
 A logical slice of a PR's changes (for example UI or logic) that a Review explains as a unit.

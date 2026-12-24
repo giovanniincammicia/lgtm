@@ -6,6 +6,7 @@ import { CreateIssueButton, launched } from "./CreateIssue";
 import { AskContext, ChatPane } from "./Chat";
 import { FileTree } from "./FileTree";
 import { Icon } from "./ui";
+import { GhMark } from "./VerdictChips";
 
 // A function, not a constant: Tour and Findings import each other, so SEVERITY isn't set at load.
 const severityOptions = () =>
@@ -70,17 +71,6 @@ export function FindingsPane({
     setFilter({ ...NO_FILTER, severity: "must_fix", section: "all", state: "open" });
   }, [mustOnly]);
 
-  // Read live: others resolve threads on GitHub.
-  const [ghResolved, setGhResolved] = useState<Set<string>>(new Set());
-  const anyPosted = review.findings.some((f) => f.posted);
-  useEffect(() => {
-    if (readOnly || !anyPosted) return;
-    const load = () => invoke<string[]>("resolved_on_github", { id: prId }).then((ids) => setGhResolved(new Set(ids)), () => {});
-    load();
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
-  }, [prId, readOnly, anyPosted]);
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== "j" && e.key !== "k")) return;
@@ -107,24 +97,50 @@ export function FindingsPane({
       (!filter.category || f.category === filter.category),
   );
   const live = pool.filter((f) => f.state === "open" && !f.resolved);
-  const resolved = pool.filter((f) => f.state === "open" && f.resolved);
+  const fixed = pool.filter((f) => f.state === "open" && f.resolved);
   const ignored = pool.filter((f) => f.state === "ignored");
 
+  const detail = (f: Finding) => (readOnly ? <FindingCard f={f} noHead /> : <PaneCard prId={prId} f={f} act={act} />);
+  const postedOn = (f: Finding) => f.posted && `Posted on ${f.posted.commit.slice(0, 7)}`;
   const card = (f: Finding) => (
     <details key={f.id} className={`ffold ${f.kind}`}>
       <summary>
         <SevChip f={f} />
         <span className="ftitle">{f.title}</span>
         {f.posted && (
-          <span className="tag posted" title={`Posted on ${f.posted.commit.slice(0, 7)}`}>
-            {f.posted.id && ghResolved.has(f.posted.id) ? "✓ On GitHub · resolved" : "✓ On GitHub"}
+          <span className="tag" title={postedOn(f)!}>
+            <GhMark /> On GitHub
           </span>
         )}
-        {f.resolved && <span className="tag">fixed</span>}
       </summary>
-      {readOnly ? <FindingCard f={f} noHead /> : <PaneCard prId={prId} f={f} act={act} />}
+      {detail(f)}
     </details>
   );
+  const row = (f: Finding) => (
+    <details key={f.id} className="ffold fline">
+      <summary>
+        <span className="fixed-mark">
+          {f.resolved && (
+            <>
+              <Icon name="check" />
+              <span className="sr-only">Fixed</span>
+            </>
+          )}
+        </span>
+        <span className="ftitle">{f.title}</span>
+        {f.posted && (
+          <span className="tag" title={`On GitHub · ${postedOn(f)}`}>
+            <GhMark />
+            <span className="sr-only">On GitHub</span>
+          </span>
+        )}
+        {!f.resolved && <span className="sev-text">{f.severity ? SEVERITY[f.severity] : "Improvement"}</span>}
+      </summary>
+      {detail(f)}
+    </details>
+  );
+  const showFixed = filter.state === "any" && fixed.length > 0;
+  const showIgnored = filter.state !== "open" && ignored.length > 0;
   const set = (k: keyof Filter) => (e: { target: { value: string } }) => setFilter({ ...filter, [k]: e.target.value });
 
   return (
@@ -199,17 +215,25 @@ export function FindingsPane({
           )}
           {filter.state !== "ignored" && live.map(card)}
           {filter.state !== "ignored" && live.length === 0 && <p className="muted pad">No open Findings here.</p>}
-          {filter.state === "any" && resolved.length > 0 && (
-            <details>
-              <summary>Resolved ({resolved.length})</summary>
-              {resolved.map(card)}
-            </details>
-          )}
-          {filter.state !== "open" && ignored.length > 0 && (
-            <details open={filter.state === "ignored"}>
-              <summary>Ignored ({ignored.length})</summary>
-              {ignored.map(card)}
-            </details>
+          {(showFixed || showIgnored) && (
+            <div className="disc-box">
+              {showFixed && (
+                <details className="disc">
+                  <summary>
+                    Fixed <span className="n">{fixed.length}</span>
+                  </summary>
+                  {fixed.map(row)}
+                </details>
+              )}
+              {showIgnored && (
+                <details className="disc" open={filter.state === "ignored"}>
+                  <summary>
+                    Ignored <span className="n">{ignored.length}</span>
+                  </summary>
+                  {ignored.map(row)}
+                </details>
+              )}
+            </div>
           )}
           {readOnly ? null : adding ? (
             <ManualForm

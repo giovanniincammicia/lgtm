@@ -170,6 +170,7 @@ export function RunDetails({ runId, live }: { runId: number; live: boolean }) {
         </dl>
       )}
       <details
+        className="disc-box disc"
         onToggle={(e) => {
           if ((e.target as HTMLDetailsElement).open && prompt === undefined)
             invoke<string | null>("run_prompt", { run: runId }).then(setPrompt, (e) => setPrompt(String(e)));

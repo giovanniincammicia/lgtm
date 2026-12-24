@@ -575,19 +575,6 @@ fn a_comment_posts_only_from_a_stored_draft_with_a_body() {
     assert!(p.h.gh_writes().is_empty());
 }
 
-#[test]
-fn resolved_on_github_lists_only_resolved_threads_and_their_first_comments() {
-    let p = pr7("carol");
-    let threads = json!({ "data": { "node": { "reviewThreads": { "nodes": [
-        { "id": "T_1", "isResolved": true, "comments": { "nodes": [{ "id": "C_1" }] } },
-        { "id": "T_2", "isResolved": false, "comments": { "nodes": [{ "id": "C_2" }] } }
-    ] } } } });
-    // Sorts before "pr-context", whose match also fits this query.
-    p.h.gh_fixture("a-resolved", "isResolved", &threads.to_string());
-
-    assert_eq!(p.app.resolved_on_github("PR_7").unwrap(), vec!["T_1", "C_1"]);
-}
-
 const APPROVE_URL: &str = "https://github.com/acme/web/pull/7#pullrequestreview-2";
 
 #[test]

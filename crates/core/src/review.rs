@@ -222,7 +222,7 @@ pub struct Finding {
     pub edited_via_chat: bool,
     /// Why an applied ignore Proposal ignored it.
     pub ignore_reason: Option<String>,
-    /// A re-run found it fixed: shown collapsed under "Resolved".
+    /// A re-run found it fixed: shown collapsed under "Fixed".
     pub resolved: bool,
     /// On a re-run: `new`, `still_open` or `resolved`. None on a first Run and for manual Findings.
     pub marker: Option<String>,

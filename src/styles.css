@@ -1811,12 +1811,6 @@ pre.suggest {
   padding-bottom: 0.5rem;
 }
 
-.fscroll details summary {
-  margin-top: 0.75rem;
-  color: var(--muted);
-  cursor: pointer;
-}
-
 .factions {
   display: flex;
   align-items: center;
@@ -2903,9 +2897,8 @@ body.resizing {
   white-space: nowrap;
 }
 
-.ffold > summary .tag.posted {
-  color: var(--ok);
-  border-color: var(--ok);
+.ffold > summary .ghmark {
+  vertical-align: -2px;
 }
 
 .ffold > .fcard {
@@ -3182,4 +3175,134 @@ li.warn span {
 
 .setup-opt code {
   overflow-wrap: anywhere;
+}
+
+.disc-box {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--bg);
+}
+
+.fscroll .disc-box {
+  margin-top: var(--s4);
+}
+
+.disc + .disc,
+.ffold.fline {
+  border-top: 1px solid var(--line);
+}
+
+/* No overflow: hidden on the box: it would clip the ⋯ menu of the last row. */
+.disc > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: calc(var(--r2) - 1px);
+  font-size: var(--t-s);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.disc > summary::-webkit-details-marker,
+.ffold.fline > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disc > summary::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 2px;
+  border: solid var(--muted);
+  border-width: 1.6px 1.6px 0 0;
+  transform: rotate(45deg);
+  transition: transform var(--fade);
+}
+
+.disc[open] > summary::before {
+  transform: rotate(135deg);
+}
+
+.disc > summary:hover,
+.ffold.fline > summary:hover {
+  background: var(--hover);
+}
+
+.disc > summary:focus-visible,
+.ffold.fline > summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.disc .n {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--raise);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  line-height: 20px;
+  text-align: center;
+}
+
+.ffold.fline {
+  margin: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: none;
+}
+
+.ffold.fline > summary {
+  flex-wrap: nowrap;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: var(--r1);
+  list-style: none;
+}
+
+.ffold.fline > summary .ftitle {
+  order: 0;
+  flex: 1 1 0;
+  font-weight: 400;
+}
+
+.ffold.fline > .fcard {
+  border-radius: 0;
+  background: var(--pane);
+}
+
+.fixed-mark {
+  display: flex;
+  flex: none;
+  width: 16px;
+  color: var(--green);
+}
+
+.sev-text {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+
+.run-panel > .run-details,
+.stripped > ul,
+.run-details > .disc > :not(summary) {
+  margin: 0;
+  padding: var(--s2) var(--s3) var(--s3);
+}
+
+.run-details > .disc > .prompt-view {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 calc(var(--r2) - 1px) calc(var(--r2) - 1px);
+}
+
+.disc:last-child > .ffold.fline:last-child > .fcard {
+  border-radius: 0 0 calc(var(--r2) - 1px) calc(var(--r2) - 1px);
 }

@@ -369,25 +369,6 @@ pub struct PrComment {
     pub at: String,
 }
 
-const RESOLVED_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullRequest {
-  reviewThreads(first: 100) { nodes { id isResolved comments(first: 1) { nodes { id } } } }
-} } }"#;
-
-/// A Posted badge holds one or the other.
-// shortcut: first 100 threads; page through them if PRs ever carry more.
-pub fn resolved_threads(spawner: &Spawner, login: &str, id: &str) -> Result<Vec<String>, String> {
-    let (query, id) = (format!("query={RESOLVED_QUERY}"), format!("id={id}"));
-    let out = gh_as(spawner, login, &["api", "graphql", "-f", &query, "-f", &id])?;
-    let page: Value = serde_json::from_str(&out).map_err(|e| format!("Review threads: {e}"))?;
-    let threads = page.pointer("/data/node/reviewThreads/nodes").and_then(Value::as_array).cloned().unwrap_or_default();
-    let mut ids = Vec::new();
-    for t in threads.iter().filter(|t| t["isResolved"] == true) {
-        ids.extend(t["id"].as_str().map(str::to_owned));
-        ids.extend(t.pointer("/comments/nodes/0/id").and_then(Value::as_str).map(str::to_owned));
-    }
-    Ok(ids)
-}
-
 const CONTEXT_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullRequest {
   body
   comments(first: 100) { nodes { author { __typename login } body createdAt } }

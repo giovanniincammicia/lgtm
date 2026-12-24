@@ -82,7 +82,7 @@ export function ChatPane({ prId, asked, onReviewChanged }: { prId: string; asked
   const tab = (t: Thread) => (
     <button key={t.id} role="tab" aria-selected={t.id === open} onClick={() => setOpen(t.id)} title={label(t)}>
       <span className="ell">{label(t)}</span>
-      {t.resolved && <span className="tag">Resolved</span>}
+      {t.resolved && <span className="tag">Fixed</span>}
     </button>
   );
   const earlier = threads.filter((t) => t.earlier);
@@ -295,7 +295,7 @@ function ThreadHeader({ thread, onChanged }: { thread: Thread; onChanged: () => 
   return (
     <div className="chat-head">
       <strong>{label(thread)}</strong>
-      {thread.resolved && <span className="tag">Resolved</span>}
+      {thread.resolved && <span className="tag">Fixed</span>}
       {thread.earlier && <span className="tag">Earlier version</span>}
       {thread.running ? (
         <span className="muted">

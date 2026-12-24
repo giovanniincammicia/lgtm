@@ -148,7 +148,7 @@ export function FindingCard({
         {f.edited && <span className="tag">edited</span>}
         {f.edited_via_chat && <span className="tag">edited via chat</span>}
         {f.state === "ignored" && f.ignore_reason && <span className="tag" title={f.ignore_reason}>ignored: {f.ignore_reason}</span>}
-        {f.marker && <span className="tag">{f.marker.replace("_", " ")}</span>}
+        {f.marker && <span className="tag">{f.marker === "resolved" ? "fixed" : f.marker.replace("_", " ")}</span>}
         {f.posted && (
           <button
             className="tag linkbtn posted"
