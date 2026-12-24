@@ -417,12 +417,9 @@ fn native_stack_data_wins_over_the_chain() {
 fn a_pr_opens_on_github_in_the_default_browser() {
     let h = Harness::new();
     h.install_opener();
-    h.gh_accounts(&[("alice", true)]);
-    search(&h, "alice", &[pr(7, "acme/web", json!({}))]);
     let app = h.app();
-    app.poll_inbox().unwrap();
 
-    app.open_on_github("PR_acme/web_7").unwrap();
+    app.open_url("https://github.com/acme/web/pull/7").unwrap();
 
     // The opener runs detached; give it a moment.
     for _ in 0..100 {
@@ -432,7 +429,6 @@ fn a_pr_opens_on_github_in_the_default_browser() {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     assert_eq!(h.calls("opener"), ["https://github.com/acme/web/pull/7"]);
-    assert!(app.open_on_github("PR_unknown").is_err(), "only URLs of PRs in the Inbox");
     for bad in ["file:///etc/passwd", "javascript:alert(1)", "mailto:a@b.c", "https://", "-https://x.example", "not a url"] {
         assert!(app.open_url(bad).is_err(), "{bad} is refused");
     }

@@ -8,10 +8,10 @@ import { AskContext } from "./Chat";
 import { Icon, Resizer } from "./ui";
 import { FileTree } from "./FileTree";
 import { rows } from "./tree";
-import { ImpactChip, ImpactTip } from "./VerdictChips";
+import { GhMark, ImpactChip, ImpactTip } from "./VerdictChips";
 import { hintDone, OfferHint } from "./Hints";
 import { openTriage } from "./CreateIssue";
-import { IMPACT, failedNotice, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
+import { IMPACT, codeLines, failedNotice, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
 
 export type ChangeNote = {
   id: string;
@@ -121,51 +121,81 @@ export function SevChip({ f }: { f: Finding }) {
   return <span className={`sev ${f.severity ?? "imp"}`}>{f.severity ? SEVERITY[f.severity] : "Improvement"}</span>;
 }
 
-export function FindingCard({
-  f,
-  focusable,
-  noHead,
-  children,
-}: {
-  f: Finding;
-  focusable?: boolean;
-  noHead?: boolean;
-  children?: ReactNode;
-}) {
+function Fold({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
   return (
-    <div className={`fcard ${f.kind}`} tabIndex={focusable ? 0 : undefined} data-finding={f.id}>
+    <details className="disc fold">
+      <summary>
+        {label} <span>{hint}</span>
+      </summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
+export function FindingCard({ f, noHead, children }: { f: Finding; noHead?: boolean; children?: ReactNode }) {
+  const category = f.category.replace(/_/g, " ");
+  const confidence = `${Math.round(f.confidence * 100)}%`;
+  const status = [
+    f.marker && (f.marker === "resolved" ? "fixed" : f.marker.replace("_", " ")),
+    f.pre_existing && "pre-existing",
+    f.manual && "manual",
+    f.edited && "edited",
+    f.edited_via_chat && "edited via chat",
+  ].filter(Boolean);
+  return (
+    <div className="fcard" data-finding={f.id}>
       {!noHead && (
         <div className="fhead">
           <SevChip f={f} />
           <span className="ftitle">{f.title}</span>
         </div>
       )}
-      <div className="fmeta">
-        <span>{f.category.replace(/_/g, " ")}</span>
-        <span>{Math.round(f.confidence * 100)}%</span>
-        <code>{where(f.anchor)}</code>
-        {f.pre_existing && <span className="tag">pre-existing</span>}
-        {f.manual && <span className="tag">manual</span>}
-        {f.edited && <span className="tag">edited</span>}
-        {f.edited_via_chat && <span className="tag">edited via chat</span>}
-        {f.state === "ignored" && f.ignore_reason && <span className="tag" title={f.ignore_reason}>ignored: {f.ignore_reason}</span>}
-        {f.marker && <span className="tag">{f.marker === "resolved" ? "fixed" : f.marker.replace("_", " ")}</span>}
-        {f.posted && (
-          <button
-            className="tag linkbtn posted"
-            title={`Posted on ${f.posted.commit.slice(0, 7)}`}
-            onClick={() => invoke("open_url", { url: f.posted!.url })}
-          >
-            Posted
-          </button>
-        )}
-        {f.issue && <IssueBadge finding={f.id} issue={f.issue} />}
-      </div>
-      <Md className="fwhy" text={f.why} />
-      {/* Evidence is usually raw code: as Markdown, a `# comment` line would render as a heading. */}
-      {f.evidence && (f.evidence.includes("```") ? <Md className="fev" text={f.evidence} /> : <pre className="fev">{f.evidence}</pre>)}
-      {f.proposed_code && <pre className="suggest">{f.proposed_code}</pre>}
       {children}
+      <div className="fbody">
+        {f.state === "ignored" && f.ignore_reason && (
+          <p className="muted">
+            <b>Ignored:</b> {f.ignore_reason}
+          </p>
+        )}
+        <code className="muted">{where(f.anchor)}</code>
+        <Md text={f.why} />
+        {(f.posted || f.issue) && (
+          <div className="fgh">
+            <GhMark />
+            {f.posted && (
+              <button className="linkbtn" onClick={() => invoke("open_url", { url: f.posted!.url })}>
+                Posted on {f.posted.commit.slice(0, 7)}
+              </button>
+            )}
+            {f.issue && <IssueBadge finding={f.id} issue={f.issue} />}
+          </div>
+        )}
+      </div>
+      {f.proposed_code?.trim() && (
+        <Fold label="Suggested code" hint={plural(codeLines(f.proposed_code), "line")}>
+          <pre>{f.proposed_code}</pre>
+        </Fold>
+      )}
+      {f.evidence.trim() && (
+        <Fold label="Evidence" hint={plural(codeLines(f.evidence), "line")}>
+          {/* Evidence is usually raw code: as Markdown, a `# comment` line would render as a heading. */}
+          {f.evidence.includes("```") ? <Md text={f.evidence} /> : <pre>{f.evidence}</pre>}
+        </Fold>
+      )}
+      <Fold label="Details" hint={`${category}, ${confidence}`}>
+        <dl>
+          <dt>Category</dt>
+          <dd>{category}</dd>
+          <dt>Confidence</dt>
+          <dd>{confidence}</dd>
+          {status.length > 0 && (
+            <>
+              <dt>Status</dt>
+              <dd>{status.join(", ")}</dd>
+            </>
+          )}
+        </dl>
+      </Fold>
     </div>
   );
 }
@@ -183,12 +213,12 @@ function IssueBadge({ finding, issue }: { finding: number; issue: { number: numb
   }, [finding]);
   return (
     <>
-      <button className="tag linkbtn posted" title="Open the Issue" onClick={() => invoke("open_url", { url: issue.url })}>
+      <button className="linkbtn" title="Open the Issue" onClick={() => invoke("open_url", { url: issue.url })}>
         Issue #{issue.number}
         {lane && ` · ${lane}`}
       </button>
       {lane === "Triage" && (
-        <button className="tag linkbtn" title={`Open a session to triage #${issue.number}`} onClick={triage}>
+        <button title={`Open a session to triage #${issue.number}`} onClick={triage}>
           Triage
         </button>
       )}
@@ -211,7 +241,7 @@ export function Annotation({ a }: { a: Ann }) {
           <AskButton kind="change" item={a.change} className="linkbtn" />
         </div>
       ) : (
-        <FindingCard f={a.finding}>
+        <FindingCard key={a.finding.id} f={a.finding}>
           <AskButton kind="finding" item={String(a.finding.id)} className="linkbtn" />
         </FindingCard>
       )}

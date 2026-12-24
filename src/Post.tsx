@@ -211,12 +211,15 @@ export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
+    const focused = document.activeElement as HTMLElement | null;
     const t = document.createElement("textarea");
     t.value = text;
-    document.body.appendChild(t);
+    // Beside the focused button: a popover or dialog loses its focus handling when focus leaves it.
+    (focused?.parentElement ?? document.body).appendChild(t);
     t.select();
     const ok = document.execCommand("copy");
     t.remove();
+    focused?.focus();
     if (!ok) throw new Error("The clipboard refused the copy.");
   }
 }

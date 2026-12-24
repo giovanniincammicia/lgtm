@@ -18,7 +18,9 @@ colors:
   amber-soft: "#fbf1dc"
   amber-ink: "#8f5d00"
   green: "#23885a"
-  improvement: "#6b55d6"
+  lane-teal: "#297c9b"
+  lane-violet: "#6b55d6"
+  lane-plum: "#9a4989"
   surface-dark: "#0f1115"
   pane-dark: "#151820"
   raise-dark: "#1c2029"
@@ -35,7 +37,9 @@ colors:
   amber-soft-dark: "#2e2512"
   amber-ink-dark: "#e8a93a"
   green-dark: "#4cc38a"
-  improvement-dark: "#8f7cf0"
+  lane-teal-dark: "#5bb3c5"
+  lane-violet-dark: "#8f7cf0"
+  lane-plum-dark: "#bf6da7"
 typography:
   headline:
     fontFamily: "Atkinson Hyperlegible Next, system-ui, sans-serif"
@@ -159,31 +163,31 @@ lgtm rejects three looks outright: a GitHub clone (it is a companion to GitHub, 
 
 Cool, low-chroma greys carry the structure; saturated colour is rationed to action and status.
 
-Token names map to the CSS custom properties in `src/styles.css`, which are the source of truth: `surface` → `--bg`, `ink` → `--fg`, `improvement` → `--imp`, the rest by the same name (`--pane`, `--accent`…). `-dark` keys are the values those properties take under `prefers-color-scheme: dark`.
+Token names map to the CSS custom properties in `src/styles.css`, which are the source of truth: `surface` → `--bg`, `ink` → `--fg`, `lane-teal` → `--lane-2`, `lane-violet` → `--lane-3`, `lane-plum` → `--lane-4`, the rest by the same name (`--pane`, `--accent`…). `-dark` keys are the values those properties take under `prefers-color-scheme: dark`.
 
 ### Primary
-- **Review Blue** (accent): primary buttons, focus rings, the focused card's outline, the resize handle on hover, improvement severity badges. **Blue Wash** (accent-soft) is the background of pressed icon buttons and selected files and filters.
+- **Review Blue** (accent): primary buttons, focus rings, the resize handle on hover, improvement severity badges. **Blue Wash** (accent-soft) is the background of pressed icon buttons and selected files and filters.
 
 ### Secondary
-- **Improvement Violet** (improvement): the left stripe of a Finding of kind *improvement*. It marks a kind, not a severity.
+- **Lane colours** (`--lane-1` to `--lane-5`): Review Blue, Lane Teal, Lane Violet, Lane Plum, Slate. On the Issues board they tell one Lane from the next by its place in the Project's list, and start again after five. They mean nothing else.
 
 ### Neutral
 - **Desk White** (surface): the main canvas, cards on a lane, inputs, dialogs.
 - **Pane Grey** (pane): top bar, sidebars, board lanes — the second plane.
-- **Raised Grey** (raise): resting buttons, chips, Finding cards, segmented-tab tracks.
+- **Raised Grey** (raise): resting buttons, chips, the title row of a Finding card, segmented-tab tracks.
 - **Hover Grey** (hover): hover state for neutral buttons and rows.
 - **Hairline** (line) and **Strong Hairline** (line-strong): 1px dividers, card and input borders; the strong one for inputs in Settings and dialogs.
 - **Ink** (ink): body text. **Slate** (muted): metadata, secondary labels, inactive nav and tabs.
 
 ### Status
 - **Signal Red** (red): failing CI, must-fix severity, danger actions, red Impact.
-- **Caution Amber** (amber) with **Amber Wash** (amber-soft): Stale state, should-fix severity, the stripe of a *problem* Finding, amber Impact. Amber is for fills, stripes and squares only; amber **text** uses **Amber Ink** (amber-ink, `#8f5d00`: 5.6:1 on Desk White, 4.75:1 on Raised Grey; the same as Caution Amber in dark mode), because Caution Amber text is only 3.65:1 on white. A chip with **text on amber** (Size chip, should-fix badge) is filled with Amber Ink too: white on Caution Amber is 3.65:1, on Amber Ink 5.6:1; in dark mode the fill is the same amber, with black text.
+- **Caution Amber** (amber) with **Amber Wash** (amber-soft): Stale state, should-fix severity, amber Impact. Amber is for fills, stripes and squares only; amber **text** uses **Amber Ink** (amber-ink, `#8f5d00`: 5.6:1 on Desk White, 4.75:1 on Raised Grey; the same as Caution Amber in dark mode), because Caution Amber text is only 3.65:1 on white. A chip with **text on amber** (Size chip, should-fix badge) is filled with Amber Ink too: white on Caution Amber is 3.65:1, on Amber Ink 5.6:1; in dark mode the fill is the same amber, with black text.
 - **Pass Green** (green): passing CI, green Impact, the check on a Fixed Finding.
 
 Dark-mode counterparts carry the `-dark` suffix and are brighter, lower-contrast variants of the same roles; text on accent and on severity chips flips to black in dark mode.
 
 ### Named Rules
-**The One Accent Rule.** Blue is the only colour that means "act here" or "you are here". Never introduce a second action colour.
+**The One Accent Rule.** Blue is the only colour that means "act here" or "you are here". Never introduce a second action colour. The one exception is the first Lane of the Issues board, where blue is only a Lane colour.
 
 **The Status Means Status Rule.** Red, amber and green are reserved for severity, CI, Impact and Stale. Never use them for decoration, category coding or emphasis.
 
@@ -212,7 +216,7 @@ Dark-mode counterparts carry the `-dark` suffix and are brighter, lower-contrast
 
 Two layout families. Reading pages (Doctor, simple Settings content) centre in a 44rem column. Working views (Inbox board, PR workspace, Issues) run full width under a sticky 3rem top bar, with resizable sidebars (6px drag handle on the inner edge).
 
-The Inbox and Issues boards are CSS grids of equal lanes (default three) with 16px gaps, inside a section capped at 72rem with 40px side padding, uncapped when a board is present. Lists inside lanes stack with 8px gaps.
+The Inbox and Issues boards are CSS grids of equal lanes (default three) with 16px gaps, inside a section capped at 72rem with 40px side padding, uncapped when a board is present. An Issues Lane is at least 220px wide; when they don't fit, the board scrolls sideways. Lists inside lanes stack with 8px gaps.
 
 Spacing uses a 4px-based scale (s1–s7: 4, 8, 12, 16, 24, 32, 48px). Inner card padding is 12px; lane padding is 12px; dialog padding 16px × 20px.
 
@@ -225,14 +229,13 @@ The system is flat and tonal at rest: depth comes from stepping surface → pane
 ### Shadow Vocabulary
 - **Float** (`box-shadow: 0 8px 24px rgb(20 25 35 / 0.12), 0 1px 3px rgb(20 25 35 / 0.08)`; dark: `0 8px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3)`): menus, popovers, dialogs.
 - **Segment lift** (`box-shadow: 0 1px 2px rgb(0 0 0 / 0.12)`): the active segment in a segmented tab control.
-- **Focus outline** (`box-shadow: 0 0 0 1px var(--accent)` with an accent border): the keyboard-focused card.
 
 ### Named Rules
 **The Floats Only Rule.** Only elements that sit above the page get a shadow. Cards, lanes and panes never do.
 
 ## Shapes
 
-Two radii and a pill. Controls (buttons, inputs, Finding cards, badges, tab tracks) use gently rounded 6px corners; containers (lanes, cards, dialogs, popovers) use 10px. Chips for linked Issues are full pills. Borders are 1px hairlines; the one heavier stroke is the 3px left stripe on a Finding card, which encodes its kind.
+Two radii and a pill. Controls (buttons, inputs, Finding cards, badges, tab tracks) use gently rounded 6px corners; containers (lanes, cards, dialogs, popovers) use 10px. Chips for linked Issues are full pills. Borders are 1px hairlines.
 
 ## Components
 
@@ -259,13 +262,14 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 - **Rail count:** 20px pill of a Section's open Findings, Raised Grey and Slate, solid red when one is must-fix; the split by severity is in the tooltip.
 
 ### Cards / Containers
-- **Lane:** Pane Grey, 10px radius, 12px padding, 13px semibold heading.
-- **Card (PR / Issue):** Desk White, hairline border, 10px radius, 12px padding; keyboard focus swaps the border to Review Blue with a 1px ring.
+- **Lane:** Pane Grey, 10px radius, 12px padding, 13px semibold heading. On the Issues board, also a 4px bar on top and an 8px dot before the heading in its Lane colour.
+- **Card (PR / Issue):** Desk White, hairline border, 10px radius, 12px padding. The card itself is never selected: its title opens the PR or the Issue peek, `#number` opens GitHub, and each has the standard focus outline. An Issue card shows two labels, then `+N` with the rest in its tooltip, and in the first Lane a Triage button.
 - **Shadow Strategy:** none — see Floats Only.
 
 ### Inputs / Fields
 - **Style:** Desk White fill, hairline (Strong Hairline in Settings/dialogs), 6px radius, inherits body font.
 - **Focus:** 2px Review Blue outline, 1px offset.
+- **Select** (`Select` in `src/ui.tsx`): the same look as an input, with a chevron; hover and open step to Pane Grey with a Slate border. Its list is the app menu: an option may have an icon, also shown when closed, and one Slate line that says what it does; the check is on the right. Use icons only when they tell the options apart. A choice between on and off is a switch, not a Select.
 
 ### Navigation
 - **Top bar:** sticky, 3rem, Pane Grey with a bottom hairline; app name at 18px semibold; page buttons as described above; a Project switcher slot after the title.
@@ -283,14 +287,14 @@ One muted 13px line with an info icon in the top bar, right-aligned before its b
 Content that starts closed (Fixed and Ignored Findings, Hidden files) sits in a Desk White box with a hairline and 10px corners (`.disc-box`). Each header (`.disc`) is 36px: a chevron, a 13px semibold label and, when it holds a list, a count pill on the right. Neighbouring disclosures share one box, split by a hairline. Findings inside are flat one-line rows, not cards: a Pass Green check marks a Fixed one, which drops its severity; an Ignored one keeps its severity as muted text.
 
 ### Finding Card (signature)
-The unit of a Review. Raised Grey, hairline border, 6px radius, a 3px left stripe — Caution Amber for a *problem*, Improvement Violet for an *improvement* — then a header line of semibold title and severity badge, and muted metadata below. Focus is the standard blue outline. The stripe is the only place kind is encoded by colour.
+The unit of a Review. Desk White, hairline border, 6px radius. On top a Raised Grey row with the severity badge and the semibold title, cut to one line while closed and shown in full when open. Then, in order: the actions (Ask, Ignore, Create issue, ⋯), the file, the explanation, the GitHub links with the posted commit written out. Last come closed rows (`.fold`, the Disclosures header with a muted summary on the right instead of a count): Suggested code, Evidence, Details. A row with nothing in it is left out, and every row is closed again each time the Finding opens. The badge is the only place kind and severity are encoded by colour.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** use the CSS custom properties (`--bg`, `--pane`, `--raise`, `--accent`, `--s1`…`--s7`, `--r1`, `--r2`) rather than literal values.
 - **Do** design every new surface in light and dark together.
-- **Do** give every interactive element the 2px accent focus outline; the app is driven by keyboard. A global `:focus-visible` rule in `src/styles.css` gives it to every focusable element (links, buttons, summaries, inputs); an element may replace it only with a focus style at least as visible.
+- **Do** give every interactive element the 2px accent focus outline; every action must be reachable by keyboard. A global `:focus-visible` rule in `src/styles.css` gives it to every focusable element (links, buttons, summaries, inputs); an element may replace it only with a focus style at least as visible.
 - **Do** separate planes with tonal steps and 1px hairlines.
 - **Do** keep motion to the `--fade` (120ms ease-out) opacity transition, honouring reduced motion. The one exception is the Reviewing ring on an Inbox card: it turns while a Run works, and under reduced motion slows to 3s per turn but never stops, since a still ring would read as stuck.
 
