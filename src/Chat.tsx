@@ -1,10 +1,12 @@
 import { createContext, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { Popover } from "@base-ui/react/popover";
 import { Md } from "./Markdown";
 import { ModelPicker, type ModelChoice } from "./RunPanel";
 import { Hint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
+import { Icon } from "./ui";
 
 type Tokens = { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number };
 type Thread = {
@@ -287,53 +289,68 @@ function ThreadHeader({ thread, onChanged }: { thread: Thread; onChanged: () => 
         (e) => setError(String(e)),
       );
   const remove = () => {
-    if (!confirming) return setConfirming(true);
+    setConfirming(!confirming);
+    if (!confirming) return;
     invoke("delete_thread", { thread: thread.id }).then(onChanged, (e) => setError(String(e)));
   };
   const commits = thread.new_commits;
 
   return (
     <div className="chat-head">
-      <strong>{label(thread)}</strong>
+      <strong className="ell" title={label(thread)}>
+        {label(thread)}
+      </strong>
       {thread.resolved && <span className="tag">Fixed</span>}
       {thread.earlier && <span className="tag">Earlier version</span>}
-      {thread.running ? (
-        <span className="muted">
-          {thread.model_id ?? thread.model}
-          {thread.effort ? ` · ${thread.effort}` : ""}
-        </span>
-      ) : (
-        <>
-          <ModelPicker value={{ model: thread.model, effort: thread.effort, warning: null }} onChange={choose} label="Thread model and effort" />
-          {thread.model_id && <span className="muted">{thread.model_id}</span>}
-        </>
-      )}
-      {commits > 0 && (
-        <span className="chat-stale" title="New commits were pushed since this Thread started. It still works; Claude is told the worktree moved.">
-          Stale · {commits} new commit{commits === 1 ? "" : "s"}
-        </span>
-      )}
-      {spend(thread) && <span className="muted chat-spend">{spend(thread)}</span>}
-      <span className="chat-actions">
-        {thread.started && (
-          <button type="button" className="linkbtn" onClick={copyCommand} title="Continue this Thread in your terminal, on its own branch">
-            {copied ? "Copied" : "Copy terminal command"}
-          </button>
-        )}
-        {(thread.started || thread.kind !== "pr") && (
-          <button
-            type="button"
-            className="linkbtn"
-            disabled={thread.running}
-            onClick={remove}
-            onBlur={() => setConfirming(false)}
-            title="Applied Proposals stay applied"
-          >
-            {confirming ? "Delete this Thread?" : "Delete"}
-          </button>
-        )}
-      </span>
-      {error && <span role="alert">{error}</span>}
+      <Popover.Root onOpenChange={() => setConfirming(false)}>
+        <Popover.Trigger className="icon-btn" aria-label="Thread settings" title="Thread settings">
+          <Icon name="gear" />
+        </Popover.Trigger>
+        <Popover.Portal keepMounted>
+          <Popover.Positioner className="menu-pos" align="end" sideOffset={4}>
+            <Popover.Popup className="details stack-s" aria-label="Thread settings">
+              {thread.running ? (
+                <span className="muted">
+                  {thread.model_id ?? thread.model}
+                  {thread.effort ? ` · ${thread.effort}` : ""}
+                </span>
+              ) : (
+                <>
+                  <ModelPicker value={{ model: thread.model, effort: thread.effort, warning: null }} onChange={choose} label="Thread model and effort" />
+                  {thread.model_id && <span className="muted">{thread.model_id}</span>}
+                </>
+              )}
+              {spend(thread) && <span className="muted">{spend(thread)}</span>}
+              {commits > 0 && (
+                <div>
+                  <div className="stale">
+                    Stale · {commits} new commit{commits === 1 ? "" : "s"}
+                  </div>
+                  <span className="muted">New commits were pushed since this Thread started. It still works; Claude is told the worktree moved.</span>
+                </div>
+              )}
+              {thread.started && (
+                <button type="button" onClick={copyCommand} title="Continue this Thread in your terminal, on its own branch">
+                  {copied ? "Copied" : "Copy terminal command"}
+                </button>
+              )}
+              {(thread.started || thread.kind !== "pr") && (
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={thread.running}
+                  onClick={remove}
+                  onBlur={() => setConfirming(false)}
+                  title="Applied Proposals stay applied"
+                >
+                  {confirming ? "Delete this Thread?" : "Delete"}
+                </button>
+              )}
+              {error && <span role="alert">{error}</span>}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }

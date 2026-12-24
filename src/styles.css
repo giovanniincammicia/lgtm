@@ -365,12 +365,14 @@ nav {
 }
 
 .chead .icon-btn,
+.chat-head .icon-btn,
 .fpane .tabs .icon-btn {
   display: flex;
   padding: 6px;
 }
 
 .chead .icon-btn[aria-expanded="true"],
+.chat-head .icon-btn[aria-expanded="true"],
 .fpane .tabs .icon-btn[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent);
@@ -1979,26 +1981,19 @@ pre.suggest {
 
 .chat-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  align-items: center;
+  gap: 10px;
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--line);
   font-size: var(--t-s);
 }
 
+.chat-head .tag {
+  flex: none;
+}
 
-.chat-spend {
+.chat-head .icon-btn {
   margin-left: auto;
-}
-
-.chat-stale {
-  color: var(--amber-ink);
-}
-
-.chat-actions {
-  display: flex;
-  gap: 10px;
 }
 
 .chat-log {
