@@ -36,7 +36,11 @@
   --amber-soft: #fbf1dc;
   --amber-ink: #8f5d00; /* amber for text: --amber is 3.65:1 on white */
   --green: #23885a;
-  --imp: #6b55d6;
+  --lane-1: var(--accent);
+  --lane-2: #297c9b;
+  --lane-3: #6b55d6;
+  --lane-4: #9a4989;
+  --lane-5: var(--muted);
   --on-chip: #fff;
   --shadow: 0 8px 24px rgb(20 25 35 / 0.12), 0 1px 3px rgb(20 25 35 / 0.08);
   --ok: var(--green);
@@ -65,7 +69,9 @@
     --amber-soft: #2e2512;
     --amber-ink: var(--amber);
     --green: #4cc38a;
-    --imp: #8f7cf0;
+    --lane-2: #5bb3c5;
+    --lane-3: #8f7cf0;
+    --lane-4: #bf6da7;
     --on-chip: #000;
     --shadow: 0 8px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
   }
@@ -239,6 +245,28 @@ nav {
 
 .topbar-tools {
   display: flex;
+}
+
+/* Takes only the room the controls leave, and hides when its text does not fit. */
+.topbar-hint {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  /* Cancels its own gap, so it costs the controls nothing. */
+  margin: 0 0 0 -0.5rem;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--t-s);
+  white-space: nowrap;
+}
+
+.topbar-hint > span {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--s3) 0 0.5rem;
 }
 
 .topbar .refresh.busy svg {
@@ -474,6 +502,70 @@ ul.repos li {
   gap: var(--s2);
 }
 
+.issues-board {
+  grid-template-columns: repeat(var(--lanes), minmax(220px, 1fr));
+  overflow-x: auto;
+  padding-bottom: var(--s2);
+}
+
+.issues-board .lane {
+  position: relative;
+  overflow: hidden;
+}
+
+.issues-board .lane::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--lane);
+}
+
+.issues-board .lane h3::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--lane);
+}
+
+.issues-board .card {
+  gap: 6px;
+}
+
+.issues-board .card-foot {
+  align-items: flex-end;
+}
+
+.card-foot > .card-labels {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.card-labels .chip {
+  gap: var(--s1);
+  max-width: 100%;
+  padding: 0 6px;
+  color: var(--fg);
+  font-size: var(--t-xs);
+}
+
+.issues-board .card-foot > button {
+  height: 24px;
+  padding: 0 var(--s2);
+  font-size: var(--t-xs);
+  font-weight: 500;
+}
+
+.issues-board .card-foot > button:hover {
+  background: var(--hover);
+}
+
 .card {
   display: grid;
   gap: var(--s1);
@@ -531,22 +623,9 @@ ul.repos li {
   font-size: var(--t-xs);
 }
 
-.card.focused {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-.card .issue-chip {
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  font-size: inherit;
-  font-weight: 500;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+/* Keeps a card's focused control clear of the sticky top bar. */
+.card button {
+  scroll-margin-top: calc(var(--nav-h) + var(--s4));
 }
 
 .card .pr-title {
@@ -777,11 +856,6 @@ ul.repos li {
   color: var(--muted);
 }
 
-.details-pos {
-  z-index: 40;
-  pointer-events: none;
-}
-
 .details {
   width: 18rem;
   padding: var(--s3);
@@ -796,25 +870,6 @@ ul.repos li {
 .details[data-starting-style],
 .details[data-ending-style] {
   opacity: 0;
-}
-
-.details dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--s1) var(--s3);
-  margin: 0;
-}
-
-.details dt {
-  color: var(--muted);
-}
-
-.details dd {
-  margin: 0;
-}
-
-.details p {
-  margin: var(--s2) 0 0;
 }
 
 @media (max-width: 56rem) {
@@ -1484,16 +1539,10 @@ ul.reasons li span {
 
 .fcard {
   margin: 6px 0;
-  padding: 8px 10px;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--imp);
   border-radius: var(--r1);
-  background: var(--raise);
+  background: var(--bg);
   overflow-wrap: anywhere;
-}
-
-.fcard.problem {
-  border-left-color: var(--amber);
 }
 
 .fhead {
@@ -1501,6 +1550,10 @@ ul.reasons li span {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 5px 5px 0 0;
+  background: var(--raise);
 }
 
 .ftitle {
@@ -1520,13 +1573,109 @@ ul.reasons li span {
 .sev.should_fix { background: var(--amber-ink); }
 .sev.imp { background: var(--accent); }
 
-.fmeta {
+.fcard:not(.fform) > .factions {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 8px 12px 0;
+}
+
+.fcard > .factions > .icon {
+  margin-left: auto;
+}
+
+.fcard > .linkbtn {
+  padding: 8px 12px 0;
+  color: var(--accent);
+  font-size: var(--t-s);
+}
+
+.fbody {
+  display: grid;
+  gap: var(--s2);
+  padding: 10px 12px 12px;
+}
+
+.fbody > p {
+  margin: 0;
+}
+
+.fbody > :is(p, code),
+.fgh,
+.fold {
+  font-size: var(--t-s);
+}
+
+.fcard .md > :first-child {
+  margin-top: 0;
+}
+
+.fcard .md > :last-child {
+  margin-bottom: 0;
+}
+
+.fgh {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: var(--t-s);
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.fgh .linkbtn {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fold {
+  border-top: 1px solid var(--line);
+}
+
+.disc.fold > summary {
+  padding: 0 12px;
+  border-radius: 0;
+  overflow-wrap: normal;
+}
+
+.disc.fold:last-child:not([open]) > summary {
+  border-radius: 0 0 5px 5px;
+}
+
+.fold > summary span {
+  margin-left: auto;
   color: var(--muted);
+  font-weight: 400;
+  text-align: right;
+}
+
+.fold > div {
+  padding: 0 12px 12px;
+}
+
+.fcard .fold pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r1);
+  background: var(--pane);
+  font-size: var(--t-s);
+  white-space: pre-wrap;
+}
+
+.fold dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.fold dt {
+  color: var(--muted);
+}
+
+.fold dd {
+  margin: 0;
+}
+
+.fold dd::first-letter {
+  text-transform: uppercase;
 }
 
 .tag {
@@ -1535,17 +1684,11 @@ ul.reasons li span {
   border-radius: var(--r1);
 }
 
-.fev {
-  color: var(--muted);
-  font-size: var(--t-m);
-}
-
 .md p {
   margin: 0.4rem 0;
 }
 
-.md pre,
-pre.suggest {
+.md pre {
   padding: 8px;
   border-radius: var(--r1);
   background: var(--raise);
@@ -1577,45 +1720,6 @@ pre.suggest {
 
 .help dd {
   margin: 0;
-}
-
-.rowmenu {
-  position: relative;
-  flex: none;
-}
-
-.rowmenu summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 0 0.4rem;
-}
-
-.rowmenu summary::-webkit-details-marker {
-  display: none;
-}
-
-.rowmenu .menu {
-  position: absolute;
-  right: 0;
-  top: 1.5rem;
-  z-index: 10;
-  width: max-content;
-  max-width: 24rem;
-  padding: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  background: var(--bg);
-  box-shadow: var(--shadow);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
-}
-
-/* The ⋯ sits mid-row in a narrow pane: open rightward so the pane edge doesn't clip it. */
-.factions .rowmenu .menu {
-  left: 0;
-  right: auto;
 }
 
 @media (max-width: 48rem) {
@@ -1809,6 +1913,7 @@ pre.suggest {
 }
 
 .fform {
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1854,10 +1959,6 @@ pre.suggest {
   gap: 0.25rem 0.5rem;
 }
 
-.issue {
-  position: relative;
-}
-
 .issue-chip {
   max-width: 28rem;
   overflow: hidden;
@@ -1872,11 +1973,9 @@ pre.suggest {
 }
 
 .issue-peek {
-  position: absolute;
-  left: 0;
-  top: 1.75rem;
-  z-index: 10;
   width: min(28rem, 90vw);
+  max-height: var(--available-height);
+  overflow-y: auto;
   padding: 0.75rem;
   border: 1px solid var(--line);
   border-radius: var(--r2);
@@ -1899,10 +1998,29 @@ pre.suggest {
   gap: 0.25rem;
 }
 
-.peek-meta .swatch {
+.swatch {
+  flex: none;
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.45);
+}
+
+.peek-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+  font-size: var(--t-s);
+}
+
+.peek-foot .linkbtn {
+  margin-left: auto;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .state-open { color: var(--ok); }
@@ -2168,7 +2286,6 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
 .post-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
 .post-warn { border-left: 3px solid var(--warn); padding: 0.25rem 0.75rem; display: flex; gap: 1rem; align-items: center; }
 .post-error { color: var(--fail); white-space: pre-wrap; }
-.posted { color: var(--ok); border-color: var(--ok); }
 
 .inbox.with-side {
   --issues-side-w: 220px;
@@ -2328,6 +2445,33 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
   color: var(--accent);
 }
 
+.select-menu {
+  min-width: max(210px, var(--anchor-width));
+  max-width: max(26rem, var(--anchor-width));
+}
+
+.select-menu .menu-item {
+  height: auto;
+  min-height: 30px;
+  align-items: flex-start;
+  padding-block: 5px;
+}
+
+.select-menu small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  line-height: 1.4;
+}
+
+.select-menu .icon-svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
 .menu-sep {
   margin: var(--s1) 0;
   border-top: 1px solid var(--line);
@@ -2469,14 +2613,14 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
   margin: 0;
 }
 
-:is(.settings, .dialog, .setup) :is(button, select, input) {
+:is(.settings, .dialog, .setup) :is(button, input) {
   height: var(--control-h);
   padding: 0 var(--s3);
   font-size: var(--t-s);
   border-radius: var(--r1);
 }
 
-:is(.settings, .dialog, .setup) :is(select, input, textarea) {
+:is(.settings, .dialog, .setup) :is(input, textarea) {
   border: 1px solid var(--line-strong);
   background: var(--bg);
 }
@@ -2775,6 +2919,40 @@ li.list-row:hover {
   gap: var(--s1);
 }
 
+/* :root, and after the rule above, so it wins over the button rules of Settings and dialogs. */
+:root button.select {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 180px;
+  max-width: 100%;
+  height: var(--control-h);
+  padding: 0 var(--s2) 0 var(--s3);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  font-size: var(--t-s);
+  font-weight: 400;
+  text-align: left;
+}
+
+:root button.select:is(:not(:disabled):hover, [data-popup-open]) {
+  background: var(--pane);
+  border-color: var(--muted);
+}
+
+.select > .icon-svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .hover-acts {
   display: flex;
   gap: 2px;
@@ -2931,13 +3109,8 @@ body.resizing {
 .ffold {
   margin: 4px 0;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--imp);
   border-radius: var(--r1);
   background: var(--raise);
-}
-
-.ffold.problem {
-  border-left-color: var(--amber);
 }
 
 .ffold > summary {
@@ -2960,6 +3133,10 @@ body.resizing {
   text-overflow: ellipsis;
 }
 
+.ffold[open] > summary .ftitle {
+  white-space: normal;
+}
+
 .ffold > summary .tag {
   font-size: var(--t-xs);
   color: var(--muted);
@@ -2975,15 +3152,6 @@ body.resizing {
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0 0 var(--r1) var(--r1);
-}
-
-pre.fev {
-  margin: 0.4rem 0;
-  padding: 8px;
-  border-radius: var(--r1);
-  background: var(--pane);
-  white-space: pre-wrap;
-  overflow: auto;
 }
 
 .setup-notice {
@@ -3108,26 +3276,6 @@ li.warn span {
 
 .setup-repos span {
   font-size: inherit;
-}
-
-.setup-notice.hint {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.hint-icon {
-  flex: none;
-  align-self: flex-start;
-  margin-top: calc(var(--s2) + 2px);
-  color: var(--accent);
-}
-
-.setup-notice.hint .grow {
-  padding-block: var(--s2);
-}
-
-.chat > .hint {
-  margin: var(--s2) var(--s3) 0;
 }
 
 .how dl {
@@ -3261,7 +3409,6 @@ li.warn span {
   border-top: 1px solid var(--line);
 }
 
-/* No overflow: hidden on the box: it would clip the ⋯ menu of the last row. */
 .disc > summary {
   display: flex;
   align-items: center;
@@ -3342,7 +3489,6 @@ li.warn span {
 
 .ffold.fline > .fcard {
   border-radius: 0;
-  background: var(--pane);
 }
 
 .fixed-mark {

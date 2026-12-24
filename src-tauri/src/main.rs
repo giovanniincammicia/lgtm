@@ -42,8 +42,13 @@ fn finish_setup(app: State<'_, Arc<App>>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn dismissed_hints(app: State<'_, Arc<App>>) -> Result<Vec<String>, String> {
-    app.dismissed_hints()
+fn next_hint(app: State<'_, Arc<App>>, relevant: Vec<String>) -> Result<Option<String>, String> {
+    app.next_hint(&relevant)
+}
+
+#[tauri::command]
+fn hint_shown(app: State<'_, Arc<App>>, name: String) -> Result<(), String> {
+    app.hint_shown(&name)
 }
 
 #[tauri::command]
@@ -463,11 +468,6 @@ async fn pr_file(app: State<'_, Arc<App>>, id: String, commit: String, path: Str
 }
 
 #[tauri::command]
-async fn open_on_github(app: State<'_, Arc<App>>, pr: String) -> Result<(), String> {
-    blocking(app, move |a| a.open_on_github(&pr)).await
-}
-
-#[tauri::command]
 async fn open_url(app: State<'_, Arc<App>>, url: String) -> Result<(), String> {
     blocking(app, move |a| a.open_url(&url)).await
 }
@@ -768,7 +768,8 @@ fn main() {
             claude_checks,
             first_launch,
             finish_setup,
-            dismissed_hints,
+            next_hint,
+            hint_shown,
             dismiss_hint,
             reset_hints,
             first_project_notice,
@@ -847,7 +848,6 @@ fn main() {
             reopen_finding,
             edit_finding,
             add_finding,
-            open_on_github,
             open_url,
             open_licences,
             linked_issues,

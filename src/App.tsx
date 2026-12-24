@@ -5,7 +5,7 @@ import { INBOX_KEYS, InboxPage } from "./Inbox";
 import { IssuesPage } from "./Issues";
 import { Settings } from "./Settings";
 import { GhBlock, Setup } from "./Setup";
-import { HowItWorks } from "./Hints";
+import { HintLine, HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
 import { REVIEW_KEYS } from "./Tour";
 import { toast } from "./toast";
@@ -136,6 +136,7 @@ export function App() {
             <header className="topbar">
               <h1>lgtm</h1>
               <div ref={setSlot} className="topbar-slot" />
+              <HintLine />
               <div ref={setTools} className="topbar-tools" />
               {open ? <KeysHelp key="review" keys={REVIEW_KEYS} hotkey /> : page === "inbox" && <KeysHelp key="inbox" keys={INBOX_KEYS} />}
             </header>

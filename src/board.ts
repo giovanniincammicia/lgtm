@@ -25,20 +25,6 @@ export const CHIPS: Partial<Record<Status, string>> = {
 
 export const laneOf = (s: Status): number => LANES.findIndex((l) => l.statuses.includes(s));
 
-export function step(lanes: string[][], at: string | null, key: "j" | "k" | "h" | "l"): string | null {
-  const lane = lanes.findIndex((l) => at !== null && l.includes(at));
-  if (lane < 0) return lanes.find((l) => l.length)?.[0] ?? null;
-  const row = lanes[lane].indexOf(at!);
-  if (key === "j" || key === "k") {
-    const ids = lanes[lane];
-    return ids[Math.min(ids.length - 1, Math.max(0, row + (key === "j" ? 1 : -1)))];
-  }
-  const by = key === "l" ? 1 : -1;
-  for (let i = lane + by; i >= 0 && i < lanes.length; i += by)
-    if (lanes[i].length) return lanes[i][Math.min(row, lanes[i].length - 1)];
-  return at;
-}
-
 /** For each row of a stack, given the rows' depths: is its parent above it, and at which depths a line to a later child runs past it. */
 export function stackLines(depths: number[]): { joined: boolean; past: number[] }[] {
   const parentOf = depths.map((d, i) => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Switch } from "@base-ui/react/switch";
-import { Modal, Toggle } from "./ui";
+import { Modal, Select, Toggle } from "./ui";
 
 type PendingRepo = { repo: string; clone: string | null; tracked: boolean };
 type Project = { id: number; name: string };
@@ -132,11 +132,7 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
             {accounts === null ? (
               <p className="muted small">Checking which accounts can reach {repo?.repo}…</p>
             ) : accounts.length ? (
-              <select id="setup-account" value={account} onChange={(e) => setAccount(e.target.value)}>
-                {accounts.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
+              <Select id="setup-account" value={account} onPick={setAccount} options={accounts.map((a) => ({ value: a, label: a, icon: "person" }))} />
             ) : (
               <p className="muted small">No gh account can reach {repo?.repo}.</p>
             )}

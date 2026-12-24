@@ -1,20 +1,58 @@
 mod support;
 
+use chrono::{DateTime, Local, TimeZone, Utc};
+use lgtm_core::App;
 use support::Harness;
 
+fn local(day: u32, hour: u32) -> DateTime<Utc> {
+    Local.with_ymd_and_hms(2026, 7, day, hour, 30, 0).unwrap().to_utc()
+}
+
+fn next(app: &App, relevant: &[&str]) -> Option<String> {
+    app.next_hint(&relevant.iter().map(|r| r.to_string()).collect::<Vec<_>>()).unwrap()
+}
+
 #[test]
-fn a_dismissed_hint_stays_dismissed_until_hints_are_reset() {
+fn hints_come_one_a_local_day_and_return_a_week_later_until_done() {
     let h = Harness::new();
     let app = h.app();
-    assert!(app.dismissed_hints().unwrap().is_empty());
+    let at = |day, hour| *h.now.lock().unwrap() = local(day, hour);
+    let all = ["diff-lines", "sections", "find-pr"];
+    let is = |relevant: &[&str], want: Option<&str>| assert_eq!(next(&app, relevant).as_deref(), want);
+    for old in ["inbox", "issues", "review", "chat"] {
+        app.dismiss_hint(old).unwrap();
+    }
 
-    app.dismiss_hint("inbox").unwrap();
-    app.dismiss_hint("chat").unwrap();
-    app.dismiss_hint("inbox").unwrap();
-    assert_eq!(h.app().dismissed_hints().unwrap(), ["chat", "inbox"], "kept across a restart, once each");
+    at(1, 0);
+    is(&[], None);
+    is(&all, Some("find-pr"));
+    is(&["sections"], Some("sections"));
+    app.hint_shown("find-pr").unwrap();
+    at(1, 23);
+    is(&all, Some("find-pr"));
+    is(&["sections"], None);
+    app.hint_shown("sections").unwrap();
+    assert_eq!(next(&h.app(), &all).as_deref(), Some("find-pr"), "kept across a restart, and one a day");
+
+    at(2, 0);
+    app.hint_shown("find-pr").unwrap();
+    is(&["find-pr"], None);
+    is(&all, Some("sections"));
+    app.hint_shown("sections").unwrap();
+    app.dismiss_hint("sections").unwrap();
+    is(&all, None);
+
+    app.dismiss_hint("diff-lines").unwrap();
+    at(7, 23);
+    is(&all, None);
+    at(8, 0);
+    is(&all, Some("find-pr"));
+    app.dismiss_hint("find-pr").unwrap();
+    at(30, 12);
+    is(&all, None);
 
     app.reset_hints().unwrap();
-    assert!(app.dismissed_hints().unwrap().is_empty());
+    is(&all, Some("find-pr"));
 }
 
 #[test]

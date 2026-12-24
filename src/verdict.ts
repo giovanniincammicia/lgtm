@@ -94,6 +94,15 @@ export function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
+/** Lines of code in a Finding's text: only what is inside its Markdown fences, when it has some. */
+export function codeLines(text: string) {
+  const fenced = text
+    .split(/^\s*```.*$/m)
+    .filter((_, i) => i % 2)
+    .map((s) => s.trim());
+  return (fenced.join("\n") || text.trim()).split("\n").length;
+}
+
 export const isOpen = (f: Finding) => f.state === "open" && !f.resolved;
 
 export function verdict(review: Pick<Review, "run" | "findings">): Verdict {

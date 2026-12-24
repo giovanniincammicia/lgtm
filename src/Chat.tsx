@@ -4,7 +4,6 @@ import { listen } from "@tauri-apps/api/event";
 import { Popover } from "@base-ui/react/popover";
 import { Md } from "./Markdown";
 import { ModelPicker, type ModelChoice } from "./RunPanel";
-import { Hint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 import { Icon } from "./ui";
 
@@ -90,9 +89,6 @@ export function ChatPane({ prId, asked, onReviewChanged }: { prId: string; asked
   const thread = threads.find((t) => t.id === open);
   return (
     <div className="chat">
-      <Hint name="chat">
-        Each Thread is about this PR or one item in it. A reply can propose changes to the Review; nothing changes until you Apply.
-      </Hint>
       {thread && <ThreadHeader thread={thread} threads={threads} onPick={setOpen} onChanged={load} />}
       {thread && <ThreadView key={thread.id} thread={thread} onChanged={load} onReviewChanged={onReviewChanged} />}
     </div>

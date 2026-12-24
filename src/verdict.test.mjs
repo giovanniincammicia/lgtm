@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { attention, failedNotice, impactTip, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
+import { attention, codeLines, failedNotice, impactTip, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
 
 const reviewed = (o = {}) => ({
   state: "reviewed",
@@ -244,4 +244,10 @@ test("the Re-run dot says what needs attention, one short text per reason, and i
 
 test("the Re-run dot is off while a review is queued or running", () => {
   for (const state of ["queued", "running"]) assert.equal(attention(reviewed({ state, stale: true }), { state: "incomplete", error: null }), "");
+});
+
+test("a Finding's code is counted without its fences, prose or outer blank lines", () => {
+  assert.equal(codeLines("a();\n\nb();\n"), 3);
+  assert.equal(codeLines("Nobody reads it:\n\n```ts\na();\nb();\n```\n"), 2);
+  assert.equal(codeLines("```\na();\n```\nand\n```\nb();\n```"), 2);
 });

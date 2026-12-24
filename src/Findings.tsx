@@ -1,11 +1,11 @@
-import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { FindingCard, SEVERITY, SevChip, type Finding, type Review } from "./Tour";
 import { CommentPreview, PostButton } from "./Post";
 import { CreateIssueButton, launched } from "./CreateIssue";
 import { AskContext, ChatPane } from "./Chat";
 import { FileTree } from "./FileTree";
-import { Icon } from "./ui";
+import { Icon, Item, More } from "./ui";
 import { GhMark } from "./VerdictChips";
 import { toast, toastError } from "./toast";
 
@@ -29,6 +29,13 @@ const CATEGORIES = [
 ];
 
 const words = (s: string) => s.replace(/_/g, " ");
+
+// A Finding always opens with its rows closed. Not done as it closes: WebKitGTK then keeps the open rows' height as a gap.
+const closeRows = (e: SyntheticEvent<HTMLDetailsElement>) => {
+  // React also sends the rows' own toggles here.
+  if (e.target === e.currentTarget && e.currentTarget.open)
+    e.currentTarget.querySelectorAll<HTMLDetailsElement>(".fold[open]").forEach((d) => (d.open = false));
+};
 
 type Filter = {
   kind: string;
@@ -79,7 +86,7 @@ export function FindingsPane({
       if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
       const cards = [...(list.current?.querySelectorAll<HTMLElement>(".ffold > summary") ?? [])].filter((c) => c.offsetParent !== null);
       if (cards.length === 0) return;
-      const at = cards.indexOf(document.activeElement as HTMLElement);
+      const at = cards.findIndex((c) => c.parentElement!.contains(document.activeElement));
       const next = at < 0 ? 0 : Math.max(0, Math.min(cards.length - 1, at + (e.key === "j" ? 1 : -1)));
       cards[next].focus();
       cards[next].scrollIntoView({ block: "nearest" });
@@ -105,7 +112,7 @@ export function FindingsPane({
   const detail = (f: Finding) => (readOnly ? <FindingCard f={f} noHead /> : <PaneCard prId={prId} f={f} act={act} />);
   const postedOn = (f: Finding) => f.posted && `Posted on ${f.posted.commit.slice(0, 7)}`;
   const card = (f: Finding) => (
-    <details key={f.id} className={`ffold ${f.kind}`}>
+    <details key={f.id} className="ffold" onToggle={closeRows}>
       <summary>
         <SevChip f={f} />
         <span className="ftitle">{f.title}</span>
@@ -119,7 +126,7 @@ export function FindingsPane({
     </details>
   );
   const row = (f: Finding) => (
-    <details key={f.id} className="ffold fline">
+    <details key={f.id} className="ffold fline" onToggle={closeRows}>
       <summary>
         <span className="fixed-mark">
           {f.resolved && (
@@ -261,19 +268,7 @@ export function FindingsPane({
 function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise<unknown>) => void }) {
   const [editing, setEditing] = useState(false);
   const [commenting, setCommenting] = useState(false);
-  const menu = useRef<HTMLDetailsElement>(null);
   const { ask } = useContext(AskContext);
-  const item = (label: string, run: () => void) => (
-    <button
-      className="linkbtn"
-      onClick={() => {
-        menu.current?.removeAttribute("open");
-        run();
-      }}
-    >
-      {label}
-    </button>
-  );
   if (editing)
     return (
       <EditForm
@@ -291,6 +286,8 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
   return (
     <FindingCard f={f} noHead>
       <div className="factions">
+        {ask && <button onClick={() => ask("finding", String(f.id))}>Ask</button>}
+        <button onClick={ignore}>{f.state === "ignored" ? "Reopen" : "Ignore"}</button>
         {!f.issue && (
           <CreateIssueButton
             finding={f.id}
@@ -301,15 +298,10 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
             }}
           />
         )}
-        {ask && <button onClick={() => ask("finding", String(f.id))}>Ask</button>}
-        <button onClick={ignore}>{f.state === "ignored" ? "Reopen" : "Ignore"}</button>
-        <details className="rowmenu" ref={menu}>
-          <summary aria-label="More actions">⋯</summary>
-          <div className="menu">
-            {!f.posted && item("Post as comment…", () => setCommenting(true))}
-            {item("Edit", () => setEditing(true))}
-          </div>
-        </details>
+        <More label="More actions">
+          {!f.posted && <Item onClick={() => setCommenting(true)}>Post as comment…</Item>}
+          <Item onClick={() => setEditing(true)}>Edit</Item>
+        </More>
       </div>
       {commenting && (
         <CommentPreview prId={prId} finding={f.id} onClose={() => setCommenting(false)} onPosted={() => act(Promise.resolve())} />

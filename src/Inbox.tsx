@@ -3,12 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { matches, PrCard, StackLines, type Pr } from "./PrRow";
 import { ago, startsRun } from "./verdict";
-import { CHIPS, LANES, stackLines, step, type Status } from "./board";
+import { CHIPS, LANES, stackLines, type Status } from "./board";
 import { ProjectSwitch, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
 import { RepoSetupNotice } from "./RepoSetup";
 import { UpdateNotice } from "./Update";
-import { FirstProjectNotice, Hint } from "./Hints";
+import { FirstProjectNotice, hintDone, OfferHint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 
 type Row = {
@@ -33,15 +33,10 @@ type Inbox = {
 
 
 export const INBOX_KEYS: [string, string][] = [
-  ["j  k", "Next / previous card in a lane"],
-  ["h  l", "Lane to the left / right"],
-  ["Enter", "Open the PR"],
-  ["v", "Review, cancel or stop"],
-  ["o", "Open on GitHub"],
   ["r", "Refresh"],
   ["/", "Filter"],
   ["[  ]", "Previous / next Project"],
-  ["Ctrl/⌘  K", "Find a PR"],
+  ["Ctrl/⌘  K", "Find and open a PR"],
   ["F6", "Go to the messages in the corner"],
   ["Esc", "Close"],
 ];
@@ -63,7 +58,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [filter, setFilter] = useState("");
-  const [focused, setFocused] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const inFlight = useRef(false);
   const filterBox = useRef<HTMLInputElement>(null);
@@ -175,7 +169,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     title: l.title,
     groups: l.statuses.flatMap((s) => groups.filter((g) => g.status === s)),
   }));
-  const ids = lanes.map((l) => l.groups.flatMap((g) => g.prs.map((pr) => pr.id)));
   const stackedOn: Record<string, number> = {};
   for (const g of current?.groups ?? []) {
     const path: number[] = [];
@@ -184,78 +177,28 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
       if (row.depth) stackedOn[row.id] = path[row.depth - 1];
     }
   }
-  const focusedPr =
-    groups.flatMap((g) => g.prs).find((pr) => pr.id === focused) ?? null;
-
-  useEffect(() => {
-    if (focused)
-      document
-        .querySelector(`[data-pr="${CSS.escape(focused)}"]`)
-        ?.scrollIntoView({ block: "nearest" });
-  }, [focused, selected]);
-
-  const openOnGithub = useCallback(
-    (pr: Pr) =>
-      invoke("open_on_github", { pr: pr.id }).catch((e) => setError(String(e))),
-    [],
-  );
-
-  const keys = useRef({
-    ids,
-    focusedPr,
-    inbox,
-    current,
-    refresh,
-    select,
-    onOpen,
-    onReview,
-    openOnGithub,
-    palette,
-  });
-  keys.current = {
-    ids,
-    focusedPr,
-    inbox,
-    current,
-    refresh,
-    select,
-    onOpen,
-    onReview,
-    openOnGithub,
-    palette,
-  };
+  const keys = useRef({ inbox, current, refresh, select, palette });
+  keys.current = { inbox, current, refresh, select, palette };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = keys.current;
       if (e.key === "k" && (e.metaKey || e.ctrlKey) && !e.altKey) {
         e.preventDefault();
         setPalette((p) => !p);
+        hintDone("find-pr");
         return;
       }
       if (k.palette || e.metaKey || e.ctrlKey || e.altKey || typing(e.target))
         return;
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el?.closest('[role="menu"], [role="dialog"]')) return;
-      if (e.key === "Enter" && el?.closest("button")) return;
-      const move = (key: "j" | "k" | "h" | "l") => {
-        const next = step(k.ids, k.focusedPr?.id ?? null, key);
-        if (next) setFocused(next);
-      };
       const projects = k.inbox?.projects ?? [];
       const switchProject = (by: number) => {
         const i = projects.findIndex((p) => p.id === k.current?.id);
         const next = projects[(i + by + projects.length) % projects.length];
         if (next) k.select(next.id);
       };
-      const pr = k.focusedPr;
       const actions: Record<string, () => void> = {
-        j: () => move("j"),
-        k: () => move("k"),
-        h: () => move("h"),
-        l: () => move("l"),
-        Enter: () => pr && k.onOpen?.(pr),
-        v: () => pr && k.onReview?.(pr),
-        o: () => pr && k.openOnGithub(pr),
         r: k.refresh,
         "/": () => filterBox.current?.focus(),
         "[": () => switchProject(-1),
@@ -271,13 +214,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const jump = (project: number | null, pr: Pr) => {
-    setPalette(false);
-    if (project !== current?.id) select(project);
-    setFilter("");
-    setFocused(pr.id);
-  };
-
   return (
     <div className="inbox">
       <ProjectSwitch
@@ -290,10 +226,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
         <UpdateNotice />
         <RepoSetupNotice refresh={inbox?.polled_at} onDone={reload} />
         <FirstProjectNotice refresh={inbox?.polled_at} />
-        <Hint name="inbox">
-          Your open PRs on every gh account. To review needs you, Mine are yours, Waiting on others you have already reviewed. Open one to see
-          its Review.
-        </Hint>
+        <OfferHint name="find-pr" when={(inbox?.projects.length ?? 0) > 1} />
         <TopRefresh busy={polling} onClick={refresh} title={`Refresh (r) · ${inbox?.polled_at ? `updated ${ago(inbox.polled_at, now)}` : "not polled yet"}`} />
         {!current && (
           <header>
@@ -314,9 +247,8 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
               e.currentTarget.blur();
             } else if (e.key === "Enter" || e.key === "ArrowDown") {
               e.preventDefault();
-              const first = step(ids, null, "j");
-              if (first) setFocused(first);
-              e.currentTarget.blur();
+              // focusVisible: without it WebKit draws no ring when the last focus came from a click.
+              document.querySelector<HTMLElement>(".board .pr-title")?.focus({ focusVisible: true } as FocusOptions);
             }
           }}
         />
@@ -331,7 +263,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
             {lanes.map((lane, i) => (
               <section key={lane.title} className="lane" aria-labelledby={`lane-${i}`}>
                 <h3 id={`lane-${i}`}>
-                  {lane.title} <span className="muted">{ids[i].length}</span>
+                  {lane.title} <span className="muted">{lane.groups.reduce((n, g) => n + g.prs.length, 0)}</span>
                 </h3>
                 <ul>
                   {lane.groups.flatMap((g) => {
@@ -370,7 +302,6 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                           lines={lines[n]}
                           stackedOn={stackedOn[row.id]}
                           now={now}
-                          focused={pr.id === focusedPr?.id}
                           onReview={onReview}
                           claudeDown={claudeDown}
                           onDeleted={reload}
@@ -388,7 +319,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
       {palette && inbox && (
         <Palette
           inbox={inbox}
-          onPick={jump}
+          onPick={(pr) => onOpen?.(pr)}
           onClose={() => setPalette(false)}
         />
       )}
@@ -402,7 +333,7 @@ function Palette({
   onClose,
 }: {
   inbox: Inbox;
-  onPick: (project: number | null, pr: Pr) => void;
+  onPick: (pr: Pr) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -437,7 +368,7 @@ function Palette({
               setIndex(Math.min(at + 1, hits.length - 1));
             else if (e.key === "ArrowUp") setIndex(Math.max(at - 1, 0));
             else if (e.key === "Enter" && hits[at])
-              onPick(hits[at].project.id, hits[at].pr);
+              onPick(hits[at].pr);
             else return;
             e.preventDefault();
           }}
@@ -449,7 +380,7 @@ function Palette({
               role="option"
               aria-selected={i === at}
               onMouseEnter={() => setIndex(i)}
-              onClick={() => onPick(h.project.id, h.pr)}
+              onClick={() => onPick(h.pr)}
             >
               <span className="ell">{h.pr.title}</span>
               <span className="muted">#{h.pr.number}</span>

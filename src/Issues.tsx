@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Popover } from "@base-ui/react/popover";
 import { IssuePeek, openUrl, type Issue, type Peek } from "./Linked";
 import { typing } from "./Inbox";
-import { ago } from "./verdict";
-import { laneShown, step } from "./board";
+import { laneShown } from "./board";
 import { openTriage } from "./CreateIssue";
 import { copyText } from "./Post";
 import { toast, toastError } from "./toast";
-import { Icon, Item, More, ProjectSwitch, Resizer, Sep, TopRefresh } from "./ui";
+import { ago } from "./verdict";
+import { Icon, ProjectSwitch, Resizer, Tip, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
-import { Hint } from "./Hints";
 
 type Project = { id: number; name: string; account: string; account_available: boolean };
 export type TriageIssue = Omit<Issue, "state"> & { updatedAt: string };
@@ -23,9 +21,8 @@ export function IssuesPage() {
   const [view, setView] = useState<IssuesView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now());
-  const [focused, setFocused] = useState<string | null>(null);
   const [repo, setRepo] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
   const inFlight = useRef<number | null>(null);
 
   useEffect(() => {
@@ -52,7 +49,6 @@ export function IssuesPage() {
             setView(v);
             remember(`issues:${project}`, v);
             setError(null);
-            setNow(Date.now());
           },
           (e) => mine() && setError(String(e)),
         )
@@ -75,52 +71,35 @@ export function IssuesPage() {
     return () => window.removeEventListener("focus", onFocus);
   }, [load]);
 
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(tick);
+  }, []);
+
   const current = projects?.find((p) => p.id === project);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const allLanes = view?.lanes ?? [];
-  const scoped = repo === null ? allLanes : allLanes.map((l) => ({ ...l, issues: l.issues.filter((i) => same(i.repository.nameWithOwner, repo)) }));
+  // The colour follows the place in the whole list, so a Lane keeps it when picking a repo hides others.
+  const scoped = allLanes.map((l, n) => ({
+    ...l,
+    color: `var(--lane-${(n % 5) + 1})`,
+    issues: l.issues.filter((i) => repo === null || same(i.repository.nameWithOwner, repo)),
+  }));
   const inScope = (view?.repos ?? []).filter((r) => repo === null || same(r.name, repo));
   const lanes = scoped.filter((l) => laneShown(l.label, inScope, l.issues.length));
   const countFor = (name: string) => allLanes.reduce((n, l) => n + l.issues.filter((i) => same(i.repository.nameWithOwner, name)).length, 0);
   const picked = repo === null ? undefined : view?.repos.find((r) => r.name === repo);
-  const ids = lanes.map((l) => l.issues.map((i) => i.url));
-  const keys = useRef({ ids, focused, load });
-  keys.current = { ids, focused, load };
-
-  useEffect(() => {
-    if (focused) document.querySelector(`[data-issue="${CSS.escape(focused)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [focused]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
-      const el = e.target instanceof HTMLElement ? e.target : null;
-      if (el?.closest('[role="menu"], [role="dialog"]')) return;
-      if (e.key === "Enter" && el?.closest("button")) return;
-      const k = keys.current;
-      const card = k.focused ? document.querySelector(`[data-issue="${CSS.escape(k.focused)}"]`) : null;
-      const move = (key: "j" | "k" | "h" | "l") => {
-        const next = step(k.ids, k.ids.some((l) => l.includes(k.focused!)) ? k.focused : null, key);
-        if (next) setFocused(next);
-      };
-      const actions: Record<string, () => void> = {
-        j: () => move("j"),
-        k: () => move("k"),
-        h: () => move("h"),
-        l: () => move("l"),
-        Enter: () => card?.querySelector<HTMLButtonElement>(".issue-chip")?.click(),
-        o: () => k.focused && openUrl(k.focused),
-        r: () => k.load(),
-      };
-      const action = actions[e.key];
-      if (action) {
-        e.preventDefault();
-        action();
-      }
+      if (e.key !== "r" || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      if (e.target instanceof HTMLElement && e.target.closest('[role="menu"], [role="dialog"]')) return;
+      e.preventDefault();
+      load();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [load]);
 
   const own = (name: string) => (repo !== null && same(repo, name)) || (view?.repos.length === 1 && same(view.repos[0].name, name));
   const side = !!view && view.repos.length > 1;
@@ -151,33 +130,28 @@ export function IssuesPage() {
           {project !== null && <TopRefresh busy={loading} onClick={load} title="Refresh (r)" />}
         </header>
         {error && <p role="alert">{error}</p>}
-        <Hint name="issues">
-          Each Project's open Issues, in Lanes by label. An Issue with none of the Lanes' labels is Untriaged and waits in Triage.
-        </Hint>
         {projects?.length === 0 && <p className="muted">No Projects yet: create one in Settings.</p>}
         {view && view.repos.length === 0 && <p className="muted">This Project has no repos.</p>}
         {view && view.repos.length > 0 && allLanes.every((l) => !l.issues.length) && <p className="muted">No open Issues.</p>}
         {view && view.repos.length > 0 && (
           <>
-            <div className="board" style={{ "--lanes": lanes.length } as CSSProperties}>
+            <div className="board issues-board" style={{ "--lanes": lanes.length } as CSSProperties}>
               {lanes.map((lane, n) => (
-                <section key={lane.title} className="lane" aria-labelledby={`lane-${n}`}>
+                <section key={lane.title} className="lane" style={{ "--lane": lane.color } as CSSProperties} aria-labelledby={`lane-${n}`}>
                   <h3 id={`lane-${n}`}>
                     {lane.title} <span className="muted">{lane.issues.length}</span>
                   </h3>
                   <ul>
                     {lane.issues.map((i) => {
                       const repo = i.repository.nameWithOwner;
-                      const r = view.repos.find((x) => x.name.toLowerCase() === repo.toLowerCase());
                       return (
                         <IssueCard
                           key={i.url}
                           issue={i}
-                          refText={own(repo) ? `#${i.number}` : `${repo}#${i.number}`}
-                          triage={n === 0 && !!r?.clone}
+                          own={own(repo)}
+                          laneLabel={lane.label}
+                          triage={lane.label === null && !!view.repos.find((r) => same(r.name, repo))?.clone}
                           now={now}
-                          focused={i.url === focused}
-                          onFocus={() => setFocused(i.url)}
                           load={() => invoke<Peek>("project_issue_peek", { project, repo, number: i.number })}
                         />
                       );
@@ -203,72 +177,58 @@ const copyTriage = (repo: string, issue?: number) =>
 
 function IssueCard({
   issue,
-  refText,
+  own,
+  laneLabel,
   triage,
   now,
-  focused,
-  onFocus,
   load,
 }: {
   issue: TriageIssue;
-  refText: string;
+  own: boolean;
+  laneLabel: string | null;
   triage: boolean;
   now: number;
-  focused: boolean;
-  onFocus: () => void;
   load: () => Promise<Peek>;
 }) {
-  const card = useRef<HTMLLIElement>(null);
-  const [hover, setHover] = useState(false);
-  const [within, setWithin] = useState(false);
   const repo = issue.repository.nameWithOwner;
-  const labels = issue.labels.nodes;
+  const labels = issue.labels.nodes.filter((l) => l.name.toLowerCase() !== laneLabel?.toLowerCase());
+  const rest = labels.slice(2).map((l) => l.name).join(", ");
   return (
-    <li
-      ref={card}
-      className={focused ? "card focused" : "card"}
-      data-issue={issue.url}
-      aria-current={focused || undefined}
-      onClick={onFocus}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onFocus={() => setWithin(true)}
-      onBlur={() => setWithin(false)}
-    >
-      <IssuePeek issue={{ ...issue, state: "OPEN" }} chip={issue.title} refText={refText} load={load} />
-      <span className="muted small card-meta">{refText}</span>
-      <span className="card-foot">
-        <span className="grow" />
-        <More label={`Actions for ${refText}`}>
-          {triage && (
-            <>
-              <Item onClick={() => openTriage(repo, issue.number)}>Triage</Item>
-              <Item onClick={() => copyTriage(repo, issue.number)}>Copy triage command</Item>
-              <Sep />
-            </>
-          )}
-          <Item onClick={() => openUrl(issue.url)}>Open on GitHub</Item>
-        </More>
+    <li className="card">
+      <IssuePeek issue={issue} chip={issue.title} card refText={own ? `#${issue.number}` : `${repo}#${issue.number}`} load={load}>
+        {triage && <button onClick={() => copyTriage(repo, issue.number)}>Copy triage command</button>}
+      </IssuePeek>
+      <span className="muted small card-meta">
+        <button className="linkbtn prnum" onClick={() => openUrl(issue.url)} title="Open on GitHub">
+          #{issue.number}
+        </button>
+        {!own && (
+          <>
+            ·<span className="repo" title={repo}>{repo.split("/").pop()}</span>
+          </>
+        )}
+        ·<span>{ago(issue.updatedAt, now)}</span>
       </span>
-      <Popover.Root open={hover || within || focused}>
-        <Popover.Portal>
-          <Popover.Positioner className="details-pos" anchor={card} side="right" align="start" sideOffset={8}>
-            <Popover.Popup className="details" initialFocus={false} finalFocus={false}>
-              <dl>
-                <dt>Issue</dt>
-                <dd>{refText}</dd>
-                <dt>Labels</dt>
-                <dd>{labels.length ? labels.map((l) => l.name).join(", ") : "none"}</dd>
-                <dt>Updated</dt>
-                <dd>{ago(issue.updatedAt, now)}</dd>
-              </dl>
-              <p className="muted small">
-                <kbd>Enter</kbd> peek · <kbd>o</kbd> GitHub
-              </p>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
+      {(labels.length > 0 || triage) && (
+        <span className="card-foot">
+          <span className="card-labels">
+            {labels.slice(0, 2).map((l) => (
+              <span key={l.name} className="chip" title={l.name}>
+                <span className="swatch" style={{ background: `#${l.color}` }} />
+                <span className="ell">{l.name}</span>
+              </span>
+            ))}
+            {rest && (
+              <Tip text={rest}>
+                <span className="chip" role="img" aria-label={rest} tabIndex={0}>
+                  +{labels.length - 2}
+                </span>
+              </Tip>
+            )}
+          </span>
+          {triage && <button onClick={() => openTriage(repo, issue.number)}>Triage</button>}
+        </span>
+      )}
     </li>
   );
 }

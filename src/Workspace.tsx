@@ -12,7 +12,7 @@ import { IssueChips, StackNav, openUrl, repoUrl } from "./Linked";
 import { ApproveButton } from "./Post";
 import { Icon, Modal, Tip } from "./ui";
 import { attention } from "./verdict";
-import { Hint } from "./Hints";
+import { hintDone, OfferHint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 import { toast, toastError } from "./toast";
 
@@ -257,6 +257,7 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
 
   const renderDiff = (f: FileDiffMetadata, annotations: DiffLineAnnotation<Ann>[] = []) => (
     <div className="diffwrap" key={f.cacheKey ?? f.name}>
+      <OfferHint name="diff-lines" when={viewing === null && !!review && !claudeDown && !viewed.has(f.name)} />
       <FileDiff<Ann>
         fileDiff={f}
         lineAnnotations={annotations}
@@ -384,10 +385,6 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
           {claudeDown}
         </p>
       )}
-      <Hint name="review">
-        A Review explains this PR a Section at a time, with a one-line note on each Change; the diff sits behind a toggle. Findings sit on the
-        right: ignore them, ask about them, or post them to GitHub from a preview.
-      </Hint>
       {choice?.warning && !queued && !running && (
         <p className="muted" role="status">
           {choice.warning}
@@ -424,6 +421,7 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
                 className="primary"
                 onClick={() => {
                   ask("range", range);
+                  hintDone("diff-lines");
                   setRange(null);
                 }}
               >

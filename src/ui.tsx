@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Key
 import { createPortal } from "react-dom";
 import { Menu } from "@base-ui/react/menu";
 import { Dialog } from "@base-ui/react/dialog";
+import { Select as BaseSelect } from "@base-ui/react/select";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
 import { Tooltip } from "@base-ui/react/tooltip";
@@ -132,6 +133,50 @@ export function Radios<V>({ value, options, onPick }: { value: V; options: { val
         </Menu.RadioItem>
       ))}
     </Menu.RadioGroup>
+  );
+}
+
+// The page shortcuts skip a native select but not this one, so the keys that are both a shortcut
+// and a way to use the menu stop here. Escape must pass: Base UI listens for it on the document.
+const keepKeys = (e: KeyboardEvent) => {
+  if (e.key.length === 1 || e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
+};
+
+export function Select<V extends string>(props: {
+  id?: string;
+  label?: string;
+  value: V;
+  options: { value: V; label: string; about?: string; icon?: IconName }[];
+  onPick: (v: V) => void;
+}) {
+  const { value, options } = props;
+  const current = options.find((o) => o.value === value);
+  return (
+    <BaseSelect.Root id={props.id} items={options} value={value} onValueChange={(v) => v !== null && v !== value && props.onPick(v)}>
+      <BaseSelect.Trigger className="select" aria-label={props.label} onKeyDown={keepKeys}>
+        {current?.icon && <Icon name={current.icon} />}
+        <BaseSelect.Value className="select-value" />
+        <Icon name="down" />
+      </BaseSelect.Trigger>
+      <BaseSelect.Portal>
+        <BaseSelect.Positioner className="menu-pos" align="end" sideOffset={4} alignItemWithTrigger={false}>
+          <BaseSelect.Popup className="menu select-menu" onKeyDown={keepKeys}>
+            {options.map((o) => (
+              <BaseSelect.Item key={o.value} value={o.value} label={o.label} className="menu-item">
+                {o.icon && <Icon name={o.icon} />}
+                <span className="grow">
+                  <BaseSelect.ItemText>{o.label}</BaseSelect.ItemText>
+                  {o.about && <small>{o.about}</small>}
+                </span>
+                <span className="menu-check">
+                  <BaseSelect.ItemIndicator>✓</BaseSelect.ItemIndicator>
+                </span>
+              </BaseSelect.Item>
+            ))}
+          </BaseSelect.Popup>
+        </BaseSelect.Positioner>
+      </BaseSelect.Portal>
+    </BaseSelect.Root>
   );
 }
 
@@ -348,9 +393,20 @@ const ICONS = {
   x: <path d="M4 4l8 8M12 4l-8 8" />,
   lanes: <path d="M2.5 3h3v10h-3zM6.5 3h3v7h-3zM10.5 3h3v4h-3z" />,
   trash: <path d="M2.5 4.5h11M6 4.5V2.5h4v2M4 4.5l.7 9h6.6l.7-9" />,
+  desktop: <path d="M2 3h12v8H2zM6 13.5h4M8 11v2.5" />,
+  panes: <path d="M2 3h12v10H2zM6.5 3v10M6.5 8H14" />,
+  terminal: <path d="M2 3h12v10H2zM4.5 6l2 2-2 2M8.5 10h3" />,
+  person: (
+    <>
+      <circle cx="8" cy="5.5" r="2.5" />
+      <path d="M3 13.5c.5-3 2.5-4 5-4s4.5 1 5 4" />
+    </>
+  ),
+  alert: <path d="M8 2.5L14.5 13.5H1.5zM8 6.5v3M8 11.5v.01" />,
 };
+type IconName = keyof typeof ICONS;
 
-export function Icon({ name }: { name: keyof typeof ICONS }) {
+export function Icon({ name }: { name: IconName }) {
   return (
     <svg
       className="icon-svg"

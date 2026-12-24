@@ -53,7 +53,6 @@ export function PrCard({
   lines,
   stackedOn,
   now,
-  focused,
   onReview,
   claudeDown,
   onOpen,
@@ -65,7 +64,6 @@ export function PrCard({
   lines?: { joined: boolean; past: number[] };
   stackedOn?: number;
   now: number;
-  focused: boolean;
   onReview?: (pr: Pr, now?: boolean) => void;
   claudeDown?: string | null;
   onOpen?: (pr: Pr) => void;
@@ -92,10 +90,8 @@ export function PrCard({
 
   return (
     <li
-      className={`card${focused ? " focused" : ""}${lines?.joined ? " child" : ""}`}
+      className={lines?.joined ? "card child" : "card"}
       style={depth ? { marginLeft: `calc(${depth} * var(--s4))` } : undefined}
-      data-pr={pr.id}
-      aria-current={focused || undefined}
     >
       <StackLines depth={depth} past={lines?.past ?? []} />
       {stackedOn && <span className="muted small stacked-on">stacked on #{stackedOn}</span>}
