@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { RowReview } from "./PrRow";
-import { parsePatchFiles, type DiffLineAnnotation, type FileDiffMetadata } from "@pierre/diffs";
+import { FileDiff as DiffView, parsePatchFiles, type DiffLineAnnotation, type FileDiffMetadata } from "@pierre/diffs";
 import { FileDiff } from "@pierre/diffs/react";
 import { Annotation, ReviewTour, type Ann, type Review } from "./Tour";
 import { AskContext, type Asked } from "./Chat";
@@ -15,6 +15,10 @@ import { attention } from "./verdict";
 import { hintDone, OfferHint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 import { toast, toastError } from "./toast";
+
+// WebKit sends the scroll to the top when a diff redraws (bugs.webkit.org/show_bug.cgi?id=308027). The library
+// holds the diff's height against that, but only while editing.
+DiffView.prototype["shouldGuardRebuildScroll"] = () => !navigator.userAgent.includes("Chrome");
 
 export type OpenPr = {
   id: string;
