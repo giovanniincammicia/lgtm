@@ -575,8 +575,12 @@ ul.repos li {
   border-radius: var(--r2);
 }
 
-.card.child,
-.lane li.ghost.child {
+/* Keeps the stack lines, drawn behind the cards, above the lane's background. */
+.lane ul {
+  isolation: isolate;
+}
+
+.lane li {
   position: relative;
 }
 
@@ -584,8 +588,10 @@ ul.repos li {
 .lane li.ghost.child::before {
   content: "";
   position: absolute;
+  z-index: -1;
+  box-sizing: border-box;
   left: calc(-1 * var(--s3));
-  top: calc(-1 * var(--s2));
+  top: calc(-1 * var(--s2) - 2px);
   width: var(--s3);
   height: calc(var(--s2) + 1.5rem);
   border-left: 2px solid var(--line-strong);
@@ -594,7 +600,23 @@ ul.repos li {
 }
 
 .lane li.ghost.child::before {
+  /* No border on a ghost, unlike a card: 1px keeps the lines in one column. */
+  left: calc(-1 * var(--s3) + 1px);
+  width: var(--s2);
   height: calc(var(--s2) + 0.75rem);
+}
+
+.stack-past {
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--s2) - 2px);
+  bottom: -2px;
+  left: calc(-1 * var(--s3));
+  border-left: 2px solid var(--line-strong);
+}
+
+.ghost > .stack-past {
+  left: calc(-1 * var(--s3) + 1px);
 }
 
 .card .stacked-on {

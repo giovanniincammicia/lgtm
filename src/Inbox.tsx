@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { matches, PrCard, type Pr } from "./PrRow";
+import { matches, PrCard, StackLines, type Pr } from "./PrRow";
 import { ago, startsRun } from "./verdict";
-import { CHIPS, LANES, type Status } from "./board";
+import { CHIPS, LANES, stackLines, type Status } from "./board";
 import { ProjectSwitch, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
 import { RepoSetupNotice } from "./RepoSetup";
@@ -266,8 +266,9 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                   {lane.title} <span className="muted">{lane.groups.reduce((n, g) => n + g.prs.length, 0)}</span>
                 </h3>
                 <ul>
-                  {lane.groups.flatMap((g) =>
-                    g.rows.map((row) => {
+                  {lane.groups.flatMap((g) => {
+                    const lines = stackLines(g.rows.map((r) => r.depth));
+                    return g.rows.map((row, n) => {
                       if (row.ghost) {
                         const { number, url } = row.ghost;
                         const open = () =>
@@ -277,9 +278,10 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                         return (
                           <li
                             key={row.id}
-                            className={row.depth ? "ghost child" : "ghost"}
+                            className={lines[n].joined ? "ghost child" : "ghost"}
                             style={{ marginLeft: `calc(${row.depth} * var(--s4))` }}
                           >
+                            <StackLines depth={row.depth} past={lines[n].past} />
                             <button
                               className="linkbtn"
                               title="Not in your Inbox: open on GitHub"
@@ -297,6 +299,7 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                           pr={pr}
                           chip={CHIPS[g.status]}
                           depth={row.depth}
+                          lines={lines[n]}
                           stackedOn={stackedOn[row.id]}
                           now={now}
                           onReview={onReview}
@@ -305,8 +308,8 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                           onOpen={onOpen}
                         />
                       );
-                    }),
-                  )}
+                    });
+                  })}
                 </ul>
               </section>
             ))}

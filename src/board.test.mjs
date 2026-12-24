@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LANES, laneOf, laneShown } from "./board.ts";
+import { LANES, laneOf, laneShown, stackLines } from "./board.ts";
 
 test("every Inbox status lands in exactly one lane", () => {
   const statuses = [
@@ -17,6 +17,14 @@ test("every Inbox status lands in exactly one lane", () => {
     [0, 1, 1, 1, 1, 2, 2],
   );
   assert.equal(LANES.flatMap((l) => l.statuses).length, statuses.length);
+});
+
+test("a stack line runs from each child up to its parent, past the rows between", () => {
+  const past = (depths) => stackLines(depths).map((l) => l.past);
+  assert.deepEqual(past([0, 1, 2, 1]), [[], [1], [1], []]);
+  assert.deepEqual(past([0, 1, 1, 0, 1]), [[], [1], [], [], []]);
+  assert.deepEqual(past([0, 1, 2, 2, 1]), [[], [1], [2, 1], [1], []]);
+  assert.deepEqual(stackLines([1, 0, 1, 3]).map((l) => l.joined), [false, false, true, false], "no line without a parent on screen");
 });
 
 test("a Lane is hidden only when every repo in scope is known to lack its label", () => {
