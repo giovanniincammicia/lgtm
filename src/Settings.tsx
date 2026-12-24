@@ -8,6 +8,7 @@ import { RepoSetupNotice } from "./RepoSetup";
 import { Choice, Field, Icon, Modal, Resizer, Seg, Select, Toggle } from "./ui";
 import { copyText } from "./Post";
 import { toast } from "./toast";
+import { useCommands, type Command } from "./commands";
 
 type Account = { login: string; active: boolean; ok: boolean };
 type Project = { id: number; name: string; account: string; account_available: boolean };
@@ -23,8 +24,16 @@ type Repo = {
 type PickerRepo = { name: string; project: number | null };
 type CloneProposal = { repo: string; path: string; tracked: boolean };
 
-const CATEGORIES = ["Repositories", "Review", "AI", "Integrations", "Doctor", "About"] as const;
-type Category = (typeof CATEGORIES)[number];
+/** What each one holds, for the command bar. */
+export const CATEGORIES = {
+  Repositories: "Repos, Projects, clones, Auto-review, a Project's Lanes",
+  Review: "Model, large diff, time limit, pause auto-review",
+  AI: "Chat model, prompts",
+  Integrations: "Editor, triage, Inbox refresh, updates, Lanes",
+  Doctor: "Checks the tools lgtm needs",
+  About: "Version, source code, licences",
+};
+type Category = keyof typeof CATEGORIES;
 
 export function Settings({ start, newProject }: { start?: Category; newProject?: string[] }) {
   const [cat, setCat] = useState<Category>(start ?? "Repositories");
@@ -32,7 +41,7 @@ export function Settings({ start, newProject }: { start?: Category; newProject?:
     <div className="settings">
       <Resizer name="settings-side-w" edge="left" />
       <nav className="side" aria-label="Settings categories">
-        {CATEGORIES.map((c) => (
+        {(Object.keys(CATEGORIES) as Category[]).map((c) => (
           <button key={c} className="side-item" aria-current={c === cat ? "page" : undefined} onClick={() => setCat(c)}>
             {c}
           </button>
@@ -78,6 +87,12 @@ function AboutPane() {
   useEffect(() => {
     getVersion().then(setVersion, () => {});
   }, []);
+  const openSource = () => invoke("open_url", { url: REPO }).catch((e) => setNote(failed(e)));
+  const openLicences = () => invoke("open_licences").then(() => setNote(null), (e) => setNote(failed(e)));
+  useCommands(() => [
+    { group: "This page", label: "Open on GitHub", detail: "Source code", run: openSource },
+    { group: "This page", label: "Licences", run: openLicences },
+  ]);
   return (
     <section>
       <PaneHead title="About" sub="Version, author and licences." />
@@ -87,10 +102,10 @@ function AboutPane() {
         </Field>
         <Field label="Made by">Giovanni Incammicia</Field>
         <Field label="Source code" hint={REPO.replace("https://", "")}>
-          <button onClick={() => invoke("open_url", { url: REPO }).catch((e) => setNote(failed(e)))}>Open on GitHub</button>
+          <button onClick={openSource}>Open on GitHub</button>
         </Field>
         <Field label="Licence" hint="Apache-2.0" note={<Note note={note} />}>
-          <button onClick={() => invoke("open_licences").then(() => setNote(null), (e) => setNote(failed(e)))}>Licences</button>
+          <button onClick={openLicences}>Licences</button>
         </Field>
       </div>
     </section>
@@ -389,6 +404,18 @@ function ModelSetting(props: {
   );
 }
 
+const TRIAGE_TARGETS: Parameters<typeof Select>[0]["options"] = [
+  { value: "desktop", label: "Claude desktop app", icon: "desktop", about: "New session in the app, in the repo's linked clone." },
+  { value: "orca", label: "Orca", icon: "panes", about: "The linked clone must be one of its workspaces." },
+  { value: "terminal", label: "Terminal", icon: "terminal", about: "New session in a terminal window, in the linked clone." },
+];
+
+const turn = (name: string, on: boolean, change: (on: boolean) => void): Command => ({
+  group: "This page",
+  label: `Turn ${on ? "off" : "on"} ${name}`,
+  run: () => change(!on),
+});
+
 function TriageSetting() {
   const [target, setTarget] = useState("desktop");
   const [note, setNote] = useState<NoteState>(null);
@@ -399,6 +426,9 @@ function TriageSetting() {
     setTarget(t);
     invoke("set_triage_target", { target: t }).then(() => setNote(saved), (e) => setNote(failed(e)));
   };
+  useCommands(() =>
+    TRIAGE_TARGETS.filter((o) => o.value !== target).map((o) => ({ group: "This page", label: `Open triage in ${o.label}`, run: () => change(o.value) })),
+  );
   return (
     <Field
       label="Open triage in"
@@ -410,11 +440,7 @@ function TriageSetting() {
         id="triage-target"
         value={target}
         onPick={change}
-        options={[
-          { value: "desktop", label: "Claude desktop app", icon: "desktop", about: "New session in the app, in the repo's linked clone." },
-          { value: "orca", label: "Orca", icon: "panes", about: "The linked clone must be one of its workspaces." },
-          { value: "terminal", label: "Terminal", icon: "terminal", about: "New session in a terminal window, in the linked clone." },
-        ]}
+        options={TRIAGE_TARGETS}
       />
     </Field>
   );
@@ -431,6 +457,7 @@ function UpdatesSetting() {
     setOn(next);
     invoke("set_check_updates", { on: next }).then(() => setNote(saved), (e) => setNote(failed(e)));
   };
+  useCommands(() => (on === null ? [] : [turn("Check for updates", on, change)]));
   return (
     <Field label="Check for updates" hint="At launch. A newer version shows in the Inbox; nothing installs until you pick Update." note={<Note note={note} />}>
       {on !== null && <Toggle label={on ? "On" : "Off"} name="Check for updates" on={on} onChange={change} />}
@@ -448,6 +475,7 @@ function AfterCreateSetting() {
     setOn(next);
     invoke("set_after_create_issue", { then: next ? "triage" : "nothing" }).then(() => setNote(saved), (e) => setNote(failed(e)));
   };
+  useCommands(() => (on === null ? [] : [turn("Open triage after creating an Issue", on, change)]));
   return (
     <Field
       label="Open triage after creating an Issue"
@@ -554,6 +582,22 @@ function Repositories({ newProject }: { newProject?: string[] }) {
     ...projects.map((p) => ({ project: p, repos: repos.filter((r) => r.project === p.id) })),
     { project: null, repos: repos.filter((r) => r.project === null) },
   ].filter((g) => g.project || g.repos.length);
+
+  useCommands(() => [
+    { group: "This page", label: "Add repo", run: () => open({ kind: "add", tab: "folder" }) },
+    { group: "This page", label: "Clear cache clones", run: clearCache },
+    ...projects.flatMap((p): Command[] => {
+      const it = (label: string, run: () => void, off?: string | null): Command => ({ id: `${label} ${p.id}`, group: "This page", label, detail: p.name, off, run });
+      const signedOut = p.account_available ? null : `gh is no longer logged in to ${p.account}. Run gh auth login, then reload.`;
+      return [
+        it("Add from GitHub", () => open({ kind: "pick", project: p }), signedOut),
+        ...(signedOut ? [it("Reload accounts", load)] : []),
+        it("Issues board Lanes", () => open({ kind: "lanes", project: p })),
+        it("Rename", () => setRenaming(p.id)),
+        it("Delete project", () => open({ kind: "delete", project: p })),
+      ];
+    }),
+  ]);
 
   return (
     <section>
@@ -730,6 +774,22 @@ function Repositories({ newProject }: { newProject?: string[] }) {
 
 function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Project[]; act: Act; onLink: () => void }) {
   const quiet = (p: Promise<void>) => p.catch(() => {});
+  const copyPath = () => quiet(copyText(r.clone!));
+  const move = (project: number | null) => quiet(act("move_repo", { name: r.name, project }));
+  const untrack = () => quiet(act("untrack_repo", { name: r.name }));
+  const autoReview = (on: boolean) => quiet(act("set_repo_auto_review", { name: r.name, on }));
+  const cloneLabel = r.clone ? "Change clone folder" : "Link a local clone";
+  const places = [...projects.map((p) => ({ value: p.id as number | null, label: p.name })), { value: null, label: "No Project" }];
+  useCommands(() => {
+    const it = (label: string, run: () => void): Command => ({ group: "Repos", label, detail: r.name, find: true, run });
+    return [
+      it(`Turn ${r.auto_review ? "off" : "on"} Auto-review`, () => autoReview(!r.auto_review)),
+      ...(r.clone ? [it("Copy path", copyPath)] : []),
+      it(cloneLabel, onLink),
+      ...places.filter((p) => p.value !== r.project).map((p) => ({ ...it(`Move to ${p.label}`, () => move(p.value)), id: `${r.name} ${p.value}` })),
+      it("Untrack", untrack),
+    ];
+  });
   return (
     <li className="list-row">
       <span className="repo" title={r.name}>
@@ -754,11 +814,11 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
       <span className="grow" />
       <span className="hover-acts">
         {r.clone && (
-          <button className="icon" aria-label="Copy path" title="Copy path" onClick={() => quiet(copyText(r.clone!))}>
+          <button className="icon" aria-label="Copy path" title="Copy path" onClick={copyPath}>
             <Icon name="copy" />
           </button>
         )}
-        <button className="icon" aria-label={r.clone ? "Change clone folder" : "Link a local clone"} title={r.clone ? "Change clone folder" : "Link a local clone"} onClick={onLink}>
+        <button className="icon" aria-label={cloneLabel} title={cloneLabel} onClick={onLink}>
           <Icon name="folder" />
         </button>
         <Choice
@@ -766,14 +826,14 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
           className="icon"
           trigger={<Icon name="move" />}
           value={r.project}
-          options={[...projects.map((p) => ({ value: p.id as number | null, label: p.name })), { value: null, label: "No Project" }]}
-          onPick={(project) => quiet(act("move_repo", { name: r.name, project }))}
+          options={places}
+          onPick={move}
         />
         <button
           className="icon danger-ink"
           aria-label="Untrack"
           title="Untrack: leaves its Project and the Inbox. Reviews are kept; add it again any time."
-          onClick={() => quiet(act("untrack_repo", { name: r.name }))}
+          onClick={untrack}
         >
           <Icon name="x" />
         </button>
@@ -783,7 +843,7 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
         name={`Auto-review ${r.name}`}
         title="Review new PRs that need my review or are mine as they appear"
         on={r.auto_review}
-        onChange={(on) => quiet(act("set_repo_auto_review", { name: r.name, on }))}
+        onChange={autoReview}
       />
     </li>
   );

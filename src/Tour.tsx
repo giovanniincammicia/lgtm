@@ -11,6 +11,7 @@ import { rows } from "./tree";
 import { GhMark, ImpactChip, ImpactTip } from "./VerdictChips";
 import { hintDone, OfferHint } from "./Hints";
 import { openTriage } from "./CreateIssue";
+import { useCommands, type Command, type More } from "./commands";
 import { IMPACT, codeLines, failedNotice, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
 
 export type ChangeNote = {
@@ -291,6 +292,7 @@ export const REVIEW_KEYS: [string, string][] = [
   ["←", "Previous Section or file"],
   ["j  k", "Next / previous Finding"],
   ["⇧J  ⇧K", "Stack child / parent"],
+  ["Ctrl/⌘  K", "Command bar: actions, pages, PRs, Issues"],
   ["F6", "Go to the messages in the corner"],
   ["?", "This help"],
   ["Esc", "Close help"],
@@ -361,8 +363,8 @@ export function ReviewTour({
 
   const jump = (f: Finding) => {
     setByFile(false);
+    go(f.section ?? "overview");
     if (f.section) {
-      go(f.section);
       setShowDiff((d) => ({ ...d, [f.section!]: true }));
       setBack(true);
     }
@@ -401,6 +403,60 @@ export function ReviewTour({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const { ask } = useContext(AskContext);
+  const toggleDiff = (id: string) => setShowDiff((d) => ({ ...d, [id]: !d[id] }));
+  useCommands(() => {
+    const here = (label: string, run: () => void, more?: More): Command => ({ group: "This page", label, run, ...more });
+    const [prev, next] = byFile ? [treeOrder[treeAt - 1], treeOrder[treeAt + 1]] : [pages[at - 1], pages[at + 1]];
+    const name = (p: string) => (byFile ? p : title(p));
+    const what = byFile ? "file" : "Section";
+    return [
+      ...(next ? [here(`Next ${what}`, () => step(1), { keys: "→", detail: name(next) })] : []),
+      ...(prev ? [here(`Previous ${what}`, () => step(-1), { keys: "←", detail: name(prev) })] : []),
+      ...(!byFile && section?.changes.length
+        ? [here(showDiff[section.id] ? "Hide diff" : "Show diff", () => toggleDiff(section.id), { detail: section.title })]
+        : []),
+      ...(!byFile && section && ask ? [here("Ask AI about this Section", () => ask("section", section.id, true), { detail: section.title })] : []),
+      byFile ? here("Show Sections", () => setByFile(false)) : here("Show Files", () => setByFile(true)),
+      ...pages.map(
+        (p): Command => ({
+          id: p,
+          group: "Sections",
+          label: title(p),
+          words: "section",
+          find: true,
+          run: () => {
+            setByFile(false);
+            go(p);
+          },
+        }),
+      ),
+      ...open.map(
+        (f): Command => ({
+          id: String(f.id),
+          group: "Findings",
+          label: f.title,
+          detail: `${f.severity ? SEVERITY[f.severity] : "Improvement"} · ${where(f.anchor)}`,
+          words: "finding",
+          find: true,
+          run: () => jump(f),
+        }),
+      ),
+      ...treeOrder.map(
+        (p): Command => ({
+          group: "Files",
+          label: p,
+          words: "file",
+          find: true,
+          run: () => {
+            setByFile(true);
+            openFile(p);
+          },
+        }),
+      ),
+    ];
+  });
 
   const run = review.run;
   const loose = open.filter((f) => f.section === null);
@@ -594,7 +650,7 @@ export function ReviewTour({
                 findings={open.filter((f) => f.section === section.id)}
                 files={files}
                 shown={!!showDiff[section.id]}
-                toggle={() => setShowDiff((d) => ({ ...d, [section.id]: !d[section.id] }))}
+                toggle={() => toggleDiff(section.id)}
                 renderDiff={renderDiff}
                 layout={layout}
               />

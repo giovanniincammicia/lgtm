@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { INBOX_KEYS, InboxPage } from "./Inbox";
-import { IssuesPage } from "./Issues";
-import { Settings } from "./Settings";
+import { recall } from "./cache";
+import { CommandBar } from "./CommandBar";
+import { useCommands, type Command } from "./commands";
+import { INBOX_KEYS, InboxPage, pickProject, type Inbox } from "./Inbox";
+import { IssuesPage, type IssuesView } from "./Issues";
+import { openSettings } from "./RepoSetup";
+import { CATEGORIES, Settings } from "./Settings";
 import { GhBlock, Setup } from "./Setup";
 import { HintLine, HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
 import { REVIEW_KEYS } from "./Tour";
-import { toast } from "./toast";
+import { toast, toastError } from "./toast";
 import { Icon, KeysHelp, Tip, TopSlot, TopTools } from "./ui";
 
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
@@ -28,6 +32,8 @@ export function App() {
   const [tools, setTools] = useState<HTMLElement | null>(null);
   // `n` remounts Settings when a link asks again.
   const [settingsAt, setSettingsAt] = useState<{ category?: string; newProject?: string[]; n: number }>({ n: 0 });
+  // `n` remounts the page, so an Issue opens also when the page is already on screen.
+  const [issueAt, setIssueAt] = useState<{ project: number; url: string; n: number } | null>(null);
   const [shown, setShown] = useState<"wait" | "setup" | "blocked" | "app">("wait");
   const [help, setHelp] = useState(false);
 
@@ -77,6 +83,74 @@ export function App() {
     };
   }, []);
 
+  const show = (p: Page) => {
+    setOpen(null);
+    setPage(p);
+    setSettingsAt((s) => ({ ...s, newProject: undefined }));
+    setIssueAt((i) => i && { ...i, url: "" });
+  };
+
+  useCommands(() => {
+    const projects = recall<Inbox>("inbox")?.value.projects ?? [];
+    const go = (label: string, p: Page): Command[] => (page === p && !open ? [] : [{ group: "Go to", label, run: () => show(p) }]);
+    return [
+      ...go("Inbox", "inbox"),
+      ...go("Issues", "issues"),
+      ...Object.entries(CATEGORIES).map(
+        ([c, what]): Command => ({ group: "Go to", label: `Settings: ${c}`, detail: what, run: () => openSettings(c) }),
+      ),
+      ...go("How lgtm works", "how"),
+      { group: "Go to", label: "New Project", words: "create settings", find: true, run: () => openSettings("Repositories", []) },
+      // The Inbox and Issues pages offer their own.
+      ...(open || page === "settings" || page === "how" ? projects : []).map(
+        (p): Command => ({
+          id: String(p.id),
+          group: "Projects",
+          label: `Switch to ${p.name}`,
+          detail: "Inbox",
+          run: () => {
+            pickProject(p.id).catch(toastError);
+            show("inbox");
+          },
+        }),
+      ),
+      ...projects.flatMap((p) =>
+        p.groups
+          .flatMap((g) => g.prs)
+          .filter((pr) => pr.id !== open?.id)
+          .map(
+            (pr): Command => ({
+              id: pr.id,
+              group: "PRs",
+              label: `#${pr.number} ${pr.title}`,
+              detail: `${pr.repository.nameWithOwner} · ${p.name}`,
+              words: `open pr ${pr.author?.login ?? ""}`,
+              find: true,
+              run: () => setOpen(pr),
+            }),
+          ),
+      ),
+      ...projects.flatMap((p) =>
+        (recall<IssuesView>(`issues:${p.id}`)?.value.lanes ?? []).flatMap((l) =>
+          l.issues.map(
+            (i): Command => ({
+              id: i.url,
+              group: "Issues",
+              label: `#${i.number} ${i.title}`,
+              detail: `${i.repository.nameWithOwner} · ${l.title}`,
+              words: `open issue ${p.name}`,
+              find: true,
+              run: () => {
+                show("issues");
+                setIssueAt((at) => ({ project: p.id!, url: i.url, n: (at?.n ?? 0) + 1 }));
+              },
+            }),
+          ),
+        ),
+      ),
+    ];
+  });
+
   if (shown !== "app")
     return (
       <>
@@ -111,11 +185,7 @@ export function App() {
         className="navitem"
         aria-label={label}
         aria-current={page === p && !open ? "page" : undefined}
-        onClick={() => {
-          setOpen(null);
-          setPage(p);
-          setSettingsAt((s) => ({ ...s, newProject: undefined }));
-        }}
+        onClick={() => show(p)}
       >
         <Icon name={icon} />
       </button>
@@ -146,7 +216,7 @@ export function App() {
               ) : page === "inbox" ? (
                 <InboxPage onOpen={setOpen} />
               ) : page === "issues" ? (
-                <IssuesPage />
+                <IssuesPage key={issueAt?.n} start={issueAt ?? undefined} />
               ) : page === "how" ? (
                 <HowItWorks onDone={() => setPage("inbox")} />
               ) : (
@@ -166,6 +236,7 @@ export function App() {
             </main>
           </div>
         </div>
+        <CommandBar />
       </TopTools.Provider>
     </TopSlot.Provider>
   );

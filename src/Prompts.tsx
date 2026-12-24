@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Seg } from "./ui";
 import { Md } from "./Markdown";
+import { useCommands } from "./commands";
 
 type Name = "review" | "chat" | "triage_issue" | "triage_queue";
 // Prefilled into your own session through a link: no guard, under 5,000 characters.
@@ -44,8 +45,16 @@ const VARIABLES: Record<Name, [string, string][]> = {
   triage_queue: [["labels", "The labels of the Lanes in use, as `bug`, `enhancement`"]],
 };
 
+const PROMPTS: [Name, string][] = [
+  ["review", "Review"],
+  ["chat", "Chat"],
+  ["triage_issue", "Triage an Issue"],
+  ["triage_queue", "Triage new"],
+];
+
 export function PromptsSection() {
   const [name, setName] = useState<Name>("review");
+  useCommands(() => PROMPTS.filter(([n]) => n !== name).map(([n, label]) => ({ group: "This page", label: `Show the prompt: ${label}`, run: () => setName(n) })));
   return (
     <section aria-labelledby="prompts-title">
       <h2 id="prompts-title" className="sub">
@@ -55,12 +64,7 @@ export function PromptsSection() {
         label="Prompt"
         value={name}
         onChange={setName}
-        tabs={[
-          ["review", "Review", <PromptEditor name="review" />],
-          ["chat", "Chat", <PromptEditor name="chat" />],
-          ["triage_issue", "Triage an Issue", <PromptEditor name="triage_issue" />],
-          ["triage_queue", "Triage new", <PromptEditor name="triage_queue" />],
-        ]}
+        tabs={PROMPTS.map(([n, label]) => [n, label, <PromptEditor name={n} />])}
       />
     </section>
   );

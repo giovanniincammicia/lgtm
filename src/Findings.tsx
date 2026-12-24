@@ -5,9 +5,11 @@ import { CommentPreview, PostButton } from "./Post";
 import { CreateIssueButton, launched } from "./CreateIssue";
 import { AskContext, ChatPane } from "./Chat";
 import { FileTree } from "./FileTree";
+import { openUrl } from "./Linked";
 import { Icon, Item, More } from "./ui";
 import { GhMark } from "./VerdictChips";
 import { toast, toastError } from "./toast";
+import { useCommands, type Command } from "./commands";
 
 // A function, not a constant: Tour and Findings import each other, so SEVERITY isn't set at load.
 const severityOptions = () =>
@@ -97,6 +99,39 @@ export function FindingsPane({
   }, []);
 
   const act = (p: Promise<unknown>) => p.then(onChanged, toastError);
+  const reveal = (id: number) => {
+    setTab("findings");
+    const card = list.current?.querySelector(`[data-finding="${id}"]`);
+    for (let d = card?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+    // Once the tab is on screen.
+    setTimeout(() => card?.scrollIntoView({ block: "nearest" }));
+  };
+  useCommands(() => [
+    ...(tab === "chat"
+      ? [{ group: "This PR", label: "Show Findings", run: () => setTab("findings") } satisfies Command]
+      : [{ group: "This PR", label: "Show chat", run: () => setTab("chat") } satisfies Command]),
+    {
+      group: "This PR",
+      label: filtering ? "Hide the Findings filter" : "Filter Findings",
+      find: true,
+      run: () => {
+        setTab("findings");
+        setFiltering(!filtering);
+      },
+    },
+    ...(readOnly
+      ? []
+      : [
+          {
+            group: "This PR",
+            label: "Add finding",
+            run: () => {
+              setTab("findings");
+              setAdding(true);
+            },
+          } satisfies Command,
+        ]),
+  ]);
   const section = filter.section === "page" ? page : filter.section;
   const pool = review.findings.filter(
     (f) =>
@@ -109,7 +144,7 @@ export function FindingsPane({
   const fixed = pool.filter((f) => f.state === "open" && f.resolved);
   const ignored = pool.filter((f) => f.state === "ignored");
 
-  const detail = (f: Finding) => (readOnly ? <FindingCard f={f} noHead /> : <PaneCard prId={prId} f={f} act={act} />);
+  const detail = (f: Finding) => (readOnly ? <FindingCard f={f} noHead /> : <PaneCard prId={prId} f={f} act={act} reveal={reveal} />);
   const postedOn = (f: Finding) => f.posted && `Posted on ${f.posted.commit.slice(0, 7)}`;
   const card = (f: Finding) => (
     <details key={f.id} className="ffold" onToggle={closeRows}>
@@ -162,113 +197,138 @@ export function FindingsPane({
           Chat
         </button>
         <span className="grow" />
+        {/* Hidden, not unmounted, in the chat: the command bar reaches what is here from there too. */}
+        {!readOnly && (
+          <span hidden={tab === "chat"}>
+            <PostButton prId={prId} onReveal={() => setTab("findings")} onRerun={onRerun} onPosted={onChanged} />
+          </span>
+        )}
         {tab === "findings" && (
-          <>
-            {!readOnly && <PostButton prId={prId} onRerun={onRerun} onPosted={onChanged} />}
-            <button
-              className="icon-btn"
-              aria-pressed={filtering}
-              aria-label="Filter"
-              title="Filter"
-              onClick={() => setFiltering(!filtering)}
-            >
-              <Icon name="filter" />
-            </button>
-          </>
+          <button
+            className="icon-btn"
+            aria-pressed={filtering}
+            aria-label="Filter"
+            title="Filter"
+            onClick={() => setFiltering(!filtering)}
+          >
+            <Icon name="filter" />
+          </button>
         )}
       </div>
-      {tab === "chat" ? (
-        <ChatPane prId={prId} asked={asked} onReviewChanged={onChanged} />
-      ) : (
-        <div className="fscroll" ref={list}>
-          {filtering && (
-            <div className="filters">
-              <select aria-label="Kind" value={filter.kind} onChange={set("kind")}>
-                <option value="">kind: any</option>
-                <option value="problem">problem</option>
-                <option value="improvement">improvement</option>
-              </select>
-              <select aria-label="Severity" value={filter.severity} onChange={set("severity")}>
-                <option value="">severity: any</option>
-                {severityOptions()}
-              </select>
-              <select aria-label="Category" value={filter.category} onChange={set("category")}>
-                <option value="">category: any</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {words(c)}
-                  </option>
-                ))}
-              </select>
-              <select aria-label="Section" value={filter.section} onChange={set("section")}>
-                <option value="page">Section: this page</option>
-                <option value="all">Section: all</option>
-                {review.sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
-              <select aria-label="Finding state" value={filter.state} onChange={set("state")}>
-                <option value="any">state: any</option>
-                <option value="open">Open</option>
-                <option value="ignored">Ignored</option>
-              </select>
-              {filter !== NO_FILTER && (
-                <button className="linkbtn" onClick={() => setFilter(NO_FILTER)}>
-                  Clear
-                </button>
-              )}
-            </div>
-          )}
-          {filter.state !== "ignored" && live.map(card)}
-          {filter.state !== "ignored" && live.length === 0 && <p className="muted pad">No open Findings here.</p>}
-          {(showFixed || showIgnored) && (
-            <div className="disc-box">
-              {showFixed && (
-                <details className="disc">
-                  <summary>
-                    Fixed <span className="n">{fixed.length}</span>
-                  </summary>
-                  {fixed.map(row)}
-                </details>
-              )}
-              {showIgnored && (
-                <details className="disc" open={filter.state === "ignored"}>
-                  <summary>
-                    Ignored <span className="n">{ignored.length}</span>
-                  </summary>
-                  {ignored.map(row)}
-                </details>
-              )}
-            </div>
-          )}
-          {readOnly ? null : adding ? (
-            <ManualForm
-              prId={prId}
-              review={review}
-              section={section}
-              onDone={() => {
-                setAdding(false);
-                onChanged();
-              }}
-              onCancel={() => setAdding(false)}
-            />
-          ) : (
-            <button className="add-finding" onClick={() => setAdding(true)}>
-              + Add finding
-            </button>
-          )}
-        </div>
-      )}
+      {tab === "chat" && <ChatPane prId={prId} asked={asked} onReviewChanged={onChanged} />}
+      <div className="fscroll" ref={list} hidden={tab === "chat"}>
+        {filtering && (
+          <div className="filters">
+            <select aria-label="Kind" value={filter.kind} onChange={set("kind")}>
+              <option value="">kind: any</option>
+              <option value="problem">problem</option>
+              <option value="improvement">improvement</option>
+            </select>
+            <select aria-label="Severity" value={filter.severity} onChange={set("severity")}>
+              <option value="">severity: any</option>
+              {severityOptions()}
+            </select>
+            <select aria-label="Category" value={filter.category} onChange={set("category")}>
+              <option value="">category: any</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {words(c)}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Section" value={filter.section} onChange={set("section")}>
+              <option value="page">Section: this page</option>
+              <option value="all">Section: all</option>
+              {review.sections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Finding state" value={filter.state} onChange={set("state")}>
+              <option value="any">state: any</option>
+              <option value="open">Open</option>
+              <option value="ignored">Ignored</option>
+            </select>
+            {filter !== NO_FILTER && (
+              <button className="linkbtn" onClick={() => setFilter(NO_FILTER)}>
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+        {filter.state !== "ignored" && live.map(card)}
+        {filter.state !== "ignored" && live.length === 0 && <p className="muted pad">No open Findings here.</p>}
+        {(showFixed || showIgnored) && (
+          <div className="disc-box">
+            {showFixed && (
+              <details className="disc">
+                <summary>
+                  Fixed <span className="n">{fixed.length}</span>
+                </summary>
+                {fixed.map(row)}
+              </details>
+            )}
+            {showIgnored && (
+              <details className="disc" open={filter.state === "ignored"}>
+                <summary>
+                  Ignored <span className="n">{ignored.length}</span>
+                </summary>
+                {ignored.map(row)}
+              </details>
+            )}
+          </div>
+        )}
+        {readOnly ? null : adding ? (
+          <ManualForm
+            prId={prId}
+            review={review}
+            section={section}
+            onDone={() => {
+              setAdding(false);
+              onChanged();
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        ) : (
+          <button className="add-finding" onClick={() => setAdding(true)}>
+            + Add finding
+          </button>
+        )}
+      </div>
     </aside>
   );
 }
 
-function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise<unknown>) => void }) {
+function PaneCard({ prId, f, act, reveal }: { prId: string; f: Finding; act: (p: Promise<unknown>) => void; reveal: (id: number) => void }) {
   const [editing, setEditing] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const { ask } = useContext(AskContext);
+  const ignore = () => act(invoke(f.state === "ignored" ? "reopen_finding" : "ignore_finding", { finding: f.id }));
+  const command = (verb: string, run: () => void): Command => ({
+    id: `${verb} ${f.id}`,
+    group: "Finding actions",
+    label: `${verb} · ${f.title}`,
+    verb,
+    run,
+  });
+  /** Its dialog or form opens inside the card, so the card must show. */
+  const inCard = (verb: string, run: () => void) =>
+    command(verb, () => {
+      reveal(f.id);
+      run();
+    });
+  useCommands(() =>
+    editing
+      ? []
+      : [
+          ...(ask ? [command("Ask", () => ask("finding", String(f.id), true))] : []),
+          command(f.state === "ignored" ? "Reopen" : "Ignore", ignore),
+          ...(f.posted ? [command("Open on GitHub", () => openUrl(f.posted!.url))] : [inCard("Post as comment…", () => setCommenting(true))]),
+          ...(f.issue ? [command(`Open Issue #${f.issue.number}`, () => openUrl(f.issue!.url))] : []),
+          inCard("Edit", () => setEditing(true)),
+        ],
+  );
   if (editing)
     return (
       <EditForm
@@ -282,7 +342,6 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
         onCancel={() => setEditing(false)}
       />
     );
-  const ignore = () => act(invoke(f.state === "ignored" ? "reopen_finding" : "ignore_finding", { finding: f.id }));
   return (
     <FindingCard f={f} noHead>
       <div className="factions">
@@ -291,6 +350,7 @@ function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise
         {!f.issue && (
           <CreateIssueButton
             finding={f.id}
+            command={inCard}
             onCreated={({ issue, triage: t }) => {
               if (t && "Ok" in t) launched(`Triage on #${issue.number}`, t.Ok).then(toast, toastError);
               else if (t) toastError(`Triage did not open: ${t.Err}`);
@@ -348,12 +408,14 @@ function TextFields({ v, set }: { v: Edit; set: (v: Edit) => void }) {
 function EditForm({ f, onSave, onCancel }: { f: Finding; onSave: (e: Edit) => Promise<unknown>; onCancel: () => void }) {
   const [v, setV] = useState<Edit>({ kind: f.kind, severity: f.severity, title: f.title, why: f.why });
   const [error, setError] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current?.querySelector("input")?.focus(), []);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     onSave(v).catch((e) => setError(String(e)));
   };
   return (
-    <form className="fcard fform" onSubmit={submit} aria-label="Edit finding">
+    <form ref={form} className="fcard fform" onSubmit={submit} aria-label="Edit finding">
       <TextFields v={v} set={setV} />
       {error && <p role="alert">{error}</p>}
       <div className="factions">

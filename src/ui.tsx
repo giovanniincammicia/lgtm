@@ -6,6 +6,7 @@ import { Select as BaseSelect } from "@base-ui/react/select";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
 import { Tooltip } from "@base-ui/react/tooltip";
+import { useCommands } from "./commands";
 
 // Base UI links no description, so the text also sits in a hidden span the trigger points at.
 export function Tip({
@@ -441,6 +442,7 @@ export function KeysHelp({ keys, hotkey }: { keys: [string, string][]; hotkey?: 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [hotkey, open]);
+  useCommands(() => [{ group: "Go to", label: "Keyboard shortcuts", keys: hotkey ? "?" : undefined, run: () => setOpen(true) }]);
   return (
     <>
       <button

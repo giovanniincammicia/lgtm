@@ -1037,8 +1037,15 @@ kbd {
   overflow: hidden;
 }
 
-.palette.jump {
-  width: min(64rem, calc(100vw - 2rem));
+dialog.cmdbar {
+  width: min(48rem, calc(100vw - 2rem));
+  margin: 12vh auto auto;
+  padding: 0;
+  color: var(--fg);
+}
+
+dialog.cmdbar::backdrop {
+  background: var(--scrim);
 }
 
 .palette input {
@@ -1053,28 +1060,53 @@ kbd {
   outline: none;
 }
 
-.palette ul {
-  margin: 0;
+.cmdbar [role="listbox"] {
   max-height: 60vh;
-  overflow: auto;
+  overflow-y: auto;
+  padding: var(--s1);
 }
 
-.palette li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.5rem minmax(0, 16rem) minmax(0, 10rem);
+.cmd-group,
+.cmd-none {
+  margin: 0;
+  padding: var(--s2) var(--s3) var(--s1);
+  color: var(--muted);
+  font-size: var(--t-s);
+  font-weight: 600;
+}
+
+.cmd {
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 1rem;
-  padding: 0.4rem 1rem;
-  border: 0;
+  gap: 0 var(--s4);
+  padding: 6px var(--s3);
+  border-radius: var(--r1);
   cursor: pointer;
 }
 
-.palette li.none {
-  display: block;
+.cmd[aria-selected="true"] {
+  background: var(--raise);
 }
 
-.palette li[aria-selected="true"] {
-  background: var(--raise);
+.cmd[aria-disabled] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.cmd > .ell:first-child {
+  flex: 1 1 0;
+}
+
+.cmd > .muted {
+  max-width: 45%;
+  font-size: var(--t-s);
+}
+
+/* The reason is the point: written out, on its own line. */
+.cmd > .cmd-off {
+  flex-basis: 100%;
+  max-width: none;
 }
 
 .ws-head .titleline {

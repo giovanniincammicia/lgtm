@@ -3,6 +3,7 @@ import { Popover } from "@base-ui/react/popover";
 import { invoke } from "@tauri-apps/api/core";
 import type { OpenPr } from "./Workspace";
 import { Tip } from "./ui";
+import { useCommands, type Command } from "./commands";
 
 type StackLink = { number: number; url: string; pr: OpenPr | null };
 type StackLine = { parent: StackLink | null; children: StackLink[] };
@@ -46,6 +47,18 @@ export function StackNav({ prId, onOpen }: { prId: string; onOpen: (pr: OpenPr) 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useCommands(() => {
+    const to = (what: string, l: StackLink, keys?: string): Command => ({
+      id: l.url,
+      group: "This PR",
+      label: `Go to stack ${what} #${l.number}`,
+      detail: l.pr ? l.pr.title : "Not in your Inbox: opens on GitHub",
+      keys,
+      run: () => go(l),
+    });
+    return [...(line?.parent ? [to("parent", line.parent, "⇧K")] : []), ...(line?.children ?? []).map((l, i) => to("child", l, i ? undefined : "⇧J"))];
+  });
 
   if (!line || (!line.parent && line.children.length === 0)) return null;
   const item = (l: StackLink) => (
@@ -114,6 +127,7 @@ export function IssuePeek({
   issue,
   chip,
   card,
+  startOpen = false,
   refText,
   load,
   children,
@@ -121,6 +135,7 @@ export function IssuePeek({
   issue: Omit<Issue, "state"> & { state?: string };
   chip: string;
   card?: boolean;
+  startOpen?: boolean;
   refText: string;
   load: () => Promise<Peek>;
   children?: ReactNode;
@@ -128,22 +143,32 @@ export function IssuePeek({
   const [peek, setPeek] = useState<Peek | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
-  const onOpenChange = (open: boolean) => {
+  const [open, setOpen] = useState(startOpen);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
     if (!open || peek !== undefined) return;
     setPeek(null);
     load().then(setPeek, (e) => setError(String(e)));
-  };
+  }, [open]);
+  useEffect(() => {
+    if (startOpen) trigger.current?.scrollIntoView({ block: "center", inline: "nearest" });
+  }, []);
+  // An Issue on a card is already in the bar, among every Project's Issues.
+  useCommands(() =>
+    card ? [] : [{ id: issue.url, group: "This PR", label: `Linked Issue ${refText}`, detail: issue.title, run: () => setOpen(true) }],
+  );
 
   return (
-    <Popover.Root onOpenChange={onOpenChange}>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       {card ? (
         <Tip text={chip}>
-          <Popover.Trigger className="pr-title linkbtn" aria-label={chip}>
+          <Popover.Trigger ref={trigger} className="pr-title linkbtn" aria-label={chip}>
             <span>{chip}</span>
           </Popover.Trigger>
         </Tip>
       ) : (
-        <Popover.Trigger className="issue-chip">{chip}</Popover.Trigger>
+        <Popover.Trigger ref={trigger} className="issue-chip">{chip}</Popover.Trigger>
       )}
       <Popover.Portal>
         <Popover.Positioner className="menu-pos" align="start" sideOffset={4}>
