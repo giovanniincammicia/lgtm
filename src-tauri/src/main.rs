@@ -280,6 +280,12 @@ fn run_prompt(app: State<'_, Arc<App>>, run: i64) -> Result<Option<String>, Stri
 }
 
 #[tauri::command]
+fn save_run_log(handle: tauri::AppHandle, repo: String, pr: u64, run: i64, text: String) -> Result<PathBuf, String> {
+    let dir = handle.path().download_dir().map_err(|e| format!("Couldn't find your Downloads folder: {e}"))?;
+    lgtm_core::save_run_log(&dir, &repo, pr, run, &text)
+}
+
+#[tauri::command]
 fn review_state(app: State<'_, Arc<App>>, id: String) -> Result<Option<RowReview>, String> {
     app.review_state(&id)
 }
@@ -796,6 +802,7 @@ fn main() {
             run,
             run_progress,
             run_prompt,
+            save_run_log,
             review_state,
             cancel_run,
             stop_run,
