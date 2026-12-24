@@ -1057,11 +1057,6 @@ kbd {
   background: var(--amber);
 }
 
-.log-note {
-  font-size: var(--t-s);
-  overflow-wrap: anywhere;
-}
-
 .prompt-view {
   max-height: 24rem;
   overflow: auto;
@@ -2314,6 +2309,105 @@ dialog.post .verdict { display: flex; gap: 1rem; flex-wrap: wrap; border: none; 
 .menu-sep {
   margin: var(--s1) 0;
   border-top: 1px solid var(--line);
+}
+
+/* Bottom left, above the pager: the chat input, Re-run and Approve are on the right. */
+.toasts {
+  position: fixed;
+  z-index: 45;
+  bottom: 72px;
+  left: calc(var(--s7) + var(--s4));
+  display: grid;
+  gap: var(--s2);
+  width: 360px;
+  outline: 0;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
+  box-shadow: var(--shadow);
+  font-size: var(--t-s);
+  transition: opacity var(--fade);
+}
+
+.toast[data-type="error"] {
+  border-color: var(--red);
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+  opacity: 0;
+}
+
+.toast[data-limited] {
+  display: none;
+}
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+  max-height: 10rem;
+  overflow-y: auto;
+  padding: var(--s1) 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.toast-body p {
+  margin: 0;
+}
+
+.toast-body p:first-child {
+  font-weight: 500;
+}
+
+.toast .icon-btn {
+  display: flex;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.toast .icon-btn:hover {
+  background: var(--hover);
+}
+
+/* The pager's buttons wrap here, so the toasts keep to the width of the Sections rail. */
+@media (min-width: 48.01rem) and (max-width: 75rem) {
+  body:has(.tour) .toasts {
+    left: calc(var(--s7) + var(--s2));
+    width: 224px;
+  }
+
+  body:has(.tour) .toast {
+    flex-wrap: wrap;
+  }
+
+  body:has(.tour) .toast-body {
+    flex-basis: 140px;
+  }
+
+  body:has(.tour) .toast > button:not(.icon-btn) {
+    order: 1;
+  }
+}
+
+/* The panes stack: the pager and then the chat input are at the bottom, so the toasts go under the header. */
+@media (max-width: 48rem) {
+  body:has(.tour) .toasts {
+    top: 144px;
+    bottom: auto;
+    left: calc(var(--s7) + var(--s4));
+    width: 360px;
+  }
 }
 
 .backdrop {

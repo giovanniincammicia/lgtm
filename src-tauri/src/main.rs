@@ -8,7 +8,9 @@ use lgtm_core::{
     PendingRepo, PickerRepo, PostDraft, PrDiff, Progress, Project, Prompt, Repo, Review, RowReview, Run, Tour,
 };
 use tauri::{Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
 
+mod notify;
 mod update;
 
 #[tauri::command]
@@ -686,6 +688,14 @@ fn leave_pr(app: State<'_, Arc<App>>, id: String) {
     app.leave_pr(&id)
 }
 
+fn focus_window(handle: &tauri::AppHandle) {
+    if let Some(window) = handle.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 fn main() {
     // A Run's agent starts this binary as its MCP server: relay stdio to the app's socket,
     // before any window or single-instance check.
@@ -710,15 +720,11 @@ fn main() {
     tauri::Builder::default()
         // Must be the first plugin: a second launch focuses the running window and exits
         // before it touches the database.
-        .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| {
-            if let Some(window) = handle.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| focus_window(handle)))
         // Used only through the app's own update commands; the page gets no updater permission.
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Used only from Rust; the page gets no notification permission.
+        .plugin(tauri_plugin_notification::init())
         .setup(|handle| {
             let (path, path_source, login_shell_failure) = lgtm_core::app_path();
             let app = App::new(AppConfig {
@@ -742,7 +748,14 @@ fn main() {
             handle.manage(app.clone());
             let events = handle.handle().clone();
             let chats = app.clone();
-            std::thread::spawn(move || app.work_queue(&|| drop(events.emit("runs-changed", ()))));
+            let (ended, ends) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                app.work_queue(&|| drop(events.emit("runs-changed", ())), &|end| drop(ended.send(end)))
+            });
+            let shell = handle.handle().clone();
+            handle.notification().on_action(move |_| focus_window(&shell))?;
+            let shell = handle.handle().clone();
+            std::thread::spawn(move || notify::watch(&shell, &ends));
             std::thread::spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
                 chats.end_idle_chats();

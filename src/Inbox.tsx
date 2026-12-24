@@ -42,6 +42,7 @@ export const INBOX_KEYS: [string, string][] = [
   ["/", "Filter"],
   ["[  ]", "Previous / next Project"],
   ["Ctrl/⌘  K", "Find a PR"],
+  ["F6", "Go to the messages in the corner"],
   ["Esc", "Close"],
 ];
 

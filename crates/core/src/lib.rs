@@ -24,7 +24,7 @@ mod store;
 mod triage;
 
 pub use agent::{Agent, AgentSpec, Event, Model, RateLimit, Recipe, Tokens, Usage, Window};
-pub use app::{App, AppConfig, AutoReviewCost, CloneProposal, Clock, CreatedIssue, Launch, ModelChoice, PendingRepo, PickerRepo, Project, Repo};
+pub use app::{App, AppConfig, AutoReviewCost, CloneProposal, Clock, CreatedIssue, EndedAs, Launch, ModelChoice, PendingRepo, PickerRepo, Project, Repo, ReviewEnd};
 pub use chat::{Message, Proposal, Thread};
 pub use diff::{Change, DiffFile, Noise, PrDiff, Stripped};
 pub use doctor::{Check, LoginKind};

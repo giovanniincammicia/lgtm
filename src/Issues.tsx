@@ -5,7 +5,9 @@ import { IssuePeek, openUrl, type Issue, type Peek } from "./Linked";
 import { typing } from "./Inbox";
 import { ago } from "./verdict";
 import { laneShown, step } from "./board";
-import { launched, type Launch } from "./CreateIssue";
+import { openTriage } from "./CreateIssue";
+import { copyText } from "./Post";
+import { toast, toastError } from "./toast";
 import { Icon, Item, More, ProjectSwitch, Resizer, Sep, TopRefresh } from "./ui";
 import { due, FRESH, recall, remember } from "./cache";
 import { Hint } from "./Hints";
@@ -196,22 +198,8 @@ function RepoAction({ r }: { r: TriageRepo }) {
   return <TriageButton repo={r.name} />;
 }
 
-function openTriage(repo: string, issue: number | undefined, note: (s: string) => void) {
-  note("Opening…");
-  invoke<Launch>("triage", { repo, issue }).then(
-    (l) => launched(l).then((s) => note(`Triage ${s}`)),
-    (e) => note(String(e)),
-  );
-}
-
-function copyTriage(repo: string, issue: number | undefined, note: (s: string) => void) {
-  invoke<string>("triage_command", { repo, issue })
-    .then((c) => navigator.clipboard.writeText(c))
-    .then(
-      () => note("Command copied."),
-      (e) => note(String(e)),
-    );
-}
+const copyTriage = (repo: string, issue?: number) =>
+  invoke<string>("triage_command", { repo, issue }).then(copyText).then(() => toast("Command copied"), toastError);
 
 function IssueCard({
   issue,
@@ -233,7 +221,6 @@ function IssueCard({
   const card = useRef<HTMLLIElement>(null);
   const [hover, setHover] = useState(false);
   const [within, setWithin] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const repo = issue.repository.nameWithOwner;
   const labels = issue.labels.nodes;
   return (
@@ -251,17 +238,12 @@ function IssueCard({
       <IssuePeek issue={{ ...issue, state: "OPEN" }} chip={issue.title} refText={refText} load={load} />
       <span className="muted small card-meta">{refText}</span>
       <span className="card-foot">
-        {note && (
-          <span className="muted small" role="status">
-            {note}
-          </span>
-        )}
         <span className="grow" />
         <More label={`Actions for ${refText}`}>
           {triage && (
             <>
-              <Item onClick={() => openTriage(repo, issue.number, setNote)}>Triage</Item>
-              <Item onClick={() => copyTriage(repo, issue.number, setNote)}>Copy triage command</Item>
+              <Item onClick={() => openTriage(repo, issue.number)}>Triage</Item>
+              <Item onClick={() => copyTriage(repo, issue.number)}>Copy triage command</Item>
               <Sep />
             </>
           )}
@@ -292,16 +274,12 @@ function IssueCard({
 }
 
 function TriageButton({ repo }: { repo: string }) {
-  const [note, setNote] = useState<string | null>(null);
-  const open = () => openTriage(repo, undefined, setNote);
-  const copy = () => copyTriage(repo, undefined, setNote);
   return (
     <span className="row">
-      <button onClick={open} title="Triage new" aria-label="Triage new">
+      <button onClick={() => openTriage(repo)} title="Triage new" aria-label="Triage new">
         <Icon name="plus" />
       </button>
-      <button onClick={copy}>Copy command</button>
-      {note && <span className="muted" role="status">{note}</span>}
+      <button onClick={() => copyTriage(repo)}>Copy command</button>
     </span>
   );
 }

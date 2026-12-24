@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openSettings } from "./RepoSetup";
+import { toast, toastError } from "./toast";
 
 type HintName = "inbox" | "issues" | "review" | "chat";
 
@@ -88,14 +89,13 @@ const PLACES: [string, ReactNode][] = [
 ];
 
 export function HowItWorks({ onDone, doneLabel = "Go to the Inbox" }: { onDone: () => void; doneLabel?: string }) {
-  const [reset, setReset] = useState<string | null>(null);
   const showAgain = () =>
     invoke("reset_hints").then(
       () => {
         dismissed = null;
-        setReset("Hints will show again.");
+        toast("Hints will show again");
       },
-      (e) => setReset(String(e)),
+      toastError,
     );
   return (
     <div className="setup how">
@@ -110,11 +110,6 @@ export function HowItWorks({ onDone, doneLabel = "Go to the Inbox" }: { onDone: 
         ))}
       </dl>
       <footer className="row end">
-        {reset && (
-          <span className="muted small grow" role="status">
-            {reset}
-          </span>
-        )}
         <button className="ghost" onClick={showAgain}>
           Show hints again
         </button>

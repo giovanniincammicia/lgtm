@@ -9,7 +9,7 @@ import { Icon, Resizer } from "./ui";
 import { FileTree } from "./FileTree";
 import { rows } from "./tree";
 import { ImpactChip, ImpactTip } from "./VerdictChips";
-import { launched, type Launch } from "./CreateIssue";
+import { openTriage } from "./CreateIssue";
 import { IMPACT, failedNotice, isOpen, plural, railCount, verdict, type Impact } from "./verdict";
 
 export type ChangeNote = {
@@ -172,16 +172,8 @@ export function FindingCard({
 /** The Lane is re-read on window focus: triage runs outside the app. */
 function IssueBadge({ finding, issue }: { finding: number; issue: { number: number; url: string } }) {
   const [lane, setLane] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const triage = () => {
-    // The Issue's URL is https://github.com/<owner>/<repo>/issues/<n>.
-    const repo = new URL(issue.url).pathname.split("/").slice(1, 3).join("/");
-    setNote("Opening…");
-    invoke<Launch>("triage", { repo, issue: issue.number }).then(
-      (l) => launched(l).then((s) => setNote(`Triage ${s}`)),
-      (e) => setNote(String(e)),
-    );
-  };
+  // The Issue's URL is https://github.com/<owner>/<repo>/issues/<n>.
+  const triage = () => openTriage(new URL(issue.url).pathname.split("/").slice(1, 3).join("/"), issue.number);
   useEffect(() => {
     const load = () => invoke<string>("issue_lane", { finding }).then(setLane, () => {});
     load();
@@ -198,11 +190,6 @@ function IssueBadge({ finding, issue }: { finding: number; issue: { number: numb
         <button className="tag linkbtn" title={`Open a session to triage #${issue.number}`} onClick={triage}>
           Triage
         </button>
-      )}
-      {note && (
-        <span className="muted" role="status">
-          {note}
-        </span>
       )}
     </>
   );
@@ -273,6 +260,7 @@ export const REVIEW_KEYS: [string, string][] = [
   ["←", "Previous Section or file"],
   ["j  k", "Next / previous Finding"],
   ["⇧J  ⇧K", "Stack child / parent"],
+  ["F6", "Go to the messages in the corner"],
   ["?", "This help"],
   ["Esc", "Close help"],
 ];

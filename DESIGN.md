@@ -273,6 +273,9 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 - **Tooltip** (`Tip` in `src/ui.tsx`): Desk White (Raised Grey in dark) with a Strong Hairline border, Ink text, Float shadow, 13px; 6px radius for a short name, 10px for the Impact one, which shows a Low / Medium / High scale with only the current level coloured and the reason in a Pane Grey "Why" box. Opens at once on hover and on keyboard focus. Use it instead of a native `title` where the words matter.
 - **Segmented tabs:** Raised Grey track with 3px inset; active segment is Desk White with Segment lift and Ink text, others Slate.
 
+### Toast
+The passing result of an action, or a Review that ended (`toast` in `src/toast.tsx`). Desk White with a Strong Hairline, 10px corners and Float shadow, 13px: a weight-500 title, an optional Slate line, one optional button and a close button. An error, or a Review that ended incomplete or failed, has a Signal Red border. Bottom left, above the pager and away from the chat input and the review header's buttons; in a PR it narrows to the Sections rail, and moves under the header where the panes stack. A success leaves after 5 seconds, an error after at least 12; hover or keyboard focus holds them, and `F6` moves focus there. At most three show. Lasting states, form errors and anything in an open dialog stay where they are, never in a toast.
+
 ### Disclosures
 Content that starts closed (Fixed and Ignored Findings, Hidden files) sits in a Desk White box with a hairline and 10px corners (`.disc-box`). Each header (`.disc`) is 36px: a chevron, a 13px semibold label and, when it holds a list, a count pill on the right. Neighbouring disclosures share one box, split by a hairline. Findings inside are flat one-line rows, not cards: a Pass Green check marks a Fixed one, which drops its severity; an Ignored one keeps its severity as muted text.
 

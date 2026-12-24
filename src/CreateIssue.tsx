@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { copyText } from "./Post";
+import { toastWhile } from "./toast";
 
 type IssueDraft = { id: number; finding: number; account: string; repo: string; title: string; body: string };
 
@@ -8,15 +10,19 @@ export type CreatedIssue = { issue: IssueBadge; triage: { Ok: Launch } | { Err: 
 
 export type Launch = { via: "desktop" | "terminal" | "orca" | "copy"; command: string };
 
-export function launched(l: Launch): Promise<string> {
-  if (l.via === "desktop") return Promise.resolve("opened in the desktop app.");
-  if (l.via === "orca") return Promise.resolve("opened in Orca.");
-  if (l.via === "terminal") return Promise.resolve("opened in a terminal.");
-  return navigator.clipboard.writeText(l.command).then(
-    () => "couldn't open here. Command copied: paste it in a terminal.",
-    () => `couldn't open here. Run: ${l.command}`,
+/** Rejects when nothing opened, so the command left to run stays on screen as long as an error. */
+export async function launched(what: string, l: Launch): Promise<string> {
+  if (l.via === "desktop") return `${what} opened in the desktop app.`;
+  if (l.via === "orca") return `${what} opened in Orca.`;
+  if (l.via === "terminal") return `${what} opened in a terminal.`;
+  throw await copyText(l.command).then(
+    () => `${what} couldn't open here. Command copied: paste it in a terminal.`,
+    () => `${what} couldn't open here. Run: ${l.command}`,
   );
 }
+
+export const openTriage = (repo: string, issue?: number) =>
+  toastWhile("Opening triage…", invoke<Launch>("triage", { repo, issue }).then((l) => launched("Triage", l)));
 
 /** Every edit is saved locally as made; Create sends only the stored draft, by its id. */
 export function CreateIssueButton({ finding, onCreated }: { finding: number; onCreated: (created: CreatedIssue) => void }) {
