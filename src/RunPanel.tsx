@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { runLogText, runWhen, type Progress, type RunUsage } from "./runLog";
 import type { Review } from "./Tour";
-import { Icon, Item, MenuGroup, More, Radios, Sep, Sub } from "./ui";
+import { Icon, Item, MenuGroup, More, Radios, Select, Sep, Sub } from "./ui";
 
 export type Model = {
   value: string;
@@ -48,20 +48,7 @@ export function ModelPicker({
   if (error) return <span className="muted" title={error}>Models unavailable</span>;
   if (!options || !value) return null;
   return (
-    <select
-      aria-label={label}
-      value={key(value)}
-      onChange={(e) => {
-        const o = options.find((o) => o.value === e.target.value);
-        if (o) onChange(o.choice);
-      }}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    <Select label={label} value={key(value)} options={options} onPick={(v) => onChange(options.find((o) => o.value === v)!.choice)} />
   );
 }
 

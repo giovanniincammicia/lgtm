@@ -5,7 +5,7 @@ import { ModelPicker, type ModelChoice } from "./RunPanel";
 import { Doctor } from "./Doctor";
 import { PromptsSection } from "./Prompts";
 import { RepoSetupNotice } from "./RepoSetup";
-import { Choice, Field, Icon, Modal, Resizer, Seg, Toggle } from "./ui";
+import { Choice, Field, Icon, Modal, Resizer, Seg, Select, Toggle } from "./ui";
 import { copyText } from "./Post";
 import { toast } from "./toast";
 
@@ -403,14 +403,19 @@ function TriageSetting() {
     <Field
       label="Open triage in"
       htmlFor="triage-target"
-      hint="The terminal is also the fallback when the desktop app or Orca can't be reached. Orca needs the linked clone to be one of its workspaces."
+      hint="If the app can't be reached, triage opens in the terminal."
       note={<Note note={note} />}
     >
-      <select id="triage-target" value={target} onChange={(e) => change(e.target.value)}>
-        <option value="desktop">Claude desktop app</option>
-        <option value="orca">Orca</option>
-        <option value="terminal">Terminal</option>
-      </select>
+      <Select
+        id="triage-target"
+        value={target}
+        onPick={change}
+        options={[
+          { value: "desktop", label: "Claude desktop app", icon: "desktop", about: "New session in the app, in the repo's linked clone." },
+          { value: "orca", label: "Orca", icon: "panes", about: "The linked clone must be one of its workspaces." },
+          { value: "terminal", label: "Terminal", icon: "terminal", about: "New session in a terminal window, in the linked clone." },
+        ]}
+      />
     </Field>
   );
 }
@@ -434,26 +439,22 @@ function UpdatesSetting() {
 }
 
 function AfterCreateSetting() {
-  const [then, setThen] = useState("nothing");
+  const [on, setOn] = useState<boolean | null>(null);
   const [note, setNote] = useState<NoteState>(null);
   useEffect(() => {
-    invoke<string>("after_create_issue").then(setThen, (e) => setNote(failed(e)));
+    invoke<string>("after_create_issue").then((then) => setOn(then === "triage"), (e) => setNote(failed(e)));
   }, []);
-  const change = (t: string) => {
-    setThen(t);
-    invoke("set_after_create_issue", { then: t }).then(() => setNote(saved), (e) => setNote(failed(e)));
+  const change = (next: boolean) => {
+    setOn(next);
+    invoke("set_after_create_issue", { then: next ? "triage" : "nothing" }).then(() => setNote(saved), (e) => setNote(failed(e)));
   };
   return (
     <Field
-      label="After creating an Issue"
-      htmlFor="after-create-issue"
-      hint="From a Finding. With Do nothing, the Issue badge offers Triage while the Issue is untriaged."
+      label="Open triage after creating an Issue"
+      hint="From a Finding. When off, the Issue badge offers Triage while the Issue is untriaged."
       note={<Note note={note} />}
     >
-      <select id="after-create-issue" value={then} onChange={(e) => change(e.target.value)}>
-        <option value="nothing">Do nothing</option>
-        <option value="triage">Open triage on it</option>
-      </select>
+      {on !== null && <Toggle label={on ? "On" : "Off"} name="Open triage after creating an Issue" on={on} onChange={change} />}
     </Field>
   );
 }
@@ -887,13 +888,17 @@ function NewProjectDialog(props: {
         <label htmlFor="new-project-account" className="field-label">
           gh account
         </label>
-        <select id="new-project-account" value={account} onChange={(e) => setAccount(e.target.value)}>
-          {accounts.map((a) => (
-            <option key={a.login} value={a.login}>
-              {a.login}
-            </option>
-          ))}
-        </select>
+        <Select
+          id="new-project-account"
+          value={account}
+          onPick={setAccount}
+          options={accounts.map((a) => ({
+            value: a.login,
+            label: a.login,
+            icon: a.ok ? "person" : "alert",
+            about: !a.ok ? "gh couldn't confirm this login. Try later, or run gh auth login." : a.active ? "The active account in gh." : undefined,
+          }))}
+        />
         {ungrouped.length > 0 && (
           <div role="group" aria-labelledby="new-project-repos">
             <span id="new-project-repos" className="field-label">
