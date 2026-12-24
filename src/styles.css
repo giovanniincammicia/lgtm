@@ -364,6 +364,7 @@ nav {
   font-size: var(--t-xs);
 }
 
+.ws-head .icon-btn,
 .chead .icon-btn,
 .fpane .tabs .icon-btn {
   display: flex;
@@ -1029,6 +1030,7 @@ kbd {
 
 .run-meta {
   font-size: var(--t-s);
+  overflow-wrap: anywhere;
 }
 
 .run-log {
@@ -3290,7 +3292,6 @@ li.warn span {
   font-weight: 600;
 }
 
-.run-panel > .run-details,
 .stripped > ul,
 .run-details > .disc > :not(summary) {
   margin: 0;
