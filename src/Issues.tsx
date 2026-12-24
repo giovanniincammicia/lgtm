@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Popover } from "@base-ui/react/popover";
 import { IssuePeek, openUrl, type Issue, type Peek } from "./Linked";
 import { typing } from "./Inbox";
-import { ago } from "./verdict";
 import { laneShown, step } from "./board";
 import { openTriage } from "./CreateIssue";
 import { copyText } from "./Post";
@@ -23,8 +21,6 @@ export function IssuesPage() {
   const [view, setView] = useState<IssuesView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now());
-  const [focused, setFocused] = useState<string | null>(null);
   const [repo, setRepo] = useState<string | null>(null);
   const inFlight = useRef<number | null>(null);
 
@@ -52,7 +48,6 @@ export function IssuesPage() {
             setView(v);
             remember(`issues:${project}`, v);
             setError(null);
-            setNow(Date.now());
           },
           (e) => mine() && setError(String(e)),
         )
@@ -84,32 +79,27 @@ export function IssuesPage() {
   const countFor = (name: string) => allLanes.reduce((n, l) => n + l.issues.filter((i) => same(i.repository.nameWithOwner, name)).length, 0);
   const picked = repo === null ? undefined : view?.repos.find((r) => r.name === repo);
   const ids = lanes.map((l) => l.issues.map((i) => i.url));
-  const keys = useRef({ ids, focused, load });
-  keys.current = { ids, focused, load };
-
-  useEffect(() => {
-    if (focused) document.querySelector(`[data-issue="${CSS.escape(focused)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [focused]);
+  const keys = useRef({ ids, load });
+  keys.current = { ids, load };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el?.closest('[role="menu"], [role="dialog"]')) return;
-      if (e.key === "Enter" && el?.closest("button")) return;
       const k = keys.current;
-      const card = k.focused ? document.querySelector(`[data-issue="${CSS.escape(k.focused)}"]`) : null;
+      const at = el?.closest<HTMLElement>("[data-issue]")?.dataset.issue ?? null;
       const move = (key: "j" | "k" | "h" | "l") => {
-        const next = step(k.ids, k.ids.some((l) => l.includes(k.focused!)) ? k.focused : null, key);
-        if (next) setFocused(next);
+        const next = step(k.ids, at, key);
+        // focusVisible: without it WebKit draws no ring when the last focus came from a click.
+        if (next) document.querySelector<HTMLElement>(`[data-issue="${CSS.escape(next)}"] .issue-chip`)?.focus({ focusVisible: true } as FocusOptions);
       };
       const actions: Record<string, () => void> = {
         j: () => move("j"),
         k: () => move("k"),
         h: () => move("h"),
         l: () => move("l"),
-        Enter: () => card?.querySelector<HTMLButtonElement>(".issue-chip")?.click(),
-        o: () => k.focused && openUrl(k.focused),
+        o: () => at && openUrl(at),
         r: () => k.load(),
       };
       const action = actions[e.key];
@@ -175,9 +165,6 @@ export function IssuesPage() {
                           issue={i}
                           refText={own(repo) ? `#${i.number}` : `${repo}#${i.number}`}
                           triage={n === 0 && !!r?.clone}
-                          now={now}
-                          focused={i.url === focused}
-                          onFocus={() => setFocused(i.url)}
                           load={() => invoke<Peek>("project_issue_peek", { project, repo, number: i.number })}
                         />
                       );
@@ -205,36 +192,16 @@ function IssueCard({
   issue,
   refText,
   triage,
-  now,
-  focused,
-  onFocus,
   load,
 }: {
   issue: TriageIssue;
   refText: string;
   triage: boolean;
-  now: number;
-  focused: boolean;
-  onFocus: () => void;
   load: () => Promise<Peek>;
 }) {
-  const card = useRef<HTMLLIElement>(null);
-  const [hover, setHover] = useState(false);
-  const [within, setWithin] = useState(false);
   const repo = issue.repository.nameWithOwner;
-  const labels = issue.labels.nodes;
   return (
-    <li
-      ref={card}
-      className={focused ? "card focused" : "card"}
-      data-issue={issue.url}
-      aria-current={focused || undefined}
-      onClick={onFocus}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onFocus={() => setWithin(true)}
-      onBlur={() => setWithin(false)}
-    >
+    <li className="card" data-issue={issue.url}>
       <IssuePeek issue={{ ...issue, state: "OPEN" }} chip={issue.title} refText={refText} load={load} />
       <span className="muted small card-meta">{refText}</span>
       <span className="card-foot">
@@ -250,25 +217,6 @@ function IssueCard({
           <Item onClick={() => openUrl(issue.url)}>Open on GitHub</Item>
         </More>
       </span>
-      <Popover.Root open={hover || within || focused}>
-        <Popover.Portal>
-          <Popover.Positioner className="details-pos" anchor={card} side="right" align="start" sideOffset={8}>
-            <Popover.Popup className="details" initialFocus={false} finalFocus={false}>
-              <dl>
-                <dt>Issue</dt>
-                <dd>{refText}</dd>
-                <dt>Labels</dt>
-                <dd>{labels.length ? labels.map((l) => l.name).join(", ") : "none"}</dd>
-                <dt>Updated</dt>
-                <dd>{ago(issue.updatedAt, now)}</dd>
-              </dl>
-              <p className="muted small">
-                <kbd>Enter</kbd> peek · <kbd>o</kbd> GitHub
-              </p>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
     </li>
   );
 }

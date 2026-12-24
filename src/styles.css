@@ -509,7 +509,8 @@ ul.repos li {
   font-size: var(--t-xs);
 }
 
-.card.focused {
+.card.focused,
+.card:has(.issue-chip:focus-visible) {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
@@ -525,6 +526,8 @@ ul.repos li {
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
+  outline: 0;
+  scroll-margin-block: calc(var(--nav-h) + var(--s4)) var(--s7);
 }
 
 .card .pr-title {
@@ -755,11 +758,6 @@ ul.repos li {
   color: var(--muted);
 }
 
-.details-pos {
-  z-index: 40;
-  pointer-events: none;
-}
-
 .details {
   width: 18rem;
   padding: var(--s3);
@@ -774,25 +772,6 @@ ul.repos li {
 .details[data-starting-style],
 .details[data-ending-style] {
   opacity: 0;
-}
-
-.details dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--s1) var(--s3);
-  margin: 0;
-}
-
-.details dt {
-  color: var(--muted);
-}
-
-.details dd {
-  margin: 0;
-}
-
-.details p {
-  margin: var(--s2) 0 0;
 }
 
 @media (max-width: 56rem) {

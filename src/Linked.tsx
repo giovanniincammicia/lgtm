@@ -136,7 +136,9 @@ export function IssuePeek({
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+      if (e instanceof KeyboardEvent ? e.key !== "Escape" : ref.current?.contains(e.target as Node)) return;
+      setOpen(false);
+      if (e instanceof KeyboardEvent) ref.current?.querySelector("button")?.focus();
     };
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", close);
@@ -147,7 +149,7 @@ export function IssuePeek({
   }, [open]);
 
   return (
-    <span className="issue" ref={ref}>
+    <span className="issue" ref={ref} onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <button className="issue-chip" aria-expanded={open} onClick={toggle}>
         {chip}
       </button>
