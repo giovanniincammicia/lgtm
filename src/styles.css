@@ -2327,7 +2327,7 @@ dialog.post-review[open] { display: flex; flex-direction: column; }
 .post-review .post-warn button { flex: none; }
 .post-review button.post-icon { display: grid; place-items: center; flex: none; width: var(--control-h); padding: 0; border: 0; background: none; color: var(--muted); }
 .post-review button.post-icon:hover { background: var(--hover); color: var(--fg); }
-.post-body { flex: 1; min-height: 0; overflow: auto; padding: 2px 20px 20px; }
+.post-body { flex: auto; min-height: 0; overflow: auto; padding: 2px 20px 20px; }
 .post-review > footer { padding: var(--s3) 20px; border-top: 1px solid var(--line); background: var(--pane); }
 .post-send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); font-size: var(--t-s); }
 .post-send .muted { flex: 1 1 12rem; }
