@@ -133,6 +133,9 @@ version and a `feat` the patch. release-please keeps a Release PR open on `main`
 updater-signs the installers on all three OSes and uploads them, with `latest.json`, to the
 draft.
 
+For a release with changes users will notice, first update the version and the text in
+`src/WhatsNew.tsx`: a popup shows them once after the update. Otherwise leave them.
+
 One-time repo setup, needed before the first release:
 
 - Settings → Actions → General → Workflow permissions: tick "Allow GitHub Actions to create

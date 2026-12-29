@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Menu } from "@base-ui/react/menu";
 import { Dialog } from "@base-ui/react/dialog";
@@ -181,13 +181,13 @@ export function Select<V extends string>(props: {
   );
 }
 
-export function Modal(props: { open: boolean; onClose: () => void; title: string; error?: string | null; children: ReactNode }) {
+export function Modal(props: { open: boolean; onClose: () => void; title: ReactNode; error?: string | null; focus?: RefObject<HTMLElement | null>; children: ReactNode }) {
   const { open, onClose, title, children } = props;
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="backdrop" />
-        <Dialog.Popup className="dialog">
+        <Dialog.Popup className="dialog" initialFocus={props.focus}>
           <Dialog.Title>{title}</Dialog.Title>
           {props.error && <p role="alert">{props.error}</p>}
           {children}

@@ -2682,6 +2682,11 @@ dialog.post-review[open] { display: flex; flex-direction: column; }
   font-size: var(--t-l);
 }
 
+.dialog h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--t-m);
+}
+
 .dialog p {
   margin: 0;
 }

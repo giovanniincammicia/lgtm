@@ -13,6 +13,7 @@ import { HintLine, HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
 import { REVIEW_KEYS } from "./Tour";
 import { toast, toastError } from "./toast";
+import { skipWhatsNew, WhatsNew } from "./WhatsNew";
 import { Icon, KeysHelp, Logo, Tip, TopSlot, TopTools } from "./ui";
 
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
@@ -171,6 +172,7 @@ export function App() {
             {shown === "setup" && (
               <Setup
                 onDone={() => {
+                  skipWhatsNew();
                   setPage("how");
                   setShown("app");
                 }}
@@ -243,6 +245,7 @@ export function App() {
           </div>
         </div>
         <CommandBar />
+        <WhatsNew />
       </TopTools.Provider>
     </TopSlot.Provider>
   );
