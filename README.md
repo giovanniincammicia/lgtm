@@ -101,6 +101,9 @@ The installer is not code-signed yet, so Windows warns you before running it. St
    claude auth login
    ```
 
+   If `claude` is not found, follow what its installer printed about your PATH, then open a new
+   PowerShell window.
+
    Install `claude` this way, not with npm: the `claude.cmd` shim an npm install leaves can't
    be started by name (the Doctor flags it). A `claude` installed inside WSL is not supported.
 2. Download the `-setup.exe` (x86_64) from the
@@ -152,10 +155,10 @@ install. Turn the check off with the Check for updates setting; lgtm then makes 
 
 ## Where lgtm looks for `claude`, `gh` and `git`
 
-On Linux and macOS lgtm asks your login shell for its PATH (`$SHELL -ilc`), so tools
-installed through your shell profile (Homebrew, `~/.local/bin`) are found even when you start lgtm from the desktop; if that fails it uses the PATH it was started
-with. On Windows it uses the PATH it was started with, so a tool installed while lgtm is open
-is only seen after a restart.
+On Linux and macOS lgtm asks your login shell for its PATH (`$SHELL -ilc`), so tools installed
+through your shell profile (Homebrew, `~/.local/bin`) are found even when you start lgtm from
+the desktop; if that fails it uses the PATH it was started with. On Windows it uses the PATH it
+was started with, so a tool installed while lgtm is open is only seen after a restart.
 
 ## Where lgtm keeps its files
 
