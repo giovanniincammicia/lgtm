@@ -398,7 +398,7 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
             {review !== undefined && (
               <span className="split">
                 <Tip text={running ? REVIEWING : [blocked, needs].filter(Boolean).join(" ")} side="bottom">
-                  <button onClick={() => !blocked && generate()} aria-disabled={!!blocked}>
+                  <button className={review || busy ? undefined : "primary"} onClick={() => !blocked && generate()} aria-disabled={!!blocked}>
                     {review && !busy && <Icon name="refresh" />}
                     {running && (
                       <span className="spin" aria-hidden>

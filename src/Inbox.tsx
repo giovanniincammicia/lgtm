@@ -232,8 +232,9 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
       />
       <section aria-label={current?.name ?? "Inbox"}>
         <UpdateNotice />
-        <RepoSetupNotice refresh={inbox?.polled_at} onDone={reload} />
-        <FirstProjectNotice refresh={inbox?.polled_at} />
+        <RepoSetupNotice refresh={inbox?.polled_at} onDone={reload}>
+          <FirstProjectNotice refresh={inbox?.polled_at} />
+        </RepoSetupNotice>
         <TopRefresh busy={polling} onClick={refresh} title={`Refresh (r) · ${inbox?.polled_at ? `updated ${ago(inbox.polled_at, now)}` : "not polled yet"}`} />
         {!current && (
           <header>

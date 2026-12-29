@@ -303,7 +303,11 @@ export function ProjectSwitch<V>(props: { title?: string; value: V; options: { v
 export function Resizer({ name, edge, min = 160, max = 800 }: { name: string; edge: "left" | "right"; min?: number; max?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const grid = () => ref.current?.parentElement;
-  const width = () => parseFloat(getComputedStyle(grid()!).getPropertyValue(`--${name}`)) || min;
+  // Measured, not read from `--{name}`: its default may be a clamp().
+  const width = () => {
+    const [box, bar] = [grid()!.getBoundingClientRect(), ref.current!.getBoundingClientRect()];
+    return edge === "left" ? bar.left + 3 - box.left : box.right - bar.right + 3;
+  };
   const set = (w: number) => {
     const px = `${Math.round(Math.max(min, Math.min(max, w)))}px`;
     grid()?.style.setProperty(`--${name}`, px);
