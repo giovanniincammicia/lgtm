@@ -47,9 +47,19 @@ fn row(app: &App, pr: &str) -> Option<RowState> {
 
 fn until_running(app: &App, pr: &str) {
     let start = Instant::now();
-    while row(app, pr) != Some(RowState::Running) {
+    // The row says Running a moment before `stop_run` and `shutdown` can reach the Run; `busy` closes the gap.
+    while row(app, pr) != Some(RowState::Running) || !app.busy() {
         assert!(start.elapsed() < Duration::from_secs(20), "never started");
         std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Ends `work_queue` also when a test fails, or its thread scope would wait forever.
+struct Quit<'a>(&'a App);
+
+impl Drop for Quit<'_> {
+    fn drop(&mut self) {
+        self.0.shutdown();
     }
 }
 
@@ -197,9 +207,9 @@ fn quitting_interrupts_the_running_run_and_keeps_the_rest_queued() {
     app.queue_auto_review("PR_8").unwrap();
 
     std::thread::scope(|s| {
+        let _quit = Quit(&app);
         s.spawn(|| app.work_queue(&|| {}, &|_| {}));
         until_running(&app, "PR_7");
-        app.shutdown();
     });
 
     assert_eq!(app.run(running).unwrap().unwrap().state, RunState::Interrupted);
@@ -265,6 +275,7 @@ fn ends(app: &App, during: impl FnOnce(&mpsc::Receiver<ReviewEnd>)) -> Vec<(u64,
     let (tx, rx) = mpsc::channel();
     let (seen, all) = mpsc::channel();
     std::thread::scope(|s| {
+        let _quit = Quit(app);
         s.spawn(move || {
             app.work_queue(&|| {}, &|end| {
                 seen.send((end.pr.number, end.outcome)).unwrap();
@@ -272,7 +283,6 @@ fn ends(app: &App, during: impl FnOnce(&mpsc::Receiver<ReviewEnd>)) -> Vec<(u64,
             })
         });
         during(&rx);
-        app.shutdown();
     });
     all.iter().collect()
 }
