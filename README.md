@@ -10,10 +10,12 @@
 lgtm is a desktop app for developers who review a lot of GitHub pull requests, on one account
 or several. Its Inbox shows the open PRs you wrote or are asked to review. For each one, your
 local Claude Code can write a Review: what the PR does, Section by Section with diagrams, how
-much it could break, and a list of Findings. You can chat about any Finding, and nothing is
-posted to GitHub until you read the preview and confirm.
+much it could break, and a list of Findings. You can ask it about a Finding, a Section or a few
+lines of the diff. You choose which Findings to post and can edit the text, and nothing from a
+Review is posted to GitHub until you read the preview and confirm.
 
-It also keeps an Issues board per Project and hands triage to Claude Code.
+It also has an Issues board for each Project, and hands triage to Claude Code, which labels the
+Issues on GitHub.
 
 **Install:** [macOS](#macos) · [Windows](#windows) · [Linux](#linux)
 
@@ -21,31 +23,28 @@ It also keeps an Issues board per Project and hands triage to Claude Code.
 
 ## What makes lgtm different
 
-AI writes the code now, and we read it pretending to understand it, only because it looks
-familiar. lgtm starts from what the PR is trying to do. It groups the related changes and
-explains them at a high level, with diagrams.
+AI writes our code now. We read it, and only because it looks familiar we pretend to understand
+it. lgtm starts from what the PR is trying to do. It groups the related changes and explains each
+group at a high level, in words and diagrams.
 
-- **Plain explanations.** Each Section says what changed and why in words that don't need the
-  code. The diff is one click away.
+- **Plain explanations.** Each Section says what changed and why, in words you can follow
+  without reading the code. The diff is one click away.
 - **Before and after, side by side.** When a PR changes a process or a design, you can compare
   the two diagrams:
 
   ![Two diagrams side by side: how an order ships today, and how it ships with this PR](docs/images/compare.png)
 
-- **Your own `claude` and `gh`.** No lgtm account, and no API key to paste: it uses the logins
-  you already have.
+- **The best AI review I have seen.** No other tool I have tried finds as many real Findings.
+  That is my experience, not a benchmark. The [prompts](crates/core/prompts) are reviewed
+  regularly, by people and by AI, and you can edit them in Settings.
+- **Your own `claude` and `gh`.** lgtm uses the logins you already have. There is no lgtm account
+  and no API key to paste.
 - **Local and private.** Reviews and chats are saved on your computer. lgtm has no server and
-  collects no data. Your code goes only where your own tools send it: GitHub, and the AI
-  provider your Claude Code uses.
-- **Reviews that find real problems.** This is the best AI review I have seen: no other tool I
-  have tried finds as many real Findings. That is my experience, not a benchmark. The
-  [prompts](crates/core/prompts) are reviewed regularly, by people and by AI, and you can edit
-  them in Settings.
-- **Ask about anything.** Open a chat on a Finding, a Section or a few lines of the diff.
-- **You decide what gets posted.** Choose the Findings, edit the text, read the preview, then
-  post.
-- **Safe on code you don't trust.** The AI that reviews a PR can read files but not change them
-  or run commands, and the PR can't change the rules it is reviewed with.
+  collects no data. Your code goes only where your own tools send it: GitHub, and the AI provider
+  your Claude Code uses.
+- **The reviewer only reads.** You can use it on code you don't trust yet: the AI that reviews a
+  PR can read files but not change them or run commands, and the PR can't change the rules it is
+  reviewed with.
 
 ## Requirements
 
