@@ -211,10 +211,9 @@ see [SECURITY.md](SECURITY.md).
 
 ## Licence and credits
 
-lgtm is licensed under the [Apache License 2.0](LICENSE). The default review prompt is
-adapted from [LaReview](https://github.com/puemos/lareview), and Section diagrams use the
-bundled [diagram-design](https://github.com/cathrynlavery/diagram-design) skill, both under
-the MIT licence; see [NOTICE](NOTICE). Settings → About → Licences opens the full list of
-third-party licences shipped with the app.
+lgtm is licensed under the [Apache License 2.0](LICENSE). Section diagrams use the bundled
+[diagram-design](https://github.com/cathrynlavery/diagram-design) skill, under the MIT licence;
+see [NOTICE](NOTICE). Settings → About → Licences opens the full list of third-party licences
+shipped with the app.
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
