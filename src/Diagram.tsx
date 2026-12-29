@@ -46,6 +46,8 @@ export function Diagram({ html, reason, before }: { html: string | null; reason:
   const larger = ZOOMS.find((s) => s > z);
   const frame = (body: string, title: string) => (
     <iframe
+      // Remounted per zoom: WebKitGTK drops a new srcDoc that arrives while the last one loads.
+      key={z}
       sandbox=""
       srcDoc={frameDoc(body, z, FONTS)}
       title={title}
