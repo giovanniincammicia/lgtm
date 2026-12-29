@@ -187,7 +187,7 @@ Token names map to the CSS custom properties in `src/styles.css`, which are the 
 Dark-mode counterparts carry the `-dark` suffix and are brighter, lower-contrast variants of the same roles; text on accent and on severity chips flips to black in dark mode.
 
 ### Named Rules
-**The One Accent Rule.** Blue is the only colour that means "act here" or "you are here". Never introduce a second action colour. The one exception is the first Lane of the Issues board, where blue is only a Lane colour.
+**The One Accent Rule.** Blue is the only colour that means "act here" or "you are here". Never introduce a second action colour. Two exceptions: the first Lane of the Issues board, where blue is only a Lane colour, and the pupil of the logo.
 
 **The Status Means Status Rule.** Red, amber and green are reserved for severity, CI, Impact and Stale. Never use them for decoration, category coding or emphasis.
 
@@ -271,8 +271,11 @@ Quiet and exact: low-contrast resting states, precise borders, a clear accent fo
 - **Focus:** 2px Review Blue outline, 1px offset.
 - **Select** (`Select` in `src/ui.tsx`): the same look as an input, with a chevron; hover and open step to Pane Grey with a Slate border. Its list is the app menu: an option may have an icon, also shown when closed, and one Slate line that says what it does; the check is on the right. Use icons only when they tell the options apart. A choice between on and off is a switch, not a Select.
 
+### Logo
+Two code brackets form an eye; its pupil is a speech bubble with a hole. Brackets in Ink, pupil in the accent, each in its light or dark value. No red, amber, green, gradient or text inside the mark. In the app the mark stands without a tile; the app icon puts it on a dark tile. `src-tauri/icons/` has one drawing per size: `icon.svg` from 48px, `icon-small.svg` for 24 and 32px, `icon-16.svg` for 16px. Never shrink the large icon to make the small ones: `tauri icon` on `icon.svg` alone does that.
+
 ### Navigation
-- **Top bar:** sticky, 3rem, Pane Grey with a bottom hairline; app name at 18px semibold; page buttons as described above; a Project switcher slot after the title.
+- **Top bar:** sticky, 3rem, Pane Grey with a bottom hairline; the mark (`Logo` in `src/ui.tsx`, 20px high) and the app name at 18px semibold; page buttons as described above; a Project switcher slot after the title.
 - **Side bar:** Pane Grey, icons only, always shown; each icon's name shows in a tooltip.
 - **Tooltip** (`Tip` in `src/ui.tsx`): Desk White (Raised Grey in dark) with a Strong Hairline border, Ink text, Float shadow, 13px; 6px radius for a short name, 10px for the Impact one, which shows a Low / Medium / High scale with only the current level coloured and the reason in a Pane Grey "Why" box. Opens at once on hover and on keyboard focus. Use it instead of a native `title` where the words matter.
 - **Segmented tabs:** Raised Grey track with 3px inset; active segment is Desk White with Segment lift and Ink text, others Slate.
