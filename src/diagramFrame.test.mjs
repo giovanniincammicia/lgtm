@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { frameDoc } from "./diagramFrame.ts";
+import { fitZoom, frameDoc } from "./diagramFrame.ts";
 
 const svg = '<svg viewBox="0 0 960 600" role="img"><text font-size="12">A</text></svg>';
 
@@ -9,6 +9,15 @@ test("one viewBox unit renders as one px at 100%, whatever the frame width", () 
   assert.match(doc, /<svg style="width:960px!important;height:600px!important;max-width:none!important;" viewBox="0 0 960 600"/);
   const styled = frameDoc('<svg style="display:block" viewBox="0 0 400 300.5"></svg>', 1, "");
   assert.match(styled, /<svg style="width:400px!important;height:300.5px!important;max-width:none!important;display:block"/);
+});
+
+test("a diagram opens as large as fits, and never over the limit", () => {
+  assert.equal(fitZoom(svg, 960, Infinity, 1), 1);
+  assert.equal(fitZoom(svg, 750, Infinity, 1), 0.75);
+  assert.equal(fitZoom(svg, 2000, Infinity, 1), 1);
+  assert.equal(fitZoom(svg, 2000, 900, 2), 1.5);
+  assert.equal(fitZoom(svg, 100, Infinity, 1), 0.3);
+  assert.equal(fitZoom("<p>no svg</p>", 100, Infinity, 1), 1);
 });
 
 test("the skin's tokens come in light and dark, so the diagram follows the theme", () => {

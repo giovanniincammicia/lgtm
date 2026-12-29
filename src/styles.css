@@ -1137,7 +1137,7 @@ dialog.cmdbar::backdrop {
   display: inline-flex;
 }
 
-.split > button:hover,
+.split > button:not(.primary):hover,
 .split > button[data-popup-open] {
   background: var(--hover);
 }
@@ -1219,7 +1219,7 @@ button.primary {
 
 .tour {
   --rail-w: 240px;
-  --pane-w: 480px;
+  --pane-w: clamp(360px, 30vw, 480px);
   position: relative;
   display: grid;
   grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--pane-w);
@@ -2307,6 +2307,8 @@ dialog.post {
   padding: 1rem 1.25rem;
 }
 dialog.post::backdrop { background: var(--scrim); }
+/* WebKitGTK paints a scrollbar of the page over an open modal dialog. The gutter keeps the text in place where bars take room. */
+:root:has(dialog:modal) :is(.workspace > :not(.ws-head, .tour), .rail, .page, .fscroll, .chat-log) { overflow: hidden; scrollbar-gutter: stable; }
 dialog.post textarea { width: 100%; box-sizing: border-box; font: inherit; }
 dialog.post-review { padding: 0; overflow: hidden; }
 dialog.post-review[open] { display: flex; flex-direction: column; }
@@ -3238,6 +3240,15 @@ body.resizing {
   align-items: center;
   gap: var(--s2);
   min-height: 40px;
+  border: 0;
+}
+
+.setup-notice .names {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 button.linkbtn.link {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { frameDoc } from "./diagramFrame";
+import { fitZoom, frameDoc } from "./diagramFrame";
 import next400 from "@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-400-normal.woff2?inline";
 import next400i from "@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-400-italic.woff2?inline";
 import next600 from "@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-600-normal.woff2?inline";
@@ -19,7 +19,8 @@ const FONTS = [
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 export function Diagram({ html, reason, before }: { html: string | null; reason: string | null; before: string | null }) {
-  const [zoom, setZoom] = useState(2);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [fit, setFit] = useState(1);
   const [compare, setCompare] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -27,10 +28,22 @@ export function Diagram({ html, reason, before }: { html: string | null; reason:
     document.addEventListener("fullscreenchange", off);
     return () => document.removeEventListener("fullscreenchange", off);
   }, []);
+  useEffect(() => {
+    if (html === null) return;
+    const seen = new ResizeObserver(([e]) => {
+      const full = document.fullscreenElement === box.current;
+      const width = compare ? (e.contentRect.width - 12) / 2 : e.contentRect.width;
+      setFit(fitZoom(html, width - 2, full ? e.contentRect.height - 80 : Infinity, full ? 2 : 1));
+    });
+    seen.observe(box.current!);
+    return () => seen.disconnect();
+  }, [html, compare]);
   if (html === null) {
     return <div className="diagram none">No diagram{reason ? `: ${reason}` : ""}</div>;
   }
-  const z = ZOOMS[zoom];
+  const z = picked ?? fit;
+  const smaller = ZOOMS.filter((s) => s < z).at(-1);
+  const larger = ZOOMS.find((s) => s > z);
   const frame = (body: string, title: string) => (
     <iframe
       sandbox=""
@@ -42,11 +55,13 @@ export function Diagram({ html, reason, before }: { html: string | null; reason:
   return (
     <div className="diagram" ref={box}>
       <div className="diagram-tools">
-        <button onClick={() => setZoom(zoom - 1)} disabled={zoom === 0} aria-label="Zoom out">
+        <button onClick={() => setPicked(smaller!)} disabled={!smaller} aria-label="Zoom out">
           −
         </button>
-        <span className="muted">{Math.round(z * 100)}%</span>
-        <button onClick={() => setZoom(zoom + 1)} disabled={zoom === ZOOMS.length - 1} aria-label="Zoom in">
+        <button className="linkbtn muted" onClick={() => setPicked(null)} title="Fit the whole diagram" aria-label={`Zoom ${Math.round(z * 100)}%, fit the whole diagram`}>
+          {Math.round(z * 100)}%
+        </button>
+        <button onClick={() => setPicked(larger!)} disabled={!larger} aria-label="Zoom in">
           +
         </button>
         <button

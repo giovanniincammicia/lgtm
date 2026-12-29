@@ -129,7 +129,6 @@ export function FirstProjectNotice({ refresh }: { refresh?: unknown }) {
         <li>
           <span className="grow">Group repos into a Project to choose their account and Lanes.</span>
           <button
-            className="primary"
             onClick={() => {
               dismiss();
               openSettings("Repositories", repos);

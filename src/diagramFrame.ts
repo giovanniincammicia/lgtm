@@ -93,11 +93,20 @@ function repairContrast(body: string): { body: string; css: string; dark: string
   return { body: out, css: css[0], dark: css[1] };
 }
 
+const VIEW_BOX = /\sviewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/;
+
+/** The zoom that shows the whole diagram in `width` × `height`, in steps of 5% so a resize seldom reloads the frame. */
+export function fitZoom(body: string, width: number, height: number, max: number): number {
+  const vb = VIEW_BOX.exec(body);
+  const fit = vb ? Math.min(width / Number(vb[1]), height / Number(vb[2]), max) : 1;
+  return Math.max(0.3, Math.floor(fit * 20 + 1e-6) / 20);
+}
+
 /** Every svg is drawn at its viewBox size so a 12px label is 12px at 100% zoom. */
 export function frameDoc(body: string, zoom: number, fonts: string): string {
   // shortcut: a nested svg with a viewBox is sized the same way; the skill doesn't nest them.
   const sized = body.replace(/<svg\b[^>]*>/g, (tag) => {
-    const vb = /\sviewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/.exec(tag);
+    const vb = VIEW_BOX.exec(tag);
     if (!vb) return tag;
     const size = `width:${vb[1]}px!important;height:${vb[2]}px!important;max-width:none!important;`;
     return / style="/.test(tag) ? tag.replace(' style="', ` style="${size}`) : tag.replace("<svg", `<svg style="${size}"`);
