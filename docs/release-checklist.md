@@ -171,5 +171,7 @@ once the Release is out. Skip it for the first release (nothing to update from).
 - [ ] Update downloads, installs and restarts into the new version (Settings → About shows
       it). macOS: note whether Gatekeeper blocks the updated app again. Windows: the NSIS
       update runs without a UAC prompt.
+- [ ] If the release has a "What's new" text (`src/WhatsNew.tsx`), it shows once after the update and
+      not at the next launch.
 - If this fails, the published Release stays (the old version keeps working), but fix it in a
   patch release and say in its notes that the previous version needs a manual install.
