@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fitZoom, frameDoc } from "./diagramFrame.ts";
 
 const svg = '<svg viewBox="0 0 960 600" role="img"><text font-size="12">A</text></svg>';
@@ -57,4 +58,9 @@ test("pairs that already read are left alone", () => {
   ]) {
     assert.doesNotMatch(frameDoc(doc, 1, ""), /data-cfix/);
   }
+});
+
+test("the app's policy lets the frame load its data: fonts, since a srcdoc frame inherits it", () => {
+  const { csp, devCsp } = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8")).app.security;
+  for (const policy of [csp, devCsp]) assert.match(policy, /font-src [^;]*\bdata:/);
 });
