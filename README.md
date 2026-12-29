@@ -37,16 +37,19 @@ lgtm is not notarised by Apple: Apple has not checked it for malware, so macOS b
 first time you open it. Steps 4 and 5 allow it. Do this only if you trust this repo and
 downloaded lgtm from its Releases page.
 
-1. Install the requirements and log in. The `gh` line uses [Homebrew](https://brew.sh/):
+1. Install the requirements and log in, one command at a time. The first installs `git`: skip
+   it if `git --version` already works. The second uses [Homebrew](https://brew.sh/).
 
    ```sh
-   xcode-select --install   # git; skip it if `git --version` works
+   xcode-select --install
    brew install gh
    gh auth login
    curl -fsSL https://claude.ai/install.sh | bash
    claude auth login
    ```
 
+   If `claude` is not found, follow what its installer printed about your PATH, then open a new
+   Terminal window.
 2. Download the `.dmg` from the
    [latest Release](https://github.com/giovanniincammicia/lgtm/releases/latest). The same file
    works on Apple Silicon and Intel.
@@ -115,7 +118,7 @@ Uninstall from Settings → Apps.
 1. Install the requirements and log in. Get `gh` from
    [GitHub's own packages](https://github.com/cli/cli/blob/trunk/docs/install_linux.md): the one
    in your distribution can be too old (Ubuntu 24.04 has 2.45). `git` is in every package
-   manager.
+   manager. Then run these one at a time:
 
    ```sh
    gh auth login
@@ -123,6 +126,8 @@ Uninstall from Settings → Apps.
    claude auth login
    ```
 
+   If `claude` is not found, follow what its installer printed about your PATH, then open a new
+   terminal.
 2. Download the file for your distribution (x86_64) from the
    [latest Release](https://github.com/giovanniincammicia/lgtm/releases/latest).
 3. Install it, from the folder you downloaded it to:
