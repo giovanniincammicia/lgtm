@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Seg } from "./ui";
+import { Md } from "./Markdown";
+import { useCommands } from "./commands";
 
 type Name = "review" | "chat" | "triage_issue" | "triage_queue";
-// Prefilled into your own session through a link: no guard, no PR preview, under 5,000 characters.
+// Prefilled into your own session through a link: no guard, under 5,000 characters.
 const LAUNCH: Name[] = ["triage_issue", "triage_queue"];
 type Prompt = { name: Name; template: string; edited: boolean; default_changed: boolean };
-type InboxPr = { id: string; number: number; title: string; repository: { nameWithOwner: string } };
-type Inbox = { projects: { groups: { prs: InboxPr[] }[] }[] };
 
 const SHARED: [string, string][] = [
   ["repo", "owner/name of the PR's repo"],
@@ -45,8 +45,16 @@ const VARIABLES: Record<Name, [string, string][]> = {
   triage_queue: [["labels", "The labels of the Lanes in use, as `bug`, `enhancement`"]],
 };
 
+const PROMPTS: [Name, string][] = [
+  ["review", "Review"],
+  ["chat", "Chat"],
+  ["triage_issue", "Triage an Issue"],
+  ["triage_queue", "Triage new"],
+];
+
 export function PromptsSection() {
   const [name, setName] = useState<Name>("review");
+  useCommands(() => PROMPTS.filter(([n]) => n !== name).map(([n, label]) => ({ group: "This page", label: `Show the prompt: ${label}`, run: () => setName(n) })));
   return (
     <section aria-labelledby="prompts-title">
       <h2 id="prompts-title" className="sub">
@@ -56,14 +64,37 @@ export function PromptsSection() {
         label="Prompt"
         value={name}
         onChange={setName}
-        tabs={[
-          ["review", "Review", <PromptEditor name="review" />],
-          ["chat", "Chat", <PromptEditor name="chat" />],
-          ["triage_issue", "Triage an Issue", <PromptEditor name="triage_issue" />],
-          ["triage_queue", "Triage new", <PromptEditor name="triage_queue" />],
-        ]}
+        tabs={PROMPTS.map(([n, label]) => [n, label, <PromptEditor name={n} />])}
       />
     </section>
+  );
+}
+
+/** The prompt as Markdown with each `{{variable}}` marked; focus or click opens the plain textarea until the next save or reset. */
+function PromptView({ text, label, onEdit }: { text: string; label: string; onEdit: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = box.current;
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (/\{\{.*?\}\}/.test(n.nodeValue ?? "")) nodes.push(n as Text);
+    for (const node of nodes) {
+      const frag = document.createDocumentFragment();
+      (node.nodeValue ?? "").split(/(\{\{.*?\}\})/).forEach((part, i) => {
+        if (i % 2 === 0) return part && frag.append(part);
+        const mark = document.createElement("mark");
+        mark.className = "ph";
+        mark.textContent = part;
+        frag.append(mark);
+      });
+      node.replaceWith(frag);
+    }
+  }, [text]);
+  return (
+    <div ref={box} className="prompt-view" role="button" tabIndex={0} aria-label={label} title="Click to edit" onFocus={onEdit} onClick={onEdit}>
+      <Md text={text} />
+    </div>
   );
 }
 
@@ -72,24 +103,16 @@ function PromptEditor({ name }: { name: Name }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [prs, setPrs] = useState<InboxPr[]>([]);
-  const [pr, setPr] = useState("");
-  const [preview, setPreview] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(() => {
     invoke<Prompt>("prompt", { name }).then((p) => {
       setPrompt(p);
       setText(p.template);
+      setEditing(false);
     }, (e) => setError(String(e)));
   }, [name]);
   useEffect(load, [load]);
-  useEffect(() => {
-    invoke<Inbox>("inbox").then((i) => {
-      const all = i.projects.flatMap((p) => p.groups.flatMap((g) => g.prs));
-      setPrs(all);
-      setPr((cur) => cur || all[0]?.id || "");
-    }, () => setPrs([]));
-  }, []);
 
   const save = () => {
     setError(null);
@@ -112,14 +135,6 @@ function PromptEditor({ name }: { name: Name }) {
   };
   const dismiss = () => invoke("dismiss_default_changed", { name }).then(load, (e) => setError(String(e)));
   const showDefault = () => invoke<string>("default_prompt", { name }).then(setText, (e) => setError(String(e)));
-  const runPreview = () => {
-    setError(null);
-    setPreview("Rendering against the PR…");
-    invoke<string>("preview_prompt", { name, template: text, id: pr }).then(setPreview, (e) => {
-      setPreview(null);
-      setError(String(e));
-    });
-  };
 
   if (!prompt) return error ? <p role="alert">{error}</p> : null;
   const dirty = text !== prompt.template;
@@ -147,15 +162,20 @@ function PromptEditor({ name }: { name: Name }) {
         </p>
       )}
       <div className="prompt-editor">
-        <textarea
-          aria-label={`${name} prompt`}
-          aria-describedby={error ? "prompt-error" : undefined}
-          aria-invalid={error ? true : undefined}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          spellCheck={false}
-          rows={24}
-        />
+        {editing ? (
+          <textarea
+            autoFocus
+            aria-label={`${name} prompt`}
+            aria-describedby={error ? "prompt-error" : undefined}
+            aria-invalid={error ? true : undefined}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            spellCheck={false}
+            rows={24}
+          />
+        ) : (
+          <PromptView text={text} label={`${name} prompt, click to edit`} onEdit={() => setEditing(true)} />
+        )}
         <aside aria-label="Variables">
           <h3>Variables</h3>
           <dl>
@@ -196,24 +216,6 @@ function PromptEditor({ name }: { name: Name }) {
           </button>
         )}
       </div>
-      {!launch && <h3>Preview</h3>}
-      {launch ? null : prs.length === 0 ? (
-        <p className="muted">No PRs in the Inbox to preview against.</p>
-      ) : (
-        <div className="row">
-          <select aria-label="PR to preview against" value={pr} onChange={(e) => setPr(e.target.value)}>
-            {prs.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.repository.nameWithOwner}#{p.number} {p.title}
-              </option>
-            ))}
-          </select>
-          <button type="button" onClick={runPreview} disabled={!pr}>
-            Preview
-          </button>
-        </div>
-      )}
-      {preview !== null && <pre className="prompt-preview">{preview}</pre>}
     </>
   );
 }

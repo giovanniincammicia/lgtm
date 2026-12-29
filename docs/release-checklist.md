@@ -79,6 +79,9 @@ Both:
 - [ ] Windows only: the Review shows no spurious whole-file changes on files with CRLF line
       endings, and a repo with deep paths (the worktree path over 260 characters, if you have
       one) reviews without a "Filename too long" error.
+- [ ] With the window behind another app, a review that ends shows one OS notification (macOS may ask
+      for permission first) and no message in the app; clicking it brings the window forward. With
+      the window in front, only the message in the app shows. A review you stop shows neither.
 
 ## 4. Chat
 
@@ -105,7 +108,7 @@ is not supported).
       starts `claude` with the prompt intact (quotes, backticks and `$` in the prompt arrive
       unexpanded). On Windows, try both Windows PowerShell 5.1 and PowerShell 7.
 - [ ] Same with a clone in a folder whose name has a space, a `'` and (Windows) a `[`.
-- [ ] Chat → Copy terminal command resumes the Thread's session in a terminal.
+- [ ] Chat → Thread settings (gear) → Copy terminal command resumes the Thread's session in a terminal.
 - [ ] Move or rename the clone folder, then paste a copied triage command: the `cd` fails
       visibly. On Windows note whether `claude` still starts in the wrong folder (PowerShell
       `;` doesn't stop on a failed `cd`); if it does, open an issue.
@@ -168,5 +171,7 @@ once the Release is out. Skip it for the first release (nothing to update from).
 - [ ] Update downloads, installs and restarts into the new version (Settings → About shows
       it). macOS: note whether Gatekeeper blocks the updated app again. Windows: the NSIS
       update runs without a UAC prompt.
+- [ ] If the release has a "What's new" text (`src/WhatsNew.tsx`), it shows once after the update and
+      not at the next launch.
 - If this fails, the published Release stays (the old version keeps working), but fix it in a
   patch release and say in its notes that the previous version needs a manual install.

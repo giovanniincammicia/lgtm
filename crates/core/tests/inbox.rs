@@ -1,6 +1,6 @@
 mod support;
 
-use lgtm_core::{Inbox, InboxProject, Size, Status};
+use lgtm_core::{Inbox, InboxProject, Status};
 use serde_json::{Value, json};
 use support::Harness;
 
@@ -412,64 +412,14 @@ fn native_stack_data_wins_over_the_chain() {
     );
 }
 
-fn row(inbox: &Inbox, number: u64) -> &lgtm_core::Pr {
-    inbox.projects.iter().flat_map(|p| &p.groups).flat_map(|g| &g.prs).find(|pr| pr.number == number).unwrap()
-}
-
-#[test]
-fn each_row_gets_an_s_m_l_size_chip_from_its_changed_lines() {
-    let h = Harness::new();
-    h.gh_accounts(&[("alice", true)]);
-    let lines = |n, adds: u64, dels: u64| pr(n, "acme/web", json!({ "additions": adds, "deletions": dels }));
-    search(&h, "alice", &[lines(1, 90, 9), lines(2, 50, 50), lines(3, 400, 99), lines(4, 0, 500), lines(5, 0, 0)]);
-
-    let inbox = h.app().poll_inbox().unwrap();
-
-    let sizes: Vec<_> = (1..=5).map(|n| row(&inbox, n).size).collect();
-    assert_eq!(sizes, [Some(Size::S), Some(Size::M), Some(Size::M), Some(Size::L), Some(Size::S)]);
-    assert_eq!(row(&h.app().inbox().unwrap(), 4).size, Some(Size::L));
-}
-
-#[test]
-fn hovering_ci_lists_the_failing_checks_fetched_as_the_account_that_reached_the_pr() {
-    let h = Harness::new();
-    h.gh_accounts(&[("alice", true), ("bob", false)]);
-    search(&h, "alice", &[]);
-    search(&h, "bob", &[pr(1, "bob/dots", json!({ "statusCheckRollup": { "state": "FAILURE" } }))]);
-    let app = h.app();
-    app.poll_inbox().unwrap();
-    let contexts = json!({ "data": { "node": { "statusCheckRollup": { "contexts": { "nodes": [
-        { "__typename": "CheckRun", "name": "test", "conclusion": "FAILURE", "status": "COMPLETED", "detailsUrl": "https://ci/test" },
-        { "__typename": "CheckRun", "name": "lint", "conclusion": "SUCCESS", "status": "COMPLETED", "detailsUrl": null },
-        { "__typename": "CheckRun", "name": "e2e", "conclusion": "TIMED_OUT", "status": "COMPLETED", "detailsUrl": null },
-        { "__typename": "CheckRun", "name": "build", "conclusion": null, "status": "IN_PROGRESS", "detailsUrl": null },
-        { "__typename": "StatusContext", "context": "ci/legacy", "state": "ERROR", "targetUrl": "https://ci/legacy" },
-        { "__typename": "StatusContext", "context": "ci/ok", "state": "SUCCESS", "targetUrl": null }
-    ] } } } } });
-    // Matches only the checks query, as bob: the search fixture for bob would match first otherwise.
-    std::fs::remove_file(h.path("fixtures/gh/search-bob.match")).unwrap();
-    h.gh_fixture("checks-bob", "GH_TOKEN=gho_bob api graphql", &contexts.to_string());
-
-    let failing = app.failing_checks("PR_bob/dots_1").unwrap();
-
-    let names: Vec<_> = failing.iter().map(|c| (c.name.as_str(), c.url.as_deref())).collect();
-    assert_eq!(names, [("test", Some("https://ci/test")), ("e2e", None), ("ci/legacy", Some("https://ci/legacy"))]);
-    assert!(h.calls("gh").last().unwrap().contains("id=PR_bob/dots_1"));
-    assert!(app.failing_checks("PR_unknown").is_err(), "only PRs in the Inbox");
-    assert!(h.gh_writes().is_empty());
-}
-
 #[test]
 #[cfg_attr(target_os = "macos", ignore = "macOS opens through /usr/bin/open by full path: no fake can stand in")]
 fn a_pr_opens_on_github_in_the_default_browser() {
     let h = Harness::new();
     h.install_opener();
-    h.gh_accounts(&[("alice", true)]);
-    search(&h, "alice", &[pr(7, "acme/web", json!({}))]);
     let app = h.app();
-    app.poll_inbox().unwrap();
 
-    app.open_on_github("PR_acme/web_7").unwrap();
+    app.open_url("https://github.com/acme/web/pull/7").unwrap();
 
     // The opener runs detached; give it a moment.
     for _ in 0..100 {
@@ -479,7 +429,6 @@ fn a_pr_opens_on_github_in_the_default_browser() {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     assert_eq!(h.calls("opener"), ["https://github.com/acme/web/pull/7"]);
-    assert!(app.open_on_github("PR_unknown").is_err(), "only URLs of PRs in the Inbox");
     for bad in ["file:///etc/passwd", "javascript:alert(1)", "mailto:a@b.c", "https://", "-https://x.example", "not a url"] {
         assert!(app.open_url(bad).is_err(), "{bad} is refused");
     }
@@ -639,4 +588,27 @@ fn the_stack_line_links_the_parent_and_children_lowest_number_first_and_ghosts_o
     let alone = app.pr_stack("PR_acme/web_30").unwrap();
     assert_eq!((alone.parent, alone.children.len()), (None, 0));
     assert!(app.pr_stack("PR_unknown").is_err());
+}
+
+#[test]
+fn a_pr_i_commented_on_waits_on_others_until_it_gets_a_push() {
+    let h = Harness::new();
+    h.gh_accounts(&[("alice", true)]);
+    let commented = |oid: &str| json!({ "state": "COMMENTED", "submittedAt": "2026-10-17T00:00:00Z", "commit": { "oid": oid } });
+    // The comment-only review leaves alice's review request in place on both.
+    search(
+        &h,
+        "alice",
+        &[
+            pr(1, "acme/web", json!({ "reviewRequests": requested("alice"), "viewerLatestReview": commented("abc") })),
+            pr(2, "acme/web", json!({ "reviewRequests": requested("alice"), "viewerLatestReview": commented("old") })),
+        ],
+    );
+
+    let inbox = h.app().poll_inbox().unwrap();
+
+    assert_eq!(
+        groups(project(&inbox, "No Project")),
+        [(Status::NeedsMyReview, vec![2]), (Status::ReviewedByMe, vec![1])]
+    );
 }

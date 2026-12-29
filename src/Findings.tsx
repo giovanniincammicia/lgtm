@@ -1,17 +1,18 @@
-import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { FindingCard, SEVERITY, SevChip, type Finding, type Review } from "./Tour";
-import { CommentPreview, PostButton, copyMarkdown } from "./Post";
+import { CommentPreview, PostButton } from "./Post";
 import { CreateIssueButton, launched } from "./CreateIssue";
 import { AskContext, ChatPane } from "./Chat";
+import { FileTree } from "./FileTree";
+import { openUrl } from "./Linked";
+import { Icon, Item, More, Select } from "./ui";
+import { GhMark } from "./VerdictChips";
+import { toast, toastError } from "./toast";
+import { useCommands, type Command } from "./commands";
 
 // A function, not a constant: Tour and Findings import each other, so SEVERITY isn't set at load.
-const severityOptions = () =>
-  Object.entries(SEVERITY).map(([value, label]) => (
-    <option key={value} value={value}>
-      {label}
-    </option>
-  ));
+const severityOptions = () => Object.entries(SEVERITY).map(([value, label]) => ({ value, label }));
 
 const CATEGORIES = [
   "correctness",
@@ -25,6 +26,15 @@ const CATEGORIES = [
 ];
 
 const words = (s: string) => s.replace(/_/g, " ");
+
+const categoryOptions = CATEGORIES.map((value) => ({ value, label: words(value) }));
+
+// A Finding always opens with its rows closed. Not done as it closes: WebKitGTK then keeps the open rows' height as a gap.
+const closeRows = (e: SyntheticEvent<HTMLDetailsElement>) => {
+  // React also sends the rows' own toggles here.
+  if (e.target === e.currentTarget && e.currentTarget.open)
+    e.currentTarget.querySelectorAll<HTMLDetailsElement>(".fold[open]").forEach((d) => (d.open = false));
+};
 
 type Filter = {
   kind: string;
@@ -43,6 +53,7 @@ export function FindingsPane({
   mustOnly = 0,
   onChanged,
   readOnly = false,
+  onRerun,
 }: {
   prId: string;
   review: Review;
@@ -50,6 +61,7 @@ export function FindingsPane({
   mustOnly?: number;
   onChanged: () => void;
   readOnly?: boolean;
+  onRerun?: () => void;
 }) {
   const [tab, setTab] = useState<"findings" | "chat">("findings");
   const { asked } = useContext(AskContext);
@@ -59,7 +71,6 @@ export function FindingsPane({
   const [filtering, setFiltering] = useState(false);
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
   const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!mustOnly) return;
@@ -68,24 +79,13 @@ export function FindingsPane({
     setFilter({ ...NO_FILTER, severity: "must_fix", section: "all", state: "open" });
   }, [mustOnly]);
 
-  // Read live: others resolve threads on GitHub.
-  const [ghResolved, setGhResolved] = useState<Set<string>>(new Set());
-  const anyPosted = review.findings.some((f) => f.posted);
-  useEffect(() => {
-    if (readOnly || !anyPosted) return;
-    const load = () => invoke<string[]>("resolved_on_github", { id: prId }).then((ids) => setGhResolved(new Set(ids)), () => {});
-    load();
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
-  }, [prId, readOnly, anyPosted]);
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== "j" && e.key !== "k")) return;
       if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
       const cards = [...(list.current?.querySelectorAll<HTMLElement>(".ffold > summary") ?? [])].filter((c) => c.offsetParent !== null);
       if (cards.length === 0) return;
-      const at = cards.indexOf(document.activeElement as HTMLElement);
+      const at = cards.findIndex((c) => c.parentElement!.contains(document.activeElement));
       const next = at < 0 ? 0 : Math.max(0, Math.min(cards.length - 1, at + (e.key === "j" ? 1 : -1)));
       cards[next].focus();
       cards[next].scrollIntoView({ block: "nearest" });
@@ -95,7 +95,40 @@ export function FindingsPane({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const act = (p: Promise<unknown>) => p.then(onChanged, (e) => setError(String(e)));
+  const act = (p: Promise<unknown>) => p.then(onChanged, toastError);
+  const reveal = (id: number) => {
+    setTab("findings");
+    const card = list.current?.querySelector(`[data-finding="${id}"]`);
+    for (let d = card?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+    // Once the tab is on screen.
+    setTimeout(() => card?.scrollIntoView({ block: "nearest" }));
+  };
+  useCommands(() => [
+    ...(tab === "chat"
+      ? [{ group: "This PR", label: "Show Findings", run: () => setTab("findings") } satisfies Command]
+      : [{ group: "This PR", label: "Show chat", run: () => setTab("chat") } satisfies Command]),
+    {
+      group: "This PR",
+      label: filtering ? "Hide the Findings filter" : "Filter Findings",
+      find: true,
+      run: () => {
+        setTab("findings");
+        setFiltering(!filtering);
+      },
+    },
+    ...(readOnly
+      ? []
+      : [
+          {
+            group: "This PR",
+            label: "Add finding",
+            run: () => {
+              setTab("findings");
+              setAdding(true);
+            },
+          } satisfies Command,
+        ]),
+  ]);
   const section = filter.section === "page" ? page : filter.section;
   const pool = review.findings.filter(
     (f) =>
@@ -105,26 +138,51 @@ export function FindingsPane({
       (!filter.category || f.category === filter.category),
   );
   const live = pool.filter((f) => f.state === "open" && !f.resolved);
-  const resolved = pool.filter((f) => f.state === "open" && f.resolved);
+  const fixed = pool.filter((f) => f.state === "open" && f.resolved);
   const ignored = pool.filter((f) => f.state === "ignored");
-  const sectionTitle = review.sections.find((s) => s.id === section)?.title;
 
+  const detail = (f: Finding) => (readOnly ? <FindingCard f={f} noHead /> : <PaneCard prId={prId} f={f} act={act} reveal={reveal} />);
+  const postedOn = (f: Finding) => f.posted && `Posted on ${f.posted.commit.slice(0, 7)}`;
   const card = (f: Finding) => (
-    <details key={f.id} className={`ffold ${f.kind}`}>
+    <details key={f.id} className="ffold" onToggle={closeRows}>
       <summary>
         <SevChip f={f} />
         <span className="ftitle">{f.title}</span>
         {f.posted && (
-          <span className="tag posted" title={`Posted on ${f.posted.commit.slice(0, 7)}`}>
-            {f.posted.id && ghResolved.has(f.posted.id) ? "✓ On GitHub · resolved" : "✓ On GitHub"}
+          <span className="tag" title={postedOn(f)!}>
+            <GhMark /> On GitHub
           </span>
         )}
-        {f.resolved && <span className="tag">fixed</span>}
       </summary>
-      {readOnly ? <FindingCard f={f} noHead /> : <PaneCard prId={prId} f={f} act={act} />}
+      {detail(f)}
     </details>
   );
-  const set = (k: keyof Filter) => (e: { target: { value: string } }) => setFilter({ ...filter, [k]: e.target.value });
+  const row = (f: Finding) => (
+    <details key={f.id} className="ffold fline" onToggle={closeRows}>
+      <summary>
+        <span className="fixed-mark">
+          {f.resolved && (
+            <>
+              <Icon name="check" />
+              <span className="sr-only">Fixed</span>
+            </>
+          )}
+        </span>
+        <span className="ftitle">{f.title}</span>
+        {f.posted && (
+          <span className="tag" title={`On GitHub · ${postedOn(f)}`}>
+            <GhMark />
+            <span className="sr-only">On GitHub</span>
+          </span>
+        )}
+        {!f.resolved && <span className="sev-text">{f.severity ? SEVERITY[f.severity] : "Improvement"}</span>}
+      </summary>
+      {detail(f)}
+    </details>
+  );
+  const showFixed = filter.state === "any" && fixed.length > 0;
+  const showIgnored = filter.state !== "open" && ignored.length > 0;
+  const set = (k: keyof Filter) => (v: string) => setFilter({ ...filter, [k]: v });
 
   return (
     <aside className="fpane" aria-label="Findings and chat">
@@ -136,154 +194,182 @@ export function FindingsPane({
           Chat
         </button>
         <span className="grow" />
+        {/* Hidden, not unmounted, in the chat: the command bar reaches what is here from there too. */}
+        {!readOnly && (
+          <span hidden={tab === "chat"}>
+            <PostButton prId={prId} onReveal={() => setTab("findings")} onRerun={onRerun} onPosted={onChanged} />
+          </span>
+        )}
         {tab === "findings" && (
-          <button aria-pressed={filtering} onClick={() => setFiltering(!filtering)}>
-            Filter
+          <button
+            className="icon-btn"
+            aria-pressed={filtering}
+            aria-label="Filter"
+            title="Filter"
+            onClick={() => setFiltering(!filtering)}
+          >
+            <Icon name="filter" />
           </button>
         )}
       </div>
-      {tab === "chat" ? (
-        <ChatPane prId={prId} asked={asked} onReviewChanged={onChanged} />
-      ) : (
-        <div className="fscroll" ref={list}>
-          {error && <p role="alert">{error}</p>}
-          {filtering && (
-            <div className="filters">
-              <select aria-label="Kind" value={filter.kind} onChange={set("kind")}>
-                <option value="">kind: any</option>
-                <option value="problem">problem</option>
-                <option value="improvement">improvement</option>
-              </select>
-              <select aria-label="Severity" value={filter.severity} onChange={set("severity")}>
-                <option value="">severity: any</option>
-                {severityOptions()}
-              </select>
-              <select aria-label="Category" value={filter.category} onChange={set("category")}>
-                <option value="">category: any</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {words(c)}
-                  </option>
-                ))}
-              </select>
-              <select aria-label="Section" value={filter.section} onChange={set("section")}>
-                <option value="page">Section: this page</option>
-                <option value="all">Section: all</option>
-                {review.sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
-              <select aria-label="Finding state" value={filter.state} onChange={set("state")}>
-                <option value="any">state: any</option>
-                <option value="open">Open</option>
-                <option value="ignored">Ignored</option>
-              </select>
-              {filter !== NO_FILTER && (
-                <button className="linkbtn" onClick={() => setFilter(NO_FILTER)}>
-                  Clear
-                </button>
-              )}
-            </div>
-          )}
-          <div className="fbar muted">
-            <span className="ell">{sectionTitle ?? "All findings"}</span>
-            <span className="grow" />
-            {!readOnly && <PostButton prId={prId} label="Post all to GitHub…" onPosted={onChanged} />}
-          </div>
-          {filter.state !== "ignored" && live.map(card)}
-          {filter.state !== "ignored" && live.length === 0 && <p className="muted pad">No open Findings here.</p>}
-          {filter.state === "any" && resolved.length > 0 && (
-            <details>
-              <summary>Resolved ({resolved.length})</summary>
-              {resolved.map(card)}
-            </details>
-          )}
-          {filter.state !== "open" && ignored.length > 0 && (
-            <details open={filter.state === "ignored"}>
-              <summary>Ignored ({ignored.length})</summary>
-              {ignored.map(card)}
-            </details>
-          )}
-          {readOnly ? null : adding ? (
-            <ManualForm
-              prId={prId}
-              review={review}
-              section={section}
-              onDone={() => {
-                setAdding(false);
-                onChanged();
-              }}
-              onCancel={() => setAdding(false)}
+      {tab === "chat" && <ChatPane prId={prId} asked={asked} onReviewChanged={onChanged} />}
+      <div className="fscroll" ref={list} hidden={tab === "chat"}>
+        {filtering && (
+          <div className="filters">
+            <Select
+              label="Kind"
+              value={filter.kind}
+              onPick={set("kind")}
+              options={[
+                { value: "", label: "kind: any" },
+                { value: "problem", label: "problem" },
+                { value: "improvement", label: "improvement" },
+              ]}
             />
-          ) : (
-            <button className="add-finding" onClick={() => setAdding(true)}>
-              + Add finding
-            </button>
-          )}
-        </div>
-      )}
+            <Select
+              label="Severity"
+              value={filter.severity}
+              onPick={set("severity")}
+              options={[{ value: "", label: "severity: any" }, ...severityOptions()]}
+            />
+            <Select
+              label="Category"
+              value={filter.category}
+              onPick={set("category")}
+              options={[{ value: "", label: "category: any" }, ...categoryOptions]}
+            />
+            <Select
+              label="Section"
+              value={filter.section}
+              onPick={set("section")}
+              options={[
+                { value: "page", label: "Section: this page" },
+                { value: "all", label: "Section: all" },
+                ...review.sections.map((s) => ({ value: s.id, label: s.title })),
+              ]}
+            />
+            <Select
+              label="Finding state"
+              value={filter.state}
+              onPick={set("state")}
+              options={[
+                { value: "any", label: "state: any" },
+                { value: "open", label: "Open" },
+                { value: "ignored", label: "Ignored" },
+              ]}
+            />
+            {filter !== NO_FILTER && (
+              <button className="linkbtn" onClick={() => setFilter(NO_FILTER)}>
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+        {filter.state !== "ignored" && live.map(card)}
+        {filter.state !== "ignored" && live.length === 0 && <p className="muted pad">No open Findings here.</p>}
+        {(showFixed || showIgnored) && (
+          <div className="disc-box">
+            {showFixed && (
+              <details className="disc">
+                <summary>
+                  Fixed <span className="n">{fixed.length}</span>
+                </summary>
+                {fixed.map(row)}
+              </details>
+            )}
+            {showIgnored && (
+              <details className="disc" open={filter.state === "ignored"}>
+                <summary>
+                  Ignored <span className="n">{ignored.length}</span>
+                </summary>
+                {ignored.map(row)}
+              </details>
+            )}
+          </div>
+        )}
+        {readOnly ? null : adding ? (
+          <ManualForm
+            prId={prId}
+            review={review}
+            section={section}
+            onDone={() => {
+              setAdding(false);
+              onChanged();
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        ) : (
+          <button className="add-finding" onClick={() => setAdding(true)}>
+            + Add finding
+          </button>
+        )}
+      </div>
     </aside>
   );
 }
 
-function PaneCard({ prId, f, act }: { prId: string; f: Finding; act: (p: Promise<unknown>) => void }) {
+function PaneCard({ prId, f, act, reveal }: { prId: string; f: Finding; act: (p: Promise<unknown>) => void; reveal: (id: number) => void }) {
   const [editing, setEditing] = useState(false);
   const [commenting, setCommenting] = useState(false);
-  const [triage, setTriage] = useState<string | null>(null);
-  const menu = useRef<HTMLDetailsElement>(null);
   const { ask } = useContext(AskContext);
-  const item = (label: string, run: () => void) => (
-    <button
-      className="linkbtn"
-      onClick={() => {
-        menu.current?.removeAttribute("open");
-        run();
-      }}
-    >
-      {label}
-    </button>
+  const ignore = () => act(invoke(f.state === "ignored" ? "reopen_finding" : "ignore_finding", { finding: f.id }));
+  const command = (verb: string, run: () => void): Command => ({
+    id: `${verb} ${f.id}`,
+    group: "Finding actions",
+    label: `${verb} · ${f.title}`,
+    verb,
+    run,
+  });
+  /** Its dialog or form opens inside the card, so the card must show. */
+  const inCard = (verb: string, run: () => void) =>
+    command(verb, () => {
+      reveal(f.id);
+      run();
+    });
+  useCommands(() =>
+    editing
+      ? []
+      : [
+          ...(ask ? [command("Ask", () => ask("finding", String(f.id), true))] : []),
+          command(f.state === "ignored" ? "Reopen" : "Ignore", ignore),
+          ...(f.posted ? [command("Open on GitHub", () => openUrl(f.posted!.url))] : [inCard("Post as comment…", () => setCommenting(true))]),
+          ...(f.issue ? [command(`Open Issue #${f.issue.number}`, () => openUrl(f.issue!.url))] : []),
+          inCard("Edit", () => setEditing(true)),
+        ],
   );
   if (editing)
     return (
       <EditForm
         f={f}
-        onSave={(edit) => act(invoke("edit_finding", { finding: f.id, edit }).then(() => setEditing(false)))}
+        onSave={(edit) =>
+          invoke("edit_finding", { finding: f.id, edit }).then(() => {
+            setEditing(false);
+            act(Promise.resolve());
+          })
+        }
         onCancel={() => setEditing(false)}
       />
     );
-  const ignore = () => act(invoke(f.state === "ignored" ? "reopen_finding" : "ignore_finding", { finding: f.id }));
   return (
     <FindingCard f={f} noHead>
       <div className="factions">
+        {ask && <button onClick={() => ask("finding", String(f.id))}>Ask</button>}
+        <button onClick={ignore}>{f.state === "ignored" ? "Reopen" : "Ignore"}</button>
         {!f.issue && (
           <CreateIssueButton
             finding={f.id}
+            command={inCard}
             onCreated={({ issue, triage: t }) => {
-              if (!t) setTriage(null);
-              else if ("Ok" in t) launched(t.Ok).then((s) => setTriage(`Triage on #${issue.number} ${s}`));
-              else setTriage(`Triage did not open: ${t.Err}`);
+              if (t && "Ok" in t) launched(`Triage on #${issue.number}`, t.Ok).then(toast, toastError);
+              else if (t) toastError(`Triage did not open: ${t.Err}`);
               act(Promise.resolve());
             }}
           />
         )}
-        {ask && <button onClick={() => ask("finding", String(f.id))}>Ask</button>}
-        <button onClick={ignore}>{f.state === "ignored" ? "Reopen" : "Ignore"}</button>
-        <details className="rowmenu" ref={menu}>
-          <summary aria-label="More actions">⋯</summary>
-          <div className="menu">
-            {!f.posted && item("Post as comment…", () => setCommenting(true))}
-            {item("Copy Markdown", () => act(copyMarkdown(prId, f.id).then((e) => e && Promise.reject(e))))}
-            {item("Edit", () => setEditing(true))}
-            {f.posted && item("Remove badge", () => act(invoke("remove_posted_badge", { finding: f.id })))}
-          </div>
-        </details>
-        {triage && (
-          <span className="muted" role="status">
-            {triage}
-          </span>
-        )}
+        <More label="More actions">
+          {!f.posted && <Item onClick={() => setCommenting(true)}>Post as comment…</Item>}
+          <Item onClick={() => setEditing(true)}>Edit</Item>
+        </More>
       </div>
       {commenting && (
         <CommentPreview prId={prId} finding={f.id} onClose={() => setCommenting(false)} onPosted={() => act(Promise.resolve())} />
@@ -298,20 +384,22 @@ function TextFields({ v, set }: { v: Edit; set: (v: Edit) => void }) {
   return (
     <>
       <div className="frow">
-        <select
-          aria-label="Kind"
+        <Select
+          label="Kind"
           value={v.kind}
-          onChange={(e) =>
-            set({ ...v, kind: e.target.value, severity: e.target.value === "problem" ? (v.severity ?? "should_fix") : null })
-          }
-        >
-          <option value="problem">Problem</option>
-          <option value="improvement">Improvement</option>
-        </select>
+          onPick={(kind) => set({ ...v, kind, severity: kind === "problem" ? (v.severity ?? "should_fix") : null })}
+          options={[
+            { value: "problem", label: "Problem" },
+            { value: "improvement", label: "Improvement" },
+          ]}
+        />
         {v.kind === "problem" && (
-          <select aria-label="Severity" value={v.severity ?? "should_fix"} onChange={(e) => set({ ...v, severity: e.target.value })}>
-            {severityOptions()}
-          </select>
+          <Select
+            label="Severity"
+            value={v.severity ?? "should_fix"}
+            onPick={(severity) => set({ ...v, severity })}
+            options={severityOptions()}
+          />
         )}
       </div>
       <input aria-label="Title" placeholder="Title" required value={v.title} onChange={(e) => set({ ...v, title: e.target.value })} />
@@ -327,15 +415,19 @@ function TextFields({ v, set }: { v: Edit; set: (v: Edit) => void }) {
   );
 }
 
-function EditForm({ f, onSave, onCancel }: { f: Finding; onSave: (e: Edit) => void; onCancel: () => void }) {
+function EditForm({ f, onSave, onCancel }: { f: Finding; onSave: (e: Edit) => Promise<unknown>; onCancel: () => void }) {
   const [v, setV] = useState<Edit>({ kind: f.kind, severity: f.severity, title: f.title, why: f.why });
+  const [error, setError] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current?.querySelector<HTMLInputElement>("input[required]")?.focus(), []);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSave(v);
+    onSave(v).catch((e) => setError(String(e)));
   };
   return (
-    <form className="fcard fform" onSubmit={submit} aria-label="Edit finding">
+    <form ref={form} className="fcard fform" onSubmit={submit} aria-label="Edit finding">
       <TextFields v={v} set={setV} />
+      {error && <p role="alert">{error}</p>}
       <div className="factions">
         <button className="primary">Save</button>
         <button type="button" onClick={onCancel}>
@@ -369,6 +461,10 @@ function ManualForm({
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -387,18 +483,19 @@ function ManualForm({
   };
 
   return (
-    <form className="fcard fform" onSubmit={submit} aria-label="Add finding">
-      <select aria-label="File" value={file} onChange={(e) => setFile(e.target.value)}>
-        {files.map((f) => (
-          <option key={f}>{f}</option>
-        ))}
-      </select>
+    <form className="fcard fform" ref={form} onSubmit={submit} aria-label="Add finding">
+      <FileTree label="File" files={files} selected={file} onSelect={setFile} />
       <div className="frow">
-        <select aria-label="Side" value={side} onChange={(e) => setSide(e.target.value as typeof side)}>
-          <option value="">Whole file</option>
-          <option value="new">New lines</option>
-          <option value="old">Old lines</option>
-        </select>
+        <Select
+          label="Side"
+          value={side}
+          onPick={setSide}
+          options={[
+            { value: "", label: "Whole file" },
+            { value: "new", label: "New lines" },
+            { value: "old", label: "Old lines" },
+          ]}
+        />
         {side !== "" && (
           <>
             <input aria-label="From line" type="number" min={1} className="narrow" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -408,13 +505,7 @@ function ManualForm({
         )}
       </div>
       <TextFields v={v} set={setV} />
-      <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-        {CATEGORIES.map((c) => (
-          <option key={c} value={c}>
-            {words(c)}
-          </option>
-        ))}
-      </select>
+      <Select label="Category" value={category} onPick={setCategory} options={categoryOptions} />
       {error && <p role="alert">{error}</p>}
       <div className="factions">
         <button className="primary">Add</button>

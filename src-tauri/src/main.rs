@@ -3,12 +3,14 @@
 use std::{path::PathBuf, sync::Arc};
 
 use lgtm_core::{
-    Account, App, AppConfig, AutoReviewCost, Check, CloneProposal, CommentDraft, DraftEdit, FailingCheck, FindingEdit, Inbox, IssueDraft, Model,
+    Account, App, AppConfig, AutoReviewCost, Check, CloneProposal, CommentDraft, DraftEdit, FindingEdit, Inbox, IssueDraft, Model,
     ModelChoice, NewFinding,
     PendingRepo, PickerRepo, PostDraft, PrDiff, Progress, Project, Prompt, Repo, Review, RowReview, Run, Tour,
 };
 use tauri::{Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
 
+mod notify;
 mod update;
 
 #[tauri::command]
@@ -40,8 +42,13 @@ fn finish_setup(app: State<'_, Arc<App>>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn dismissed_hints(app: State<'_, Arc<App>>) -> Result<Vec<String>, String> {
-    app.dismissed_hints()
+fn next_hint(app: State<'_, Arc<App>>, relevant: Vec<String>) -> Result<Option<String>, String> {
+    app.next_hint(&relevant)
+}
+
+#[tauri::command]
+fn hint_shown(app: State<'_, Arc<App>>, name: String) -> Result<(), String> {
+    app.hint_shown(&name)
 }
 
 #[tauri::command]
@@ -280,6 +287,12 @@ fn run_prompt(app: State<'_, Arc<App>>, run: i64) -> Result<Option<String>, Stri
 }
 
 #[tauri::command]
+fn save_run_log(handle: tauri::AppHandle, repo: String, pr: u64, run: i64, text: String) -> Result<PathBuf, String> {
+    let dir = handle.path().download_dir().map_err(|e| format!("Couldn't find your Downloads folder: {e}"))?;
+    lgtm_core::save_run_log(&dir, &repo, pr, run, &text)
+}
+
+#[tauri::command]
 fn review_state(app: State<'_, Arc<App>>, id: String) -> Result<Option<RowReview>, String> {
     app.review_state(&id)
 }
@@ -390,15 +403,21 @@ async fn post_review(app: State<'_, Arc<App>>, draft: i64) -> Result<String, Str
     blocking(app, move |a| a.post_review(draft)).await
 }
 
+#[tauri::command]
+fn approve_account(app: State<'_, Arc<App>>, id: String) -> Result<Option<String>, String> {
+    app.approve_account(&id)
+}
+
+/// Sent only from the confirmation dialog (the user's click).
+#[tauri::command]
+async fn approve(app: State<'_, Arc<App>>, id: String, body: Option<String>) -> Result<String, String> {
+    blocking(app, move |a| a.approve(&id, body.as_deref())).await
+}
+
 /// Deletes only the pending review a failed post of this draft left (the user's click).
 #[tauri::command]
 async fn delete_pending_review(app: State<'_, Arc<App>>, draft: i64) -> Result<(), String> {
     blocking(app, move |a| a.delete_pending_review(draft)).await
-}
-
-#[tauri::command]
-fn review_markdown(app: State<'_, Arc<App>>, id: String, finding: Option<i64>) -> Result<String, String> {
-    app.review_markdown(&id, finding)
 }
 
 #[tauri::command]
@@ -439,16 +458,6 @@ async fn issue_lane(app: State<'_, Arc<App>>, finding: i64) -> Result<String, St
 }
 
 #[tauri::command]
-async fn resolved_on_github(app: State<'_, Arc<App>>, id: String) -> Result<Vec<String>, String> {
-    blocking(app, move |a| a.resolved_on_github(&id)).await
-}
-
-#[tauri::command]
-fn remove_posted_badge(app: State<'_, Arc<App>>, finding: i64) -> Result<(), String> {
-    app.remove_posted_badge(finding)
-}
-
-#[tauri::command]
 fn delete_review(app: State<'_, Arc<App>>, id: String) -> Result<(), String> {
     app.delete_review(&id)
 }
@@ -456,16 +465,6 @@ fn delete_review(app: State<'_, Arc<App>>, id: String) -> Result<(), String> {
 #[tauri::command]
 async fn pr_file(app: State<'_, Arc<App>>, id: String, commit: String, path: String) -> Result<Option<String>, String> {
     blocking(app, move |a| a.pr_file(&id, &commit, &path)).await
-}
-
-#[tauri::command]
-async fn failing_checks(app: State<'_, Arc<App>>, pr: String) -> Result<Vec<FailingCheck>, String> {
-    blocking(app, move |a| a.failing_checks(&pr)).await
-}
-
-#[tauri::command]
-async fn open_on_github(app: State<'_, Arc<App>>, pr: String) -> Result<(), String> {
-    blocking(app, move |a| a.open_on_github(&pr)).await
 }
 
 #[tauri::command]
@@ -497,6 +496,12 @@ async fn issue_peek(
 #[tauri::command]
 async fn issues(app: State<'_, Arc<App>>, project: i64) -> Result<lgtm_core::IssuesView, String> {
     blocking(app, move |a| a.issues(project)).await
+}
+
+/// The labels the Project's repos have (all repos with None), for the Lane editor.
+#[tauri::command]
+fn repo_labels(app: State<'_, Arc<App>>, project: Option<i64>) -> Result<Vec<String>, String> {
+    app.repo_labels(project)
 }
 
 /// The global Lanes (project None) or a Project's override (None: it uses the global list).
@@ -607,11 +612,6 @@ fn dismiss_default_changed(app: State<'_, Arc<App>>, name: String) -> Result<(),
 }
 
 #[tauri::command]
-async fn preview_prompt(app: State<'_, Arc<App>>, name: String, template: String, id: String) -> Result<String, String> {
-    blocking(app, move |a| a.preview_prompt(&name, &template, &id)).await
-}
-
-#[tauri::command]
 fn chat_default(app: State<'_, Arc<App>>) -> Result<lgtm_core::ModelChoice, String> {
     app.chat_default()
 }
@@ -688,6 +688,14 @@ fn leave_pr(app: State<'_, Arc<App>>, id: String) {
     app.leave_pr(&id)
 }
 
+fn focus_window(handle: &tauri::AppHandle) {
+    if let Some(window) = handle.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 fn main() {
     // A Run's agent starts this binary as its MCP server: relay stdio to the app's socket,
     // before any window or single-instance check.
@@ -712,15 +720,11 @@ fn main() {
     tauri::Builder::default()
         // Must be the first plugin: a second launch focuses the running window and exits
         // before it touches the database.
-        .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| {
-            if let Some(window) = handle.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| focus_window(handle)))
         // Used only through the app's own update commands; the page gets no updater permission.
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Used only from Rust; the page gets no notification permission.
+        .plugin(tauri_plugin_notification::init())
         .setup(|handle| {
             let (path, path_source, login_shell_failure) = lgtm_core::app_path();
             let app = App::new(AppConfig {
@@ -744,7 +748,14 @@ fn main() {
             handle.manage(app.clone());
             let events = handle.handle().clone();
             let chats = app.clone();
-            std::thread::spawn(move || app.work_queue(&|| drop(events.emit("runs-changed", ()))));
+            let (ended, ends) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                app.work_queue(&|| drop(events.emit("runs-changed", ())), &|end| drop(ended.send(end)))
+            });
+            let shell = handle.handle().clone();
+            handle.notification().on_action(move |_| focus_window(&shell))?;
+            let shell = handle.handle().clone();
+            std::thread::spawn(move || notify::watch(&shell, &ends));
             std::thread::spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
                 chats.end_idle_chats();
@@ -757,7 +768,8 @@ fn main() {
             claude_checks,
             first_launch,
             finish_setup,
-            dismissed_hints,
+            next_hint,
+            hint_shown,
             dismiss_hint,
             reset_hints,
             first_project_notice,
@@ -799,6 +811,7 @@ fn main() {
             run,
             run_progress,
             run_prompt,
+            save_run_log,
             review_state,
             cancel_run,
             stop_run,
@@ -821,23 +834,20 @@ fn main() {
             post_draft,
             save_post_draft,
             post_review,
+            approve_account,
+            approve,
             delete_pending_review,
-            review_markdown,
             comment_draft,
             save_comment_draft,
             post_comment,
-            remove_posted_badge,
             issue_draft,
             save_issue_draft,
             create_issue,
             issue_lane,
-            resolved_on_github,
             ignore_finding,
             reopen_finding,
             edit_finding,
             add_finding,
-            failing_checks,
-            open_on_github,
             open_url,
             open_licences,
             linked_issues,
@@ -846,6 +856,7 @@ fn main() {
             triage,
             triage_command,
             lanes,
+            repo_labels,
             set_lanes,
             triage_target,
             set_triage_target,
@@ -863,7 +874,6 @@ fn main() {
             save_prompt,
             reset_prompt,
             dismiss_default_changed,
-            preview_prompt,
             chat_default,
             set_chat_default,
             threads,

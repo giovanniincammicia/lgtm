@@ -10,6 +10,7 @@ export type VerdictChip = {
   title: string;
   quiet?: boolean;
   impact?: Impact;
+  reason?: string | null;
 };
 
 export const startsRun = (r: RowReview | null, now = false) => now || (r?.state !== "queued" && r?.state !== "running");
@@ -30,7 +31,21 @@ export function staleText(r: RowReview | null): string | null {
   return null;
 }
 
+export function attention(queue: RowReview | null, run?: Pick<Review["run"], "state" | "error">): string {
+  if (!startsRun(queue)) return "";
+  const texts: string[] = [];
+  if (queue?.stale) texts.push("New commits since this review.");
+  if (queue?.staleParent != null) texts.push(`Parent #${queue.staleParent} has new commits.`);
+  if (texts.length) texts.push(`Re-run to update ${queue?.stale ? "it" : "this review"}.`);
+  if (run && run.state !== "complete")
+    texts.push(`This Review is ${run.state}${run.error ? `: ${run.error.replace(/\.$/, "")}` : ""}. It shows what that update submitted.`);
+  return texts.join(" ");
+}
+
 export const IMPACT = { red: "High impact", amber: "Medium impact", green: "Low impact" } as const;
+
+export const impactTip = (impact: Impact, reason?: string | null) =>
+  `${IMPACT[impact]}${reason ? `\nWhy: ${reason}` : ""}`;
 
 const chip = (kind: VerdictChip["kind"], label: string, title = label): VerdictChip => ({ kind, label, name: label, title });
 
@@ -38,8 +53,11 @@ function stateChip(r: RowReview): VerdictChip | null {
   if (r.state === "queued")
     return r.waitingUntil != null ? chip("held", `Held until ${hhmm(r.waitingUntil)}`, waitingText(r)!) : chip("queued", "Review queued");
   if (r.state === "running") return chip("reviewing", "Reviewing");
-  if (r.incomplete) return chip("incomplete", "Review Incomplete", "The Review ended Incomplete: it stopped early, so some Findings may be missing");
   const stale = staleText(r);
+  if (r.incomplete) {
+    const why = "The Review ended Incomplete: it stopped early, so some Findings may be missing";
+    return chip("incomplete", "Review Incomplete", stale ? `${why}. ${stale}` : why);
+  }
   return stale ? chip("stale", "Review Stale", stale) : null;
 }
 
@@ -51,8 +69,7 @@ export function verdictLine({ review: r, ciFailing, ghState }: { review: RowRevi
     if (state) chips.push(state);
     const quiet = state?.kind === "stale";
     if (r.impact) {
-      const title = r.impactReason ? `${IMPACT[r.impact]}: ${r.impactReason}` : IMPACT[r.impact];
-      chips.push({ ...chip("impact", IMPACT[r.impact], title), quiet, impact: r.impact });
+      chips.push({ ...chip("impact", IMPACT[r.impact], impactTip(r.impact, r.impactReason)), quiet, impact: r.impact, reason: r.impactReason });
     }
     if (r.mustFix > 0) {
       const name = plural(r.mustFix, "open must-fix Finding");
@@ -75,6 +92,15 @@ export type Verdict = {
 
 export function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** Lines of code in a Finding's text: only what is inside its Markdown fences, when it has some. */
+export function codeLines(text: string) {
+  const fenced = text
+    .split(/^\s*```.*$/m)
+    .filter((_, i) => i % 2)
+    .map((s) => s.trim());
+  return (fenced.join("\n") || text.trim()).split("\n").length;
 }
 
 export const isOpen = (f: Finding) => f.state === "open" && !f.resolved;

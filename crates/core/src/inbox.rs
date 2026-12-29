@@ -40,8 +40,6 @@ pub struct Pr {
     #[serde(default)]
     pub review_requested: bool,
     #[serde(default, skip_deserializing)]
-    pub size: Option<Size>,
-    #[serde(default, skip_deserializing)]
     pub review: Option<RowReview>,
 }
 
@@ -54,7 +52,6 @@ pub struct RowReview {
     /// From the Review shown, kept while a re-run is queued or running.
     pub impact: Option<String>,
     pub impact_reason: Option<String>,
-    pub merge_confidence: Option<i64>,
     /// Open, unresolved must-fix Findings of the Run shown (its Review's manual ones included).
     pub must_fix: u32,
     pub incomplete: bool,
@@ -71,32 +68,6 @@ pub enum RowState {
     Queued,
     Running,
     Reviewed,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub enum Size {
-    S,
-    M,
-    L,
-}
-
-impl Size {
-    pub fn of(changed_lines: u64) -> Size {
-        match changed_lines {
-            ..100 => Size::S,
-            100..500 => Size::M,
-            _ => Size::L,
-        }
-    }
-
-    /// A Section is one slice of a PR (2–7 per Review), so its cut-offs sit well below the PR's.
-    pub fn of_section(changed_lines: u64) -> Size {
-        match changed_lines {
-            ..40 => Size::S,
-            40..150 => Size::M,
-            _ => Size::L,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -313,6 +284,8 @@ impl Status {
         let requested = pr.asked_by_name() || (pr.review_requested && pr.reviewers().any(|r| r.typename == "Team"));
         let failing = pr.status_check_rollup.as_ref().is_some_and(|r| matches!(r.state.as_str(), "FAILURE" | "ERROR"));
         let reviewed = pr.viewer_latest_review.as_ref().is_some_and(|r| r.state != "PENDING");
+        // A comment-only review leaves GitHub's review request in place, so a review of the current head wins over it.
+        let reviewed_head = reviewed && pr.viewer_latest_review.as_ref().and_then(|r| r.commit.as_ref()).is_some_and(|c| c.oid == pr.head_ref_oid);
         match pr.review_decision.as_deref() {
             _ if pr.viewer_did_author && pr.is_draft => Status::MineDrafts,
             Some("CHANGES_REQUESTED") if pr.viewer_did_author => Status::MineChangesRequested,
@@ -320,7 +293,7 @@ impl Status {
                 Status::MineReadyToMerge
             }
             _ if pr.viewer_did_author => Status::MineWaiting,
-            _ if requested => Status::NeedsMyReview,
+            _ if requested && !reviewed_head => Status::NeedsMyReview,
             _ if reviewed => Status::ReviewedByMe,
             _ => Status::OtherInvolvement,
         }

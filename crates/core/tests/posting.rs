@@ -126,9 +126,9 @@ impl Pr7 {
             .collect()
     }
 
-    fn edit(&self, d: &PostDraft, verdict: &str, body: &str) -> PostDraft {
+    fn edit(&self, d: &PostDraft, verdict: &str) -> PostDraft {
         let comments = d.comments.iter().map(|c| (c.finding, c.text.clone(), c.ticked)).collect();
-        self.app.save_post_draft(d.id, &DraftEdit { verdict: verdict.into(), body: body.into(), comments }).unwrap();
+        self.app.save_post_draft(d.id, &DraftEdit { verdict: verdict.into(), comments }).unwrap();
         self.app.post_draft("PR_7").unwrap()
     }
 }
@@ -151,12 +151,12 @@ fn the_preview_ticks_every_open_unposted_finding_and_presets_request_changes() {
     assert_eq!(d.verdict, "REQUEST_CHANGES", "a Must fix is open");
     assert!(!d.own_pr);
     assert!(!d.head_moved && d.new_commits.is_none(), "the head has not moved");
-    assert_eq!(d.body, "", "the AI summary is never put in the body");
     assert_eq!(lines(&d), [
         ("src/lib.rs", Some("RIGHT"), None, Some(1), true),
         ("src/lib.rs", None, None, None, true),
         ("src/lib.rs", Some("RIGHT"), Some(21), Some(22), true),
     ]);
+    assert_eq!(d.comments[0].severity.as_deref(), Some("must_fix"));
     assert_eq!(d.comments[0].text, "**Hook runs twice**\n\n_Must fix · 90% confidence_\n\nbegin() is also called by main.");
     assert!(p.h.gh_writes().is_empty(), "opening the preview writes nothing");
 }
@@ -182,24 +182,24 @@ fn on_my_own_pr_only_comment_is_allowed() {
     assert!(d.own_pr);
     assert_eq!(d.verdict, "COMMENT");
     let comments = d.comments.iter().map(|c| (c.finding, c.text.clone(), c.ticked)).collect();
-    let err = p.app.save_post_draft(d.id, &DraftEdit { verdict: "APPROVE".into(), body: "ok".into(), comments });
+    let err = p.app.save_post_draft(d.id, &DraftEdit { verdict: "APPROVE".into(), comments });
     assert!(err.unwrap_err().contains("own"), "Approve is refused on my own PR");
 }
 
 #[test]
-fn drafts_keep_edited_text_ticks_verdict_and_body_across_a_restart() {
+fn drafts_keep_edited_text_ticks_and_verdict_across_a_restart() {
     let p = pr7("carol");
     let d = p.app.post_draft("PR_7").unwrap();
     let mut comments: Vec<(i64, String, bool)> = d.comments.iter().map(|c| (c.finding, c.text.clone(), c.ticked)).collect();
     comments[0].1 = "Runs twice: see main.rs.".into();
     comments[1].2 = false;
-    p.app.save_post_draft(d.id, &DraftEdit { verdict: "COMMENT".into(), body: "Looks close.".into(), comments }).unwrap();
+    p.app.save_post_draft(d.id, &DraftEdit { verdict: "COMMENT".into(), comments }).unwrap();
 
     drop(p.app);
     let app = p.h.app();
     let d2 = app.post_draft("PR_7").unwrap();
     assert_eq!(d2.id, d.id);
-    assert_eq!((d2.verdict.as_str(), d2.body.as_str()), ("COMMENT", "Looks close."));
+    assert_eq!(d2.verdict, "COMMENT");
     assert_eq!(d2.comments[0].text, "Runs twice: see main.rs.");
     assert!(d2.comments[0].ticked && !d2.comments[1].ticked);
 }
@@ -213,7 +213,7 @@ fn post_sends_one_pending_review_pinned_to_the_reviewed_commit_then_submits_it_a
     let name = d.comments.iter().position(|c| c.title == "Name the hook").unwrap();
     comments[name].1 = "Call it `finish_hooks`.".into();
     p.app
-        .save_post_draft(d.id, &DraftEdit { verdict: "REQUEST_CHANGES".into(), body: "Two things.".into(), comments })
+        .save_post_draft(d.id, &DraftEdit { verdict: "REQUEST_CHANGES".into(), comments })
         .unwrap();
 
     let posted = p.app.post_review(d.id).unwrap();
@@ -234,7 +234,7 @@ fn post_sends_one_pending_review_pinned_to_the_reviewed_commit_then_submits_it_a
         { "path": "src/lib.rs", "side": "RIGHT", "startLine": 21, "startSide": "RIGHT", "line": 22, "body": "Call it `finish_hooks`." }
     ]));
     assert!(!w[0]["query"].as_str().unwrap().contains("event"));
-    assert_eq!(w[2]["variables"], json!({ "review": "PRR_1", "event": "REQUEST_CHANGES", "body": "Two things." }));
+    assert_eq!(w[2]["variables"], json!({ "review": "PRR_1", "event": "REQUEST_CHANGES", "body": "" }));
     let tokens = p.h.gh_tokens();
     for (call, token) in calls.iter().zip(&tokens) {
         if call.contains("mutation") {
@@ -245,11 +245,11 @@ fn post_sends_one_pending_review_pinned_to_the_reviewed_commit_then_submits_it_a
 }
 
 #[test]
-fn posted_findings_get_a_badge_and_leave_later_previews_until_it_is_removed() {
+fn posted_findings_get_a_badge_and_leave_later_previews() {
     let p = pr7("carol");
     p.github_accepts();
     let d = p.app.post_draft("PR_7").unwrap();
-    p.edit(&d, "COMMENT", "Notes.");
+    p.edit(&d, "COMMENT");
     p.app.post_review(d.id).unwrap();
 
     let review = p.app.review("PR_7").unwrap().unwrap();
@@ -260,12 +260,8 @@ fn posted_findings_get_a_badge_and_leave_later_previews_until_it_is_removed() {
     assert_eq!(badge.commit, p.head);
 
     let next = p.app.post_draft("PR_7").unwrap();
-    assert_eq!(next.body, "", "the posted draft is gone");
     assert!(next.comments.is_empty(), "posted Findings are left out: {:?}", lines(&next));
     assert_eq!(next.verdict, "COMMENT", "the posted Must fix no longer presets Request changes");
-
-    p.app.remove_posted_badge(p.finding("Hook runs twice")).unwrap();
-    assert_eq!(p.app.post_draft("PR_7").unwrap().comments.len(), 1, "back in once its badge is removed");
 }
 
 #[test]
@@ -277,32 +273,32 @@ fn nothing_posts_without_a_stored_draft() {
 }
 
 #[test]
-fn an_empty_body_is_blocked_for_comment_and_request_changes_with_nothing_ticked() {
+fn comment_and_request_changes_are_blocked_with_nothing_ticked() {
     let p = pr7("carol");
     p.github_accepts();
     let mut d = p.app.post_draft("PR_7").unwrap();
     d.comments.iter_mut().for_each(|c| c.ticked = false);
     for verdict in ["COMMENT", "REQUEST_CHANGES"] {
-        p.edit(&d, verdict, "  ");
+        p.edit(&d, verdict);
         let err = p.app.post_review(d.id).unwrap_err();
-        assert!(err.contains("body"), "{err}");
+        assert!(err.contains("Tick a comment"), "{err}");
     }
     assert!(!p.h.calls("gh").iter().any(|c| c.contains("states: [PENDING]")), "blocked before GitHub is asked anything");
     assert!(p.h.gh_writes().is_empty());
-    p.edit(&d, "APPROVE", "");
+    p.edit(&d, "APPROVE");
     p.app.post_review(d.id).unwrap();
 }
 
 #[test]
-fn ticked_comments_stand_in_for_an_empty_body() {
+fn request_changes_posts_with_ticked_comments() {
     let p = pr7("carol");
     p.github_accepts();
-    let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "REQUEST_CHANGES", "");
+    let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "REQUEST_CHANGES");
     p.app.post_review(d.id).unwrap();
 }
 
 #[test]
-fn a_low_confidence_finding_is_ticked_in_the_post_draft_and_included_in_markdown_and_comments() {
+fn a_low_confidence_finding_is_ticked_in_the_post_draft_and_included_in_comments() {
     let p = pr7_with("carol", vec![finding(json!({"confidence": 0.3, "title": "Unsure"}))]);
     let unsure = p.finding("Unsure");
 
@@ -311,8 +307,9 @@ fn a_low_confidence_finding_is_ticked_in_the_post_draft_and_included_in_markdown
     assert!(c.ticked);
     assert_eq!(c.text, "**Unsure**\n\n_Should fix · 30% confidence_\n\nw");
 
-    assert!(p.app.review_markdown("PR_7", None).unwrap().contains("### Unsure\n\n_Should fix · 30% confidence_"));
-    assert!(p.app.comment_draft("PR_7", None).unwrap().findings.contains(&unsure));
+    let all = p.app.comment_draft("PR_7", None).unwrap();
+    assert!(all.body.contains("### Unsure\n\n_Should fix · 30% confidence_"));
+    assert!(all.findings.contains(&unsure));
     assert!(p.app.comment_draft("PR_7", Some(unsure)).unwrap().body.starts_with("### Unsure"));
 }
 
@@ -323,7 +320,7 @@ fn a_pending_review_of_mine_on_the_pr_blocks_posting_and_is_left_alone() {
     p.h.gh_fixture("pending", "states: [PENDING]",
         r#"{"data":{"node":{"reviews":{"nodes":[{"id":"PRR_9","createdAt":"2026-10-17T10:00:00Z"}]}}}}"#);
     let d = p.app.post_draft("PR_7").unwrap();
-    p.edit(&d, "COMMENT", "Notes.");
+    p.edit(&d, "COMMENT");
 
     let err = p.app.post_review(d.id).unwrap_err();
 
@@ -336,7 +333,7 @@ fn a_pending_review_of_mine_on_the_pr_blocks_posting_and_is_left_alone() {
 fn a_failed_post_keeps_the_draft_and_shows_github_s_error_as_is() {
     let p = pr7("carol");
     p.h.gh_fixture_err("post-add", "addPullRequestReview(", "GraphQL: Line could not be resolved (addPullRequestReview)");
-    let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "COMMENT", "Notes.");
+    let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "COMMENT");
 
     let err = p.app.post_review(d.id).unwrap_err();
 
@@ -344,7 +341,7 @@ fn a_failed_post_keeps_the_draft_and_shows_github_s_error_as_is() {
     let log = std::fs::read_to_string(p.h.log_dir().join("2026-10-18.log")).unwrap();
     assert!(log.contains("refused: GraphQL: Line could not be resolved") && log.contains("src/lib.rs:21-22 RIGHT"), "{log}");
     let again = p.app.post_draft("PR_7").unwrap();
-    assert_eq!((again.id, again.body.as_str(), again.comments.len()), (d.id, "Notes.", 3));
+    assert_eq!((again.id, again.comments.len()), (d.id, 3));
     assert!(p.app.review("PR_7").unwrap().unwrap().findings.iter().all(|f| f.posted.is_none()));
 }
 
@@ -361,7 +358,7 @@ fn a_head_that_moved_since_the_run_is_counted_and_the_post_stays_on_the_reviewed
     assert_eq!(d.new_commits, Some(3));
     assert_eq!(d.commit, p.head);
 
-    p.edit(&d, "COMMENT", "Notes.");
+    p.edit(&d, "COMMENT");
     p.app.post_review(d.id).unwrap();
     assert_eq!(p.writes()[0]["variables"]["sha"], p.head.as_str());
 }
@@ -370,7 +367,7 @@ fn a_head_that_moved_since_the_run_is_counted_and_the_post_stays_on_the_reviewed
 fn a_whole_file_finding_posts_as_one_file_level_thread_between_create_and_submit() {
     let p = pr7("carol");
     p.github_accepts();
-    let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "COMMENT", "Notes.");
+    let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "COMMENT");
 
     p.app.post_review(d.id).unwrap();
 
@@ -420,14 +417,14 @@ fn a_post_failing_after_the_create_reports_the_pending_review_and_only_an_explic
         let p = pr7("carol");
         p.github_accepts();
         p.h.gh_fixture_err(step, matches, "GraphQL: Something went wrong (step)");
-        let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "COMMENT", "Notes.");
+        let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "COMMENT");
         assert_eq!(d.pending_review, None);
 
         let err = p.app.post_review(d.id).unwrap_err();
 
         assert!(err.contains("GraphQL: Something went wrong (step)"), "{step}: {err}");
         let kept = p.app.post_draft("PR_7").unwrap();
-        assert_eq!((kept.id, kept.body.as_str(), kept.comments.len()), (d.id, "Notes.", 3), "{step}: the draft stays");
+        assert_eq!((kept.id, kept.comments.len()), (d.id, 3), "{step}: the draft stays");
         assert_eq!(kept.pending_review.as_deref(), Some("PRR_1"), "{step}: the half-made review is reported");
         assert!(!p.h.gh_writes().concat().contains("deletePullRequestReview"), "{step}: never deleted silently");
         assert!(p.app.review("PR_7").unwrap().unwrap().findings.iter().all(|f| f.posted.is_none()));
@@ -464,18 +461,6 @@ fn findings_markdown(p: &Pr7) -> String {
     )
 }
 
-#[test]
-fn copy_markdown_gives_the_summary_and_each_open_finding_or_just_one_finding() {
-    let p = pr7("carol");
-
-    let all = p.app.review_markdown("PR_7", None).unwrap();
-    assert_eq!(all, format!("The AI summary.\n\n{}", findings_markdown(&p)));
-
-    let one = p.app.review_markdown("PR_7", Some(p.finding("Name the hook"))).unwrap();
-    assert_eq!(one, format!("### Name the hook\n\n_Improvement · 90% confidence_ · [src/lib.rs:21-22]({}#L21-L22)\n\nfinish is vague.\n", blob(&p)));
-    assert!(p.h.gh_writes().is_empty(), "copying writes nothing");
-}
-
 const COMMENT_URL: &str = "https://github.com/acme/web/pull/7#issuecomment-1";
 
 impl Pr7 {
@@ -492,7 +477,7 @@ fn delete_pending_review_refuses_a_review_this_app_did_not_create() {
         r#"{"data":{"node":{"reviews":{"nodes":[{"id":"PRR_9","createdAt":"2026-10-17T10:00:00Z"}]}}}}"#);
     p.h.gh_fixture("post-delete", "deletePullRequestReview(",
         r#"{"data":{"deletePullRequestReview":{"pullRequestReview":{"id":"PRR_9"}}}}"#);
-    let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "COMMENT", "Notes.");
+    let d = p.edit(&p.app.post_draft("PR_7").unwrap(), "COMMENT");
     assert!(p.app.post_review(d.id).is_err());
 
     assert!(p.app.delete_pending_review(d.id).is_err());
@@ -575,15 +560,55 @@ fn a_comment_posts_only_from_a_stored_draft_with_a_body() {
     assert!(p.h.gh_writes().is_empty());
 }
 
-#[test]
-fn resolved_on_github_lists_only_resolved_threads_and_their_first_comments() {
-    let p = pr7("carol");
-    let threads = json!({ "data": { "node": { "reviewThreads": { "nodes": [
-        { "id": "T_1", "isResolved": true, "comments": { "nodes": [{ "id": "C_1" }] } },
-        { "id": "T_2", "isResolved": false, "comments": { "nodes": [{ "id": "C_2" }] } }
-    ] } } } });
-    // Sorts before "pr-context", whose match also fits this query.
-    p.h.gh_fixture("a-resolved", "isResolved", &threads.to_string());
+const APPROVE_URL: &str = "https://github.com/acme/web/pull/7#pullrequestreview-2";
 
-    assert_eq!(p.app.resolved_on_github("PR_7").unwrap(), vec!["T_1", "C_1"]);
+#[test]
+fn approve_submits_one_approve_review_on_the_polled_head_as_the_project_account() {
+    let p = pr7("carol");
+    assert_eq!(p.app.approve_account("PR_7").unwrap().as_deref(), Some("alice"));
+    let ok = json!({ "data": { "addPullRequestReview": { "pullRequestReview": { "id": "PRR_2", "url": APPROVE_URL } } } });
+    p.h.gh_fixture("approve", "addPullRequestReview(", &ok.to_string());
+
+    assert_eq!(p.app.approve("PR_7", Some("Ship it.")).unwrap(), APPROVE_URL);
+
+    let w = p.writes();
+    assert_eq!(w.len(), 1, "one write");
+    assert_eq!(w[0]["variables"], json!({ "pr": "PR_7", "sha": p.head, "event": "APPROVE", "body": "Ship it." }));
+    let tokens = p.h.gh_tokens();
+    let calls = p.h.calls("gh");
+    assert!(calls.iter().zip(&tokens).filter(|(c, _)| c.contains("mutation")).all(|(_, t)| t == "gho_alice"));
+}
+
+#[test]
+fn approve_without_a_body_sends_none() {
+    let p = pr7("carol");
+    let ok = json!({ "data": { "addPullRequestReview": { "pullRequestReview": { "id": "PRR_2", "url": APPROVE_URL } } } });
+    p.h.gh_fixture("approve", "addPullRequestReview(", &ok.to_string());
+    p.app.approve("PR_7", Some("  ")).unwrap();
+    assert_eq!(p.writes()[0]["variables"]["body"], Value::Null);
+}
+
+#[test]
+fn my_own_pr_cannot_be_approved_and_nothing_is_written() {
+    let p = pr7("alice");
+    assert_eq!(p.app.approve_account("PR_7").unwrap(), None);
+    assert!(p.app.approve("PR_7", None).unwrap_err().contains("own"));
+    assert!(p.h.gh_writes().is_empty());
+}
+
+#[test]
+fn a_pr_i_already_approved_cannot_be_approved_again() {
+    let p = pr7("carol");
+    let mut node = pr_node(7, "main", "feature");
+    node["headRefOid"] = json!(p.head);
+    node["viewerLatestReview"] = json!({ "state": "APPROVED", "submittedAt": "2026-12-01T10:00:00Z", "commit": { "oid": p.head } });
+    let page = json!({ "data": { "search": {
+        "issueCount": 1, "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": [node]
+    } } });
+    p.h.gh_fixture("search", "api graphql", &page.to_string());
+    p.app.poll_inbox().unwrap();
+
+    assert_eq!(p.app.approve_account("PR_7").unwrap(), None);
+    assert!(p.app.approve("PR_7", None).unwrap_err().contains("already"));
+    assert!(p.h.gh_writes().is_empty());
 }

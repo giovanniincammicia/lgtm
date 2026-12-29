@@ -1,5 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { runLogText, runWhen, type Progress, type RunUsage } from "./runLog";
+import type { Review } from "./Tour";
+import { useCommands } from "./commands";
+import { Icon, Item, MenuGroup, More, Radios, Select, Sep, Sub } from "./ui";
 
 export type Model = {
   value: string;
@@ -11,33 +15,26 @@ export type Model = {
 
 export type ModelChoice = { model: string; effort: string | null; warning: string | null };
 
-type Progress = { at: string; phase: string; tool: string | null; detail: string | null; error: string | null };
-
-type Window = { utilization: number; resetsAt: number };
-
-type Run = {
-  id: number;
-  state: string;
-  model: string;
-  model_id: string | null;
-  model_name: string | null;
-  effort: string | null;
-  tokens: {
-    input_tokens: number;
-    output_tokens: number;
-    cache_creation_input_tokens: number;
-    cache_read_input_tokens: number;
-  } | null;
-  cost_estimate_usd: number | null;
-  prompt_edited: boolean;
-  rate_limit: { status: string; unifiedWindows: Record<string, Window> } | null;
-};
-
-export function modelLabel(run: { model: string; model_id: string | null; model_name?: string | null; effort: string | null }) {
-  return `${run.model_name ?? run.model_id ?? run.model}${run.effort ? ` · ${run.effort}` : ""}`;
-}
-
 const key = (c: { model: string; effort: string | null }) => `${c.model}|${c.effort ?? ""}`;
+
+function useModelOptions(value: ModelChoice | null) {
+  const [models, setModels] = useState<Model[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    invoke<Model[]>("models").then(setModels, (e) => setError(String(e)));
+  }, []);
+  if (!models || !value) return { error, options: null };
+  const options = models.flatMap((m) =>
+    (m.supportedEffortLevels.length ? m.supportedEffortLevels : [null]).map((effort) => ({
+      choice: { model: m.value, effort, warning: null } as ModelChoice,
+      value: key({ model: m.value, effort }),
+      label: `${m.description.split(" · ")[0] || m.displayName}${effort ? ` · ${effort}` : ""}`,
+    })),
+  );
+  if (!options.some((o) => o.value === key(value)))
+    options.unshift({ choice: value, value: key(value), label: key(value).replace("|", " · ") });
+  return { error, options };
+}
 
 export function ModelPicker({
   value,
@@ -48,138 +45,102 @@ export function ModelPicker({
   onChange: (c: ModelChoice) => void;
   label: string;
 }) {
-  const [models, setModels] = useState<Model[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    invoke<Model[]>("models").then(setModels, (e) => setError(String(e)));
-  }, []);
+  const { error, options } = useModelOptions(value);
   if (error) return <span className="muted" title={error}>Models unavailable</span>;
-  if (!models || !value) return null;
-  const options = models.flatMap((m) =>
-    (m.supportedEffortLevels.length ? m.supportedEffortLevels : [null]).map((effort) => ({
-      model: m.value,
-      effort,
-      text: `${m.description.split(" · ")[0] || m.displayName}${effort ? ` · ${effort}` : ""}`,
-    })),
-  );
+  if (!options || !value) return null;
   return (
-    <select
-      aria-label={label}
-      value={key(value)}
-      onChange={(e) => {
-        const o = options.find((o) => key(o) === e.target.value);
-        if (o) onChange({ model: o.model, effort: o.effort, warning: null });
-      }}
-    >
-      {!options.some((o) => key(o) === key(value)) && <option value={key(value)}>{key(value).replace("|", " · ")}</option>}
-      {options.map((o) => (
-        <option key={key(o)} value={key(o)}>
-          {o.text}
-        </option>
-      ))}
-    </select>
+    <Select label={label} value={key(value)} options={options} onPick={(v) => onChange(options.find((o) => o.value === v)!.choice)} />
   );
 }
 
-function step(p: Progress): [string, string | null] {
-  if (p.phase === "started") return ["Agent started", null];
-  if (p.phase === "section") return ["Section", p.detail];
-  if (p.phase === "warning") return ["Warning", p.detail];
-  if (p.phase === "ended") return ["Ended", p.error ?? "done"];
-  return [(p.tool ?? "").replace(/^mcp__review__/, "").replaceAll("_", " "), p.detail];
-}
-
-const fmt = (n: number) => n.toLocaleString();
-
-export function RunDetails({ runId, live }: { runId: number; live: boolean }) {
-  const [progress, setProgress] = useState<Progress[]>([]);
-  const [run, setRun] = useState<Run | null>(null);
-  const [prompt, setPrompt] = useState<string | null | undefined>(undefined);
-  const log = useRef<HTMLOListElement>(null);
-
-  useEffect(() => {
-    let on = true;
-    const load = () => {
-      invoke<Progress[]>("run_progress", { run: runId }).then((p) => on && setProgress(p));
-      invoke<Run | null>("run", { run: runId }).then((r) => on && setRun(r));
-    };
-    load();
-    // shortcut: polls once a second while the Run works; move to a push channel if it ever lags.
-    const timer = live ? setInterval(load, 1000) : undefined;
-    return () => {
-      on = false;
-      clearInterval(timer);
-    };
-  }, [runId, live]);
-
-  useEffect(() => {
-    if (live && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [live, progress.length]);
-
-  const windows = Object.entries(run?.rate_limit?.unifiedWindows ?? {});
+export function ReviewMenu({
+  model,
+  onModel,
+  runs,
+  shown,
+  onPick,
+  onDownload,
+  onDelete,
+}: {
+  model: ModelChoice | null;
+  onModel?: (c: ModelChoice) => void;
+  runs: Review["run"][];
+  shown: number | undefined;
+  onPick: (run: number) => void;
+  onDownload?: () => void;
+  onDelete?: () => void;
+}) {
+  const { error, options } = useModelOptions(model);
+  const pickModel = onModel && (error || (options && model));
+  useCommands(() =>
+    onModel && options && model
+      ? options
+          .filter((o) => o.value !== key(model))
+          .map((o) => ({ id: o.value, group: "Model for the next review", label: o.label, words: "model effort", find: true, run: () => onModel(o.choice) }))
+      : [],
+  );
+  if (!pickModel && !runs.length && !onDownload && !onDelete) return null;
   return (
-    <div className="run-details">
-      <ol ref={log} className="run-log" aria-label="Review progress" aria-live="polite">
-        {progress.map((p, i) => {
-          const [what, detail] = step(p);
-          return (
-            <li key={i} className={p.error || p.phase === "warning" ? "warn" : undefined}>
-              <time className="muted">{new Date(p.at).toLocaleTimeString()}</time>
-              <span className="what">{what}</span>
-              <span className="detail">
-                {detail}
-                {p.error && p.phase !== "ended" && <span className="muted"> ({p.error})</span>}
-              </span>
-            </li>
-          );
-        })}
-        {live && (
-          <li className="muted">
-            <time />
-            <span className="what">Working…</span>
-          </li>
-        )}
-      </ol>
-      {run && (
-        <dl className="run-usage">
-          <dt>Model</dt>
-          <dd>{modelLabel(run)}</dd>
-          {run.tokens && (
-            <>
-              <dt>Tokens</dt>
-              <dd>
-                {fmt(run.tokens.input_tokens + run.tokens.cache_creation_input_tokens + run.tokens.cache_read_input_tokens)} in
-                · {fmt(run.tokens.output_tokens)} out
-              </dd>
-            </>
+    <More label="Review options" trigger={<Icon name="down" />}>
+      {pickModel && (
+        <MenuGroup label="Model for the next review">
+          {options && model ? (
+            <Sub
+              label={options.find((o) => o.value === key(model))!.label}
+              value={key(model)}
+              options={options}
+              onPick={(v) => onModel(options.find((o) => o.value === v)!.choice)}
+            />
+          ) : (
+            <Item disabled title={error ?? undefined} onClick={() => {}}>
+              Models unavailable
+            </Item>
           )}
-          {run.cost_estimate_usd != null && (
-            <>
-              <dt>Cost</dt>
-              <dd>${run.cost_estimate_usd.toFixed(2)} estimate</dd>
-            </>
-          )}
-          {windows.map(([name, w]) => (
-            <Fragment key={name}>
-              <dt>{name.replace("_", "-")} window</dt>
-              <dd>
-                {Math.round(w.utilization * 100)}% used, resets {new Date(w.resetsAt * 1000).toLocaleTimeString()}
-              </dd>
-            </Fragment>
-          ))}
-        </dl>
+        </MenuGroup>
       )}
-      <details
-        onToggle={(e) => {
-          if ((e.target as HTMLDetailsElement).open && prompt === undefined)
-            invoke<string | null>("run_prompt", { run: runId }).then(setPrompt, (e) => setPrompt(String(e)));
-        }}
-      >
-        <summary>
-          View prompt{run && <span className="muted"> · {run.prompt_edited ? "edited" : "default"} template</span>}
-        </summary>
-        {prompt === null ? <p className="muted">Not rendered yet.</p> : <pre className="prompt-view">{prompt}</pre>}
-      </details>
-    </div>
+      {runs.length > 0 && (
+        <>
+          {pickModel && <Sep />}
+          <MenuGroup label="Review history">
+            <Radios
+              value={shown}
+              onPick={(run) => run !== undefined && onPick(run)}
+              options={[...runs].reverse().map((r) => ({
+                value: r.id,
+                label: (
+                  <>
+                    <span className="grow">{runWhen(r)}</span>
+                    <span className="muted">{r.state === "complete" ? r.head_sha?.slice(0, 7) : r.state}</span>
+                  </>
+                ),
+              }))}
+            />
+          </MenuGroup>
+        </>
+      )}
+      {(onDownload || onDelete) && <Sep />}
+      {onDownload && (
+        <Item onClick={onDownload}>
+          <Icon name="download" />
+          Download review log
+        </Item>
+      )}
+      {onDelete && (
+        <Item danger onClick={onDelete}>
+          <Icon name="trash" />
+          Delete review…
+        </Item>
+      )}
+    </More>
   );
+}
+
+export async function downloadRunLog(runId: number, repo: string, pr: number) {
+  const [progress, run, prompt] = await Promise.all([
+    invoke<Progress[]>("run_progress", { run: runId }),
+    invoke<RunUsage | null>("run", { run: runId }),
+    invoke<string | null>("run_prompt", { run: runId }),
+  ]);
+  if (!run) throw "This review no longer exists.";
+  return invoke<string>("save_run_log", { repo, pr, run: runId, text: runLogText(progress, run, prompt) });
 }

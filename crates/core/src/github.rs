@@ -130,47 +130,17 @@ pub fn ended_prs(spawner: &Spawner, login: &str, ids: &[String]) -> Result<Vec<S
         .collect())
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct FailingCheck {
-    pub name: String,
-    pub url: Option<String>,
-}
-
-const CHECKS_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullRequest { statusCheckRollup {
-  contexts(first: 100) { nodes { __typename
-    ... on CheckRun { name conclusion detailsUrl }
-    ... on StatusContext { context state targetUrl } } } } } } }"#;
-
-/// Fetched on hover, not in the poll query.
-// shortcut: first 100 checks only; page through `contexts` if a repo ever runs more.
-pub fn failing_checks(spawner: &Spawner, login: &str, id: &str) -> Result<Vec<FailingCheck>, String> {
-    let (query, id) = (format!("query={CHECKS_QUERY}"), format!("id={id}"));
-    let out = gh_as(spawner, login, &["api", "graphql", "-f", &query, "-f", &id])?;
-    let page: Value = serde_json::from_str(&out).map_err(|e| format!("checks: {e}"))?;
-    let nodes = page.pointer("/data/node/statusCheckRollup/contexts/nodes").and_then(Value::as_array);
-    let text = |n: &Value, k: &str| n.get(k).and_then(Value::as_str).map(str::to_owned);
-    Ok(nodes
-        .into_iter()
-        .flatten()
-        .filter_map(|n| {
-            let (name, outcome, url) = match text(n, "__typename").as_deref() {
-                Some("CheckRun") => (text(n, "name"), text(n, "conclusion"), text(n, "detailsUrl")),
-                _ => (text(n, "context"), text(n, "state"), text(n, "targetUrl")),
-            };
-            let failed = matches!(
-                outcome.as_deref(),
-                Some("FAILURE" | "ERROR" | "TIMED_OUT" | "CANCELLED" | "ACTION_REQUIRED" | "STARTUP_FAILURE")
-            );
-            failed.then(|| FailingCheck { name: name.unwrap_or_default(), url })
-        })
-        .collect())
-}
-
 pub fn pr_body(spawner: &Spawner, login: &str, id: &str) -> Result<String, String> {
     let query = "query=query($id: ID!) { node(id: $id) { ... on PullRequest { body } } }";
     let out = gh_as(spawner, login, &["api", "graphql", "-f", query, "-f", &format!("id={id}")])?;
     let page: Value = serde_json::from_str(&out).map_err(|e| format!("PR body: {e}"))?;
     Ok(page.pointer("/data/node/body").and_then(Value::as_str).unwrap_or_default().to_owned())
+}
+
+pub fn repo_labels(spawner: &Spawner, login: &str, repo: &str) -> Result<Vec<String>, String> {
+    let path = format!("repos/{repo}/labels?per_page=100");
+    let out = gh_as(spawner, login, &["api", "--paginate", &path, "--jq", ".[].name"])?;
+    Ok(out.lines().map(str::to_owned).collect())
 }
 
 const ISSUE_FIELDS: &str = "number title state url repository { nameWithOwner } labels(first: 10) { nodes { name color } }";
@@ -361,25 +331,6 @@ pub struct PrComment {
     pub body: String,
     #[serde(skip)]
     pub at: String,
-}
-
-const RESOLVED_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullRequest {
-  reviewThreads(first: 100) { nodes { id isResolved comments(first: 1) { nodes { id } } } }
-} } }"#;
-
-/// A Posted badge holds one or the other.
-// shortcut: first 100 threads; page through them if PRs ever carry more.
-pub fn resolved_threads(spawner: &Spawner, login: &str, id: &str) -> Result<Vec<String>, String> {
-    let (query, id) = (format!("query={RESOLVED_QUERY}"), format!("id={id}"));
-    let out = gh_as(spawner, login, &["api", "graphql", "-f", &query, "-f", &id])?;
-    let page: Value = serde_json::from_str(&out).map_err(|e| format!("Review threads: {e}"))?;
-    let threads = page.pointer("/data/node/reviewThreads/nodes").and_then(Value::as_array).cloned().unwrap_or_default();
-    let mut ids = Vec::new();
-    for t in threads.iter().filter(|t| t["isResolved"] == true) {
-        ids.extend(t["id"].as_str().map(str::to_owned));
-        ids.extend(t.pointer("/comments/nodes/0/id").and_then(Value::as_str).map(str::to_owned));
-    }
-    Ok(ids)
 }
 
 const CONTEXT_QUERY: &str = r#"query($id: ID!) { node(id: $id) { ... on PullRequest {

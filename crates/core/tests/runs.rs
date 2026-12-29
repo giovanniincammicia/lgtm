@@ -1,8 +1,11 @@
 mod support;
 
-use std::time::{Duration, Instant};
+use std::{
+    sync::mpsc,
+    time::{Duration, Instant},
+};
 
-use lgtm_core::{App, RowState, RunState};
+use lgtm_core::{App, EndedAs, ReviewEnd, RowState, RunState};
 use serde_json::json;
 use support::{
     Harness, alive, wait_for,
@@ -44,9 +47,19 @@ fn row(app: &App, pr: &str) -> Option<RowState> {
 
 fn until_running(app: &App, pr: &str) {
     let start = Instant::now();
-    while row(app, pr) != Some(RowState::Running) {
+    // The row says Running a moment before `stop_run` and `shutdown` can reach the Run; `busy` closes the gap.
+    while row(app, pr) != Some(RowState::Running) || !app.busy() {
         assert!(start.elapsed() < Duration::from_secs(20), "never started");
         std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Ends `work_queue` also when a test fails, or its thread scope would wait forever.
+struct Quit<'a>(&'a App);
+
+impl Drop for Quit<'_> {
+    fn drop(&mut self) {
+        self.0.shutdown();
     }
 }
 
@@ -194,9 +207,9 @@ fn quitting_interrupts_the_running_run_and_keeps_the_rest_queued() {
     app.queue_auto_review("PR_8").unwrap();
 
     std::thread::scope(|s| {
-        s.spawn(|| app.work_queue(&|| {}));
+        let _quit = Quit(&app);
+        s.spawn(|| app.work_queue(&|| {}, &|_| {}));
         until_running(&app, "PR_7");
-        app.shutdown();
     });
 
     assert_eq!(app.run(running).unwrap().unwrap().state, RunState::Interrupted);
@@ -241,7 +254,7 @@ fn stale_worktree_locks_are_cleared_at_launch() {
 }
 
 #[test]
-fn a_reviewed_row_carries_the_impact_and_merge_confidence() {
+fn a_reviewed_row_carries_the_impact_and_its_reason() {
     let (h, app) = three_prs();
     h.claude_script(&json!([
         { "call": "set_impact", "args": { "impact": "amber", "reason": "Touches start-up.", "summary": "Adds f." } },
@@ -254,8 +267,105 @@ fn a_reviewed_row_carries_the_impact_and_merge_confidence() {
     let pr = inbox.projects.iter().flat_map(|p| &p.groups).flat_map(|g| &g.prs).find(|p| p.id == "PR_7").unwrap();
     let review = pr.review.as_ref().unwrap();
     assert_eq!(review.state, RowState::Reviewed);
-    assert_eq!(
-        (review.impact.as_deref(), review.impact_reason.as_deref(), review.merge_confidence),
-        (Some("amber"), Some("Touches start-up."), Some(3))
-    );
+    assert_eq!((review.impact.as_deref(), review.impact_reason.as_deref()), (Some("amber"), Some("Touches start-up.")));
+}
+
+/// The Reviews `app` reports as ended while the queue works and `during` runs.
+fn ends(app: &App, during: impl FnOnce(&mpsc::Receiver<ReviewEnd>)) -> Vec<(u64, EndedAs)> {
+    let (tx, rx) = mpsc::channel();
+    let (seen, all) = mpsc::channel();
+    std::thread::scope(|s| {
+        let _quit = Quit(app);
+        s.spawn(move || {
+            app.work_queue(&|| {}, &|end| {
+                seen.send((end.pr.number, end.outcome)).unwrap();
+                tx.send(end).unwrap();
+            })
+        });
+        during(&rx);
+    });
+    all.iter().collect()
+}
+
+fn next_end(rx: &mpsc::Receiver<ReviewEnd>) -> ReviewEnd {
+    rx.recv_timeout(Duration::from_secs(20)).expect("no Review ended")
+}
+
+#[test]
+fn a_finished_review_is_reported_as_done_with_its_pr() {
+    let (h, app) = three_prs();
+    let change = app.pr_diff("PR_7").unwrap().changes.remove(0).id;
+    let section = |title| json!({ "title": title, "kind": "logic", "explanation": "x.", "impact": "green", "impact_reason": "y." });
+    h.claude_script(&json!([
+        { "call": "add_section", "args": section("One") },
+        { "call": "add_section", "args": section("Two") },
+        { "call": "explain_change", "args": { "change_id": change, "section_id": "s1", "note": "Adds f." } },
+        { "call": "set_impact", "args": { "impact": "green", "reason": "Small.", "summary": "Adds f." } },
+        { "call": "submit_merge_confidence", "args": { "score": 5, "reasons": ["Small."] } },
+        { "call": "finalize", "args": {} }
+    ]));
+    app.queue_review("PR_7", None, None).unwrap();
+
+    let seen = ends(&app, |rx| {
+        let end = next_end(rx);
+        assert_eq!((end.pr.id.as_str(), end.pr.repository.name_with_owner.as_str()), ("PR_7", "acme/web"));
+    });
+
+    assert_eq!(seen, [(7, EndedAs::Done)]);
+}
+
+#[test]
+fn a_review_that_ends_early_is_incomplete_when_it_kept_something_and_failed_when_not() {
+    let (h, app) = three_prs();
+    app.queue_review("PR_7", None, None).unwrap();
+
+    let seen = ends(&app, |rx| {
+        next_end(rx);
+        h.claude_script(&json!([
+            { "call": "add_section", "args": { "title": "Part", "kind": "logic", "explanation": "x.", "impact": "green", "impact_reason": "y." } }
+        ]));
+        app.queue_review("PR_8", None, None).unwrap();
+        next_end(rx);
+        h.claude_script(&json!([{ "sleep": 60 }]));
+        app.set_setting("run_timeout_minutes", "0.02").unwrap();
+        app.queue_review("PR_9", None, None).unwrap();
+        next_end(rx);
+    });
+
+    assert_eq!(seen, [(7, EndedAs::Failed), (8, EndedAs::Incomplete), (9, EndedAs::Failed)]);
+}
+
+#[test]
+fn a_review_the_user_stopped_or_cancelled_or_that_quitting_cut_off_is_not_reported() {
+    let (h, app) = three_prs();
+    h.claude_script(&json!([{ "sleep": 60 }]));
+    let stopped = app.queue_review("PR_7", None, None).unwrap();
+    let cancelled = app.queue_review("PR_8", None, None).unwrap();
+
+    let seen = ends(&app, |_| {
+        until_running(&app, "PR_7");
+        app.cancel_run(cancelled).unwrap();
+        app.stop_run(stopped).unwrap();
+        app.queue_review("PR_9", None, None).unwrap();
+        until_running(&app, "PR_9");
+    });
+
+    assert_eq!(seen, []);
+}
+
+#[test]
+fn a_review_an_earlier_launch_left_running_is_not_reported() {
+    let (h, app) = three_prs();
+    h.claude_script(&json!([{ "sleep": 60 }]));
+    app.queue_review("PR_7", None, None).unwrap();
+
+    std::thread::scope(|s| {
+        s.spawn(|| app.run_next().unwrap());
+        until_running(&app, "PR_7");
+        let next = h.app();
+        next.queue_review("PR_8", None, None).unwrap();
+        let seen = ends(&next, |_| until_running(&next, "PR_8"));
+        assert_eq!(seen, []);
+        app.shutdown();
+    });
 }

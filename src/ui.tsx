@@ -1,15 +1,51 @@
-import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Menu } from "@base-ui/react/menu";
 import { Dialog } from "@base-ui/react/dialog";
+import { Select as BaseSelect } from "@base-ui/react/select";
 import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { useCommands } from "./commands";
 
-export function More({ label, children }: { label: string; children: ReactNode }) {
+// Base UI links no description, so the text also sits in a hidden span the trigger points at.
+export function Tip({
+  text,
+  body,
+  side = "top",
+  children,
+}: {
+  text: string;
+  body?: ReactNode;
+  side?: "top" | "right" | "bottom";
+  children: ReactElement<{ "aria-label"?: string }>;
+}) {
+  const id = useId();
+  const describe = !!text && children.props["aria-label"] !== text;
+  return (
+    <Tooltip.Root disabled={!text}>
+      <Tooltip.Trigger delay={0} render={children} aria-describedby={describe ? id : undefined} />
+      {describe && (
+        <span id={id} className="sr-only">
+          {text}
+        </span>
+      )}
+      <Tooltip.Portal>
+        <Tooltip.Positioner className="tip-pos" side={side} sideOffset={6}>
+          <Tooltip.Popup className="tip" aria-hidden>
+            {body ?? text}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+export function More({ label, trigger = "⋯", children }: { label: string; trigger?: ReactNode; children: ReactNode }) {
   return (
     <Menu.Root>
       <Menu.Trigger className="icon" aria-label={label}>
-        ⋯
+        {trigger}
       </Menu.Trigger>
       <Popup align="end">{children}</Popup>
     </Menu.Root>
@@ -31,6 +67,35 @@ export function Item(props: { onClick: () => void; danger?: boolean; disabled?: 
     <Menu.Item className={props.danger ? "menu-item danger" : "menu-item"} onClick={props.onClick} disabled={props.disabled} title={props.title}>
       {props.children}
     </Menu.Item>
+  );
+}
+
+export function Choice<V>(props: {
+  label: string;
+  className: string;
+  trigger: ReactNode;
+  value: V;
+  options: { value: V; label: ReactNode; disabled?: boolean }[];
+  onPick: (v: V) => void;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger className={props.className} aria-label={props.label} title={props.label}>
+        {props.trigger}
+      </Menu.Trigger>
+      <Popup align="end">
+        <Radios {...props} />
+      </Popup>
+    </Menu.Root>
+  );
+}
+
+export function MenuGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Menu.Group>
+      <Menu.GroupLabel className="menu-cap">{label}</Menu.GroupLabel>
+      {children}
+    </Menu.Group>
   );
 }
 
@@ -57,7 +122,7 @@ export function Sub<V>(props: {
   );
 }
 
-function Radios<V>({ value, options, onPick }: { value: V; options: { value: V; label: ReactNode; disabled?: boolean }[]; onPick: (v: V) => void }) {
+export function Radios<V>({ value, options, onPick }: { value: V; options: { value: V; label: ReactNode; disabled?: boolean }[]; onPick: (v: V) => void }) {
   return (
     <Menu.RadioGroup value={value} onValueChange={(v) => v !== value && onPick(v as V)}>
       {options.map((o, i) => (
@@ -72,13 +137,57 @@ function Radios<V>({ value, options, onPick }: { value: V; options: { value: V; 
   );
 }
 
-export function Modal(props: { open: boolean; onClose: () => void; title: string; error?: string | null; children: ReactNode }) {
+// The page shortcuts skip a native select but not this one, so the keys that are both a shortcut
+// and a way to use the menu stop here. Escape must pass: Base UI listens for it on the document.
+const keepKeys = (e: KeyboardEvent) => {
+  if (e.key.length === 1 || e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
+};
+
+export function Select<V extends string>(props: {
+  id?: string;
+  label?: string;
+  value: V;
+  options: { value: V; label: string; about?: string; icon?: IconName }[];
+  onPick: (v: V) => void;
+}) {
+  const { value, options } = props;
+  const current = options.find((o) => o.value === value);
+  return (
+    <BaseSelect.Root id={props.id} items={options} value={value} onValueChange={(v) => v !== null && v !== value && props.onPick(v)}>
+      <BaseSelect.Trigger className="select" aria-label={props.label} onKeyDown={keepKeys}>
+        {current?.icon && <Icon name={current.icon} />}
+        <BaseSelect.Value className="select-value" />
+        <Icon name="down" />
+      </BaseSelect.Trigger>
+      <BaseSelect.Portal>
+        <BaseSelect.Positioner className="menu-pos" align="end" sideOffset={4} alignItemWithTrigger={false}>
+          <BaseSelect.Popup className="menu select-menu" onKeyDown={keepKeys}>
+            {options.map((o) => (
+              <BaseSelect.Item key={o.value} value={o.value} label={o.label} className="menu-item">
+                {o.icon && <Icon name={o.icon} />}
+                <span className="grow">
+                  <BaseSelect.ItemText>{o.label}</BaseSelect.ItemText>
+                  {o.about && <small>{o.about}</small>}
+                </span>
+                <span className="menu-check">
+                  <BaseSelect.ItemIndicator>✓</BaseSelect.ItemIndicator>
+                </span>
+              </BaseSelect.Item>
+            ))}
+          </BaseSelect.Popup>
+        </BaseSelect.Positioner>
+      </BaseSelect.Portal>
+    </BaseSelect.Root>
+  );
+}
+
+export function Modal(props: { open: boolean; onClose: () => void; title: ReactNode; error?: string | null; focus?: RefObject<HTMLElement | null>; children: ReactNode }) {
   const { open, onClose, title, children } = props;
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="backdrop" />
-        <Dialog.Popup className="dialog">
+        <Dialog.Popup className="dialog" initialFocus={props.focus}>
           <Dialog.Title>{title}</Dialog.Title>
           {props.error && <p role="alert">{props.error}</p>}
           {children}
@@ -144,6 +253,18 @@ export function Field({ label, hint, note, htmlFor, children }: { label: string;
 }
 
 export const TopSlot = createContext<HTMLElement | null>(null);
+export const TopTools = createContext<HTMLElement | null>(null);
+
+export function TopRefresh({ busy, onClick, title }: { busy: boolean; onClick: () => void; title: string }) {
+  const tools = useContext(TopTools);
+  if (!tools) return null;
+  return createPortal(
+    <button className={busy ? "icon-btn refresh busy" : "icon-btn refresh"} onClick={onClick} title={busy ? "Updating…" : title} aria-label={busy ? "Updating" : "Refresh"} aria-busy={busy}>
+      <Icon name="refresh" />
+    </button>,
+    tools,
+  );
+}
 
 export function ProjectSwitch<V>(props: { title?: string; value: V; options: { value: V; label: string; count?: number }[]; onPick: (v: V) => void }) {
   const slot = useContext(TopSlot);
@@ -182,7 +303,11 @@ export function ProjectSwitch<V>(props: { title?: string; value: V; options: { v
 export function Resizer({ name, edge, min = 160, max = 800 }: { name: string; edge: "left" | "right"; min?: number; max?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const grid = () => ref.current?.parentElement;
-  const width = () => parseFloat(getComputedStyle(grid()!).getPropertyValue(`--${name}`)) || min;
+  // Measured, not read from `--{name}`: its default may be a clamp().
+  const width = () => {
+    const [box, bar] = [grid()!.getBoundingClientRect(), ref.current!.getBoundingClientRect()];
+    return edge === "left" ? bar.left + 3 - box.left : box.right - bar.right + 3;
+  };
   const set = (w: number) => {
     const px = `${Math.round(Math.max(min, Math.min(max, w)))}px`;
     grid()?.style.setProperty(`--${name}`, px);
@@ -228,5 +353,152 @@ export function Resizer({ name, edge, min = 160, max = 800 }: { name: string; ed
       onPointerDown={down}
       onKeyDown={key}
     />
+  );
+}
+
+const ICONS = {
+  inbox: <path d="M2 9h3.5l1 2h3l1-2H14M2 9l1.5-6h9L14 9v4H2z" />,
+  issues: (
+    <>
+      <circle cx="8" cy="8" r="6" />
+      <circle cx="8" cy="8" r="1.2" fill="currentColor" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M2 4h3m3 0h6M2 8h7m3 0h2M2 12h2m3 0h7" />
+      <circle cx="6.5" cy="4" r="1.5" />
+      <circle cx="10.5" cy="8" r="1.5" />
+      <circle cx="5.5" cy="12" r="1.5" />
+    </>
+  ),
+  gear: (
+    <>
+      <circle cx="8" cy="8" r="2.1" />
+      <path d="M6.3 3.0Q6.3 1.5 7.1 1.4A6.7 6.7 0 0 1 8.9 1.4Q9.7 1.5 9.7 3.0A5.3 5.3 0 0 1 11.5 4.0Q12.7 3.3 13.3 3.9A6.7 6.7 0 0 1 14.2 5.5Q14.5 6.3 13.2 7.0A5.3 5.3 0 0 1 13.2 9.0Q14.5 9.7 14.2 10.5A6.7 6.7 0 0 1 13.3 12.1Q12.7 12.7 11.5 12.0A5.3 5.3 0 0 1 9.7 13.0Q9.7 14.5 8.9 14.6A6.7 6.7 0 0 1 7.1 14.6Q6.3 14.5 6.3 13.0A5.3 5.3 0 0 1 4.5 12.0Q3.3 12.7 2.7 12.1A6.7 6.7 0 0 1 1.8 10.5Q1.5 9.7 2.8 9.0A5.3 5.3 0 0 1 2.8 7.0Q1.5 6.3 1.8 5.5A6.7 6.7 0 0 1 2.7 3.9Q3.3 3.3 4.5 4.0A5.3 5.3 0 0 1 6.3 3.0z" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M6.3 6.3a1.8 1.8 0 1 1 2.5 1.6c-.5.3-.8.7-.8 1.3M8 11.3v.01" />
+    </>
+  ),
+  diff: <path d="M4.5 2v5M2 4.5h5M9 11.5h5M10 2.5l-4 11" />,
+  folder: <path d="M2 4.5h4l1.5 1.5H14v6.5H2z" />,
+  plus: <path d="M8 3v10M3 8h10" />,
+  check: <path d="M3 8.5l3.2 3.2L13 4.5" />,
+  keyboard: <path d="M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6" />,
+  filter: <path d="M2 3h12L9.5 8.5V13l-3-1.5V8.5z" />,
+  refresh: <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />,
+  pencil: <path d="M10.8 2.7l2.5 2.5L5.5 13H3v-2.5zM9.3 4.2l2.5 2.5" />,
+  copy: <path d="M5.5 5.5h7v7h-7zM3.5 10.5v-7h7" />,
+  move: <path d="M2.5 8h10M9 4.5L12.5 8 9 11.5" />,
+  down: <path d="M4 6l4 4 4-4" />,
+  download: <path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M2.5 13.5h11" />,
+  x: <path d="M4 4l8 8M12 4l-8 8" />,
+  lanes: <path d="M2.5 3h3v10h-3zM6.5 3h3v7h-3zM10.5 3h3v4h-3z" />,
+  trash: <path d="M2.5 4.5h11M6 4.5V2.5h4v2M4 4.5l.7 9h6.6l.7-9" />,
+  desktop: <path d="M2 3h12v8H2zM6 13.5h4M8 11v2.5" />,
+  panes: <path d="M2 3h12v10H2zM6.5 3v10M6.5 8H14" />,
+  terminal: <path d="M2 3h12v10H2zM4.5 6l2 2-2 2M8.5 10h3" />,
+  person: (
+    <>
+      <circle cx="8" cy="5.5" r="2.5" />
+      <path d="M3 13.5c.5-3 2.5-4 5-4s4.5 1 5 4" />
+    </>
+  ),
+  alert: <path d="M8 2.5L14.5 13.5H1.5zM8 6.5v3M8 11.5v.01" />,
+};
+type IconName = keyof typeof ICONS;
+
+export function Icon({ name }: { name: IconName }) {
+  return (
+    <svg
+      className="icon-svg"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+/** `hotkey`: `?` toggles the list too, for pages that already had that key. */
+/** The large drawing in src-tauri/icons/icon.svg, without its tile. */
+export function Logo() {
+  return (
+    <svg className="logo" viewBox="63 147 386 218" width="35" height="20" aria-hidden="true" focusable="false">
+      <path
+        d="M182 166L82 256L182 346M330 166L430 256L330 346"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="38"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        className="logo-pupil"
+        fillRule="evenodd"
+        d="M256 198A58 58 0 0 1 256 314H208Q198 314 198 304V256A58 58 0 0 1 256 198ZM233 256a23 23 0 1 0 46 0a23 23 0 1 0 -46 0Z"
+      />
+    </svg>
+  );
+}
+
+export function KeysHelp({ keys, hotkey }: { keys: [string, string][]; hotkey?: boolean }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]")) return;
+      if (hotkey && e.key === "?") setOpen((o) => !o);
+      else if (e.key === "Escape" && open) setOpen(false);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hotkey, open]);
+  useCommands(() => [{ group: "Go to", label: "Keyboard shortcuts", keys: hotkey ? "?" : undefined, run: () => setOpen(true) }]);
+  return (
+    <>
+      <button
+        className="icon-btn"
+        title="Keyboard shortcuts"
+        aria-label="Keyboard shortcuts"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Icon name="keyboard" />
+      </button>
+      {open && (
+        <div className="palette-bg" onClick={() => setOpen(false)}>
+          <div className="palette help" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
+            <h3>Keyboard</h3>
+            <dl>
+              {keys.map(([k, what]) => (
+                <div key={k}>
+                  <dt>
+                    {k.split("  ").map((x) => (
+                      <kbd key={x}>{x}</kbd>
+                    ))}
+                  </dt>
+                  <dd>{what}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

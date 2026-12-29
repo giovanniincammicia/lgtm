@@ -9,8 +9,8 @@ Anything a Review points out about a PR, of kind *problem* (something possibly w
 _Avoid_: Suggestion, issue, comment
 
 **Finding state**:
-Where you have put a Finding: *Open* or *Ignored*. Only you set it. There is no *Accepted* state: which Findings go into a GitHub review is chosen in the post preview's checklist, not stored on the Finding. The *resolved* marker a Run sets and the Posted badge are separate from it.
-_Avoid_: Status, Todo/Done, Resolved (as a state)
+Where you have put a Finding: *Open* or *Ignored*. Only you set it. There is no *Accepted* state: which Findings go into a GitHub review is chosen in the post preview's checklist, not stored on the Finding. The *Fixed* marker a Run sets when it finds the problem gone from the code and the Posted badge are separate from it.
+_Avoid_: Status, Todo/Done, Resolved (GitHub's word for a closed conversation)
 
 **Section**:
 A logical slice of a PR's changes (for example UI or logic) that a Review explains as a unit.
@@ -25,7 +25,7 @@ The AI review of one PR; each PR has at most one.
 _Avoid_: Report
 
 **Run**:
-One generation of a Review, for example after a new push or a re-run. An internal term: the app presents one Review that updates, with Runs as dots on a small timeline.
+One generation of a Review, for example after a new push or a re-run. An internal term: the app presents one Review that updates, with its Runs listed under "Review history" in the Re-run menu.
 _Avoid_: Attempt, version
 
 **Incomplete**:
@@ -73,7 +73,7 @@ A change to a Review suggested from a Thread (edit a Finding, add one, or sugges
 _Avoid_: Suggestion, edit, patch
 
 **Lane**:
-A column of the Issues board, defined by one GitHub label and titled by it; an open Issue sits in the leftmost Lane whose label it carries. The first Lane, Triage, has no label and takes every open Issue no other Lane claims. The Lane list is global, and a Project may override it.
+A column of the Issues board, defined by one GitHub label and titled by it; an open Issue sits in the leftmost Lane whose label it carries. The first Lane, Triage, has no label and takes every open Issue no other Lane claims. The Lane list is global, and a Project may override it. Until a list is chosen, the Lanes are the triage labels (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix) the repos have, or bug and enhancement when they have none.
 _Avoid_: Column, bucket, role
 
 **Untriaged**:
@@ -87,6 +87,10 @@ _Avoid_: Auto-run, background review
 **Repo setup**:
 The one-time choices for a newly found repo: its Project, its local clone, and its Auto-review switch. Its account and Lanes come from the Project. Skipping it leaves the repo usable with no Project and Auto-review off.
 _Avoid_: Onboarding, repo config
+
+**Command bar**:
+The box that opens with Ctrl/Cmd K on every page to find something or do an action of the app.
+_Avoid_: Palette, quick open, omni-bar
 
 **Repos folder**:
 A folder on your machine that the app searches for local clones. You may have several.

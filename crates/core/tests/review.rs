@@ -1,6 +1,6 @@
 mod support;
 
-use lgtm_core::{Anchor, App, FindingEdit, NewFinding, Review, RowReview, RunState, Size, Tour};
+use lgtm_core::{Anchor, App, FindingEdit, NewFinding, Review, RowReview, RunState, Tour};
 use serde_json::{Value, json};
 use support::{
     Harness,
@@ -511,7 +511,7 @@ fn real_claude_builds_a_review_through_the_review_server() {
 }
 
 #[test]
-fn a_section_carries_its_line_counts_and_size_chip() {
+fn a_section_carries_its_line_counts() {
     let p = pr7();
     let mut steps = p.whole();
     steps.push(finalize());
@@ -519,8 +519,8 @@ fn a_section_carries_its_line_counts_and_size_chip() {
     let review = p.run(Value::Array(steps));
 
     // s1 explains every Change: src/lib.rs +2 −2, src/new.rs +1, CLAUDE.md +1 −1.
-    let sizes: Vec<(u64, u64, Size)> = review.sections.iter().map(|s| (s.additions, s.deletions, s.size)).collect();
-    assert_eq!(sizes, [(4, 3, Size::S), (0, 0, Size::S)]);
+    let counts: Vec<(u64, u64)> = review.sections.iter().map(|s| (s.additions, s.deletions)).collect();
+    assert_eq!(counts, [(4, 3), (0, 0)]);
 }
 
 #[test]

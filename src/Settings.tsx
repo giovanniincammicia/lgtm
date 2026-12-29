@@ -5,7 +5,10 @@ import { ModelPicker, type ModelChoice } from "./RunPanel";
 import { Doctor } from "./Doctor";
 import { PromptsSection } from "./Prompts";
 import { RepoSetupNotice } from "./RepoSetup";
-import { Field, Item, Modal, More, Resizer, Seg, Sep, Sub, Toggle } from "./ui";
+import { Choice, Field, Icon, Modal, Resizer, Seg, Select, Toggle } from "./ui";
+import { copyText } from "./Post";
+import { toast } from "./toast";
+import { useCommands, type Command } from "./commands";
 
 type Account = { login: string; active: boolean; ok: boolean };
 type Project = { id: number; name: string; account: string; account_available: boolean };
@@ -21,8 +24,16 @@ type Repo = {
 type PickerRepo = { name: string; project: number | null };
 type CloneProposal = { repo: string; path: string; tracked: boolean };
 
-const CATEGORIES = ["Repositories", "Review", "Assistant", "Integrations", "Doctor", "About"] as const;
-type Category = (typeof CATEGORIES)[number];
+/** What each one holds, for the command bar. */
+export const CATEGORIES = {
+  Repositories: "Repos, Projects, clones, Auto-review, a Project's Lanes",
+  Review: "Model, large diff, time limit, pause auto-review",
+  AI: "Chat model, prompts",
+  Integrations: "Editor, triage, Inbox refresh, updates, Lanes",
+  Doctor: "Checks the tools lgtm needs",
+  About: "Version, source code, licences",
+};
+type Category = keyof typeof CATEGORIES;
 
 export function Settings({ start, newProject }: { start?: Category; newProject?: string[] }) {
   const [cat, setCat] = useState<Category>(start ?? "Repositories");
@@ -30,7 +41,7 @@ export function Settings({ start, newProject }: { start?: Category; newProject?:
     <div className="settings">
       <Resizer name="settings-side-w" edge="left" />
       <nav className="side" aria-label="Settings categories">
-        {CATEGORIES.map((c) => (
+        {(Object.keys(CATEGORIES) as Category[]).map((c) => (
           <button key={c} className="side-item" aria-current={c === cat ? "page" : undefined} onClick={() => setCat(c)}>
             {c}
           </button>
@@ -41,7 +52,7 @@ export function Settings({ start, newProject }: { start?: Category; newProject?:
           <Repositories newProject={newProject} />
         ) : cat === "Review" ? (
           <ReviewPane />
-        ) : cat === "Assistant" ? (
+        ) : cat === "AI" ? (
           <AssistantPane />
         ) : cat === "Integrations" ? (
           <IntegrationsPane />
@@ -76,6 +87,12 @@ function AboutPane() {
   useEffect(() => {
     getVersion().then(setVersion, () => {});
   }, []);
+  const openSource = () => invoke("open_url", { url: REPO }).catch((e) => setNote(failed(e)));
+  const openLicences = () => invoke("open_licences").then(() => setNote(null), (e) => setNote(failed(e)));
+  useCommands(() => [
+    { group: "This page", label: "Open on GitHub", detail: "Source code", run: openSource },
+    { group: "This page", label: "Licences", run: openLicences },
+  ]);
   return (
     <section>
       <PaneHead title="About" sub="Version, author and licences." />
@@ -85,10 +102,10 @@ function AboutPane() {
         </Field>
         <Field label="Made by">Giovanni Incammicia</Field>
         <Field label="Source code" hint={REPO.replace("https://", "")}>
-          <button onClick={() => invoke("open_url", { url: REPO }).catch((e) => setNote(failed(e)))}>Open on GitHub</button>
+          <button onClick={openSource}>Open on GitHub</button>
         </Field>
         <Field label="Licence" hint="Apache-2.0" note={<Note note={note} />}>
-          <button onClick={() => invoke("open_licences").then(() => setNote(null), (e) => setNote(failed(e)))}>Licences</button>
+          <button onClick={openLicences}>Licences</button>
         </Field>
       </div>
     </section>
@@ -144,7 +161,7 @@ function ReviewPane() {
 function AssistantPane() {
   return (
     <section>
-      <PaneHead title="Assistant" sub="Chat defaults and the prompts the agent gets." />
+      <PaneHead title="AI" sub="Chat defaults and the prompts the agent gets." />
       <h2 className="sub">Chat</h2>
       <div className="fields">
         <ModelSetting
@@ -218,13 +235,18 @@ function Lanes({ project }: { project: number | null }) {
           }
         />
       )}
-      {lanes !== null && <LaneList lanes={lanes} onChange={save} />}
+      {lanes !== null && <LaneList project={project} lanes={lanes} onChange={save} />}
     </div>
   );
 }
 
-function LaneList({ lanes, onChange }: { lanes: string[]; onChange: (l: string[]) => void }) {
+function LaneList({ project, lanes, onChange }: { project: number | null; lanes: string[]; onChange: (l: string[]) => void }) {
   const [label, setLabel] = useState("");
+  const [known, setKnown] = useState<string[]>([]);
+  useEffect(() => {
+    invoke<string[]>("repo_labels", { project }).then(setKnown, () => setKnown([]));
+  }, [project]);
+  const offered = known.filter((k) => !lanes.some((l) => l.toLowerCase() === k.toLowerCase()));
   const move = (i: number, by: number) => {
     const l = [...lanes];
     [l[i], l[i + by]] = [l[i + by], l[i]];
@@ -262,7 +284,12 @@ function LaneList({ lanes, onChange }: { lanes: string[]; onChange: (l: string[]
         ))}
       </ul>
       <form className="row" onSubmit={add}>
-        <input aria-label="Label for a new Lane" placeholder="label" value={label} onChange={(e) => setLabel(e.target.value)} spellCheck={false} />
+        <input aria-label="Label for a new Lane" placeholder="label" list="lane-labels" value={label} onChange={(e) => setLabel(e.target.value)} spellCheck={false} />
+        <datalist id="lane-labels">
+          {offered.map((l) => (
+            <option key={l} value={l} />
+          ))}
+        </datalist>
         <button disabled={!label.trim()}>Add Lane</button>
       </form>
     </>
@@ -377,6 +404,18 @@ function ModelSetting(props: {
   );
 }
 
+const TRIAGE_TARGETS: Parameters<typeof Select>[0]["options"] = [
+  { value: "desktop", label: "Claude desktop app", icon: "desktop", about: "New session in the app, in the repo's linked clone." },
+  { value: "orca", label: "Orca", icon: "panes", about: "The linked clone must be one of its workspaces." },
+  { value: "terminal", label: "Terminal", icon: "terminal", about: "New session in a terminal window, in the linked clone." },
+];
+
+const turn = (name: string, on: boolean, change: (on: boolean) => void): Command => ({
+  group: "This page",
+  label: `Turn ${on ? "off" : "on"} ${name}`,
+  run: () => change(!on),
+});
+
 function TriageSetting() {
   const [target, setTarget] = useState("desktop");
   const [note, setNote] = useState<NoteState>(null);
@@ -387,17 +426,22 @@ function TriageSetting() {
     setTarget(t);
     invoke("set_triage_target", { target: t }).then(() => setNote(saved), (e) => setNote(failed(e)));
   };
+  useCommands(() =>
+    TRIAGE_TARGETS.filter((o) => o.value !== target).map((o) => ({ group: "This page", label: `Open triage in ${o.label}`, run: () => change(o.value) })),
+  );
   return (
     <Field
       label="Open triage in"
       htmlFor="triage-target"
-      hint="The terminal is also the fallback when the desktop app can't be reached."
+      hint="If the app can't be reached, triage opens in the terminal."
       note={<Note note={note} />}
     >
-      <select id="triage-target" value={target} onChange={(e) => change(e.target.value)}>
-        <option value="desktop">Claude desktop app</option>
-        <option value="terminal">Terminal</option>
-      </select>
+      <Select
+        id="triage-target"
+        value={target}
+        onPick={change}
+        options={TRIAGE_TARGETS}
+      />
     </Field>
   );
 }
@@ -413,6 +457,7 @@ function UpdatesSetting() {
     setOn(next);
     invoke("set_check_updates", { on: next }).then(() => setNote(saved), (e) => setNote(failed(e)));
   };
+  useCommands(() => (on === null ? [] : [turn("Check for updates", on, change)]));
   return (
     <Field label="Check for updates" hint="At launch. A newer version shows in the Inbox; nothing installs until you pick Update." note={<Note note={note} />}>
       {on !== null && <Toggle label={on ? "On" : "Off"} name="Check for updates" on={on} onChange={change} />}
@@ -421,26 +466,23 @@ function UpdatesSetting() {
 }
 
 function AfterCreateSetting() {
-  const [then, setThen] = useState("nothing");
+  const [on, setOn] = useState<boolean | null>(null);
   const [note, setNote] = useState<NoteState>(null);
   useEffect(() => {
-    invoke<string>("after_create_issue").then(setThen, (e) => setNote(failed(e)));
+    invoke<string>("after_create_issue").then((then) => setOn(then === "triage"), (e) => setNote(failed(e)));
   }, []);
-  const change = (t: string) => {
-    setThen(t);
-    invoke("set_after_create_issue", { then: t }).then(() => setNote(saved), (e) => setNote(failed(e)));
+  const change = (next: boolean) => {
+    setOn(next);
+    invoke("set_after_create_issue", { then: next ? "triage" : "nothing" }).then(() => setNote(saved), (e) => setNote(failed(e)));
   };
+  useCommands(() => (on === null ? [] : [turn("Open triage after creating an Issue", on, change)]));
   return (
     <Field
-      label="After creating an Issue"
-      htmlFor="after-create-issue"
-      hint="From a Finding. With Do nothing, the Issue badge offers Triage while the Issue is untriaged."
+      label="Open triage after creating an Issue"
+      hint="From a Finding. When off, the Issue badge offers Triage while the Issue is untriaged."
       note={<Note note={note} />}
     >
-      <select id="after-create-issue" value={then} onChange={(e) => change(e.target.value)}>
-        <option value="nothing">Do nothing</option>
-        <option value="triage">Open triage on it</option>
-      </select>
+      {on !== null && <Toggle label={on ? "On" : "Off"} name="Open triage after creating an Issue" on={on} onChange={change} />}
     </Field>
   );
 }
@@ -490,7 +532,6 @@ type Dialog =
   | { kind: "add"; tab: "folder" | "scan" }
   | { kind: "roots" }
   | { kind: "new-project"; tick?: string[] }
-  | { kind: "rename"; project: Project }
   | { kind: "delete"; project: Project }
   | { kind: "pick"; project: Project }
   | { kind: "lanes"; project: Project }
@@ -501,8 +542,8 @@ function Repositories({ newProject }: { newProject?: string[] }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [repos, setRepos] = useState<Repo[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(newProject ? { kind: "new-project", tick: newProject } : null);
+  const [renaming, setRenaming] = useState<number | null>(null);
 
   const load = useCallback(() => {
     Promise.all([invoke<Account[]>("accounts"), invoke<Project[]>("projects"), invoke<Repo[]>("repos")]).then(
@@ -535,93 +576,121 @@ function Repositories({ newProject }: { newProject?: string[] }) {
     setDialog(d);
   };
   const clearCache = () =>
-    act("clear_cache").then(() => setStatus("Cache clones removed."), () => {});
+    act("clear_cache").then(() => toast("Cache clones removed"), () => {});
 
   const groups: { project: Project | null; repos: Repo[] }[] = [
     ...projects.map((p) => ({ project: p, repos: repos.filter((r) => r.project === p.id) })),
     { project: null, repos: repos.filter((r) => r.project === null) },
   ].filter((g) => g.project || g.repos.length);
 
+  useCommands(() => [
+    { group: "This page", label: "Add repo", run: () => open({ kind: "add", tab: "folder" }) },
+    { group: "This page", label: "Clear cache clones", run: clearCache },
+    ...projects.flatMap((p): Command[] => {
+      const it = (label: string, run: () => void, off?: string | null): Command => ({ id: `${label} ${p.id}`, group: "This page", label, detail: p.name, off, run });
+      const signedOut = p.account_available ? null : `gh is no longer logged in to ${p.account}. Run gh auth login, then reload.`;
+      return [
+        it("Add from GitHub", () => open({ kind: "pick", project: p }), signedOut),
+        ...(signedOut ? [it("Reload accounts", load)] : []),
+        it("Issues board Lanes", () => open({ kind: "lanes", project: p })),
+        it("Rename", () => setRenaming(p.id)),
+        it("Delete project", () => open({ kind: "delete", project: p })),
+      ];
+    }),
+  ]);
+
   return (
     <section>
-      <PaneHead
-        title="Repositories"
-        sub={
-          accounts?.length ? (
-            <>
-              Repos you track, by project. gh accounts:{" "}
-              {accounts.map((a) => (a.ok ? a.login : `${a.login} (token not working)`)).join(", ")}.
-            </>
-          ) : (
-            "Repos you track, by project. Accounts come from gh."
-          )
-        }
-      >
-        <More label="More repository actions">
-          <Item onClick={() => open({ kind: "roots" })}>Repos folders…</Item>
-          <Item onClick={() => open({ kind: "add", tab: "scan" })}>Find clones now</Item>
-          <Item onClick={() => open({ kind: "new-project" })} disabled={!accounts?.length}>
-            New Project…
-          </Item>
-          <Item onClick={load}>Reload accounts</Item>
-          <Sep />
-          <Item danger onClick={clearCache}>
-            Clear cache clones
-          </Item>
-        </More>
+      <PaneHead title="Repositories" />
+      <div className="row" style={{ marginBottom: "var(--s4)" }}>
         <button className="primary" onClick={() => open({ kind: "add", tab: "folder" })}>
-          Add repo
+          <Icon name="plus" /> Add repo
         </button>
-      </PaneHead>
+        <button onClick={() => open({ kind: "new-project" })} disabled={!accounts?.length}>
+          New Project
+        </button>
+      </div>
       {error && <p role="alert">{error}</p>}
-      {status && (
-        <p role="status" className="muted">
-          {status}
-        </p>
-      )}
       <RepoSetupNotice refresh={repos} onDone={load} />
       {accounts === null && !error && <p className="muted">Reading accounts from gh…</p>}
       {accounts?.length === 0 && (
         <p>
-          gh is not logged in to any GitHub account. Run <code>gh auth login</code>, then Reload accounts.
+          gh is not logged in to any GitHub account. Run <code>gh auth login</code>, then{" "}
+          <button className="linkbtn" onClick={load}>
+            reload accounts
+          </button>
+          .
         </p>
       )}
       <div className="stack">
         {groups.map(({ project: p, repos: rs }) => (
           <section key={p?.id ?? "none"}>
             <header className="group-head">
-              <h2>{p?.name ?? "No Project"}</h2>
+              {p && renaming === p.id ? (
+                <input
+                  className="rename"
+                  aria-label="Project name"
+                  defaultValue={p.name}
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") e.currentTarget.value = p.name;
+                    if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+                  }}
+                  onBlur={(e) => {
+                    const name = e.currentTarget.value.trim();
+                    setRenaming(null);
+                    if (name && name !== p.name) act("rename_project", { id: p.id, name }).catch(() => {});
+                  }}
+                />
+              ) : (
+                <h2>
+                  {p ? (
+                    <button className="name" title="Rename" onClick={() => setRenaming(p.id)}>
+                      {p.name}
+                    </button>
+                  ) : (
+                    "No Project"
+                  )}
+                </h2>
+              )}
               {p && (
-                <span
+                <Choice
+                  label="Change account"
                   className={p.account_available ? "chip" : "chip warn"}
-                  title={p.account_available ? "gh account" : `gh is no longer logged in to ${p.account}. Run gh auth login, or change the account.`}
-                >
-                  {p.account}
-                  {!p.account_available && " · signed out"}
-                </span>
+                  trigger={
+                    <>
+                      {p.account}
+                      {!p.account_available && " · signed out"} <span aria-hidden>▾</span>
+                    </>
+                  }
+                  value={p.account}
+                  options={[
+                    ...(accounts?.some((a) => a.login === p.account) ? [] : [{ value: p.account, label: `${p.account} (signed out)`, disabled: true }]),
+                    ...(accounts ?? []).map((a) => ({ value: a.login, label: a.login })),
+                  ]}
+                  onPick={(account) => act("set_project_account", { id: p.id, account }).catch(() => {})}
+                />
+              )}
+              {p && !p.account_available && (
+                <button className="linkbtn" title={`gh is no longer logged in to ${p.account}. Run gh auth login, then reload.`} onClick={load}>
+                  Reload accounts
+                </button>
               )}
               <span className="grow" />
               {p && (
-                <More label={`${p.name} actions`}>
-                  <Item onClick={() => open({ kind: "pick", project: p })} disabled={!p.account_available}>
-                    Add repos from GitHub…
-                  </Item>
-                  <Item onClick={() => open({ kind: "rename", project: p })}>Rename…</Item>
-                  <Item onClick={() => open({ kind: "lanes", project: p })}>Issues board Lanes…</Item>
-                  <Sub
-                    label="Change account"
-                    value={p.account}
-                    options={[
-                      ...(accounts?.some((a) => a.login === p.account) ? [] : [{ value: p.account, label: `${p.account} (signed out)`, disabled: true }]),
-                      ...(accounts ?? []).map((a) => ({ value: a.login, label: a.login })),
-                    ]}
-                    onPick={(account) => act("set_project_account", { id: p.id, account }).catch(() => {})}
-                  />
-                  <Sep />
-                  <Item danger onClick={() => open({ kind: "delete", project: p })}>
-                    Delete project
-                  </Item>
-                </More>
+                <>
+                  <button className="ghost" onClick={() => open({ kind: "pick", project: p })} disabled={!p.account_available}>
+                    <Icon name="plus" /> Add from GitHub
+                  </button>
+                  <span className="hover-acts">
+                    <button className="icon" aria-label="Issues board Lanes" title="Issues board Lanes" onClick={() => open({ kind: "lanes", project: p })}>
+                      <Icon name="lanes" />
+                    </button>
+                    <button className="icon danger-ink" aria-label="Delete project" title="Delete project" onClick={() => open({ kind: "delete", project: p })}>
+                      <Icon name="trash" />
+                    </button>
+                  </span>
+                </>
               )}
             </header>
             <ul className="list">
@@ -633,14 +702,20 @@ function Repositories({ newProject }: { newProject?: string[] }) {
           </section>
         ))}
       </div>
+      <h2 className="sub">Cache clones</h2>
+      <div className="row">
+        <p className="muted grow">Copies the app made for repos with no linked clone. They are made again on the next review.</p>
+        <button onClick={clearCache}>Clear cache clones</button>
+      </div>
 
       <AddRepoDialog
         open={dialog?.kind === "add"}
         tab={dialog?.kind === "add" ? dialog.tab : "folder"}
         onTab={(tab) => setDialog({ kind: "add", tab })}
+        onRoots={() => open({ kind: "roots" })}
         onClose={close}
         onAdded={(name) => {
-          setStatus(`Added ${name}.`);
+          toast(`Added ${name}`);
           load();
         }}
       />
@@ -652,16 +727,6 @@ function Repositories({ newProject }: { newProject?: string[] }) {
         ungrouped={repos.filter((r) => r.project === null).map((r) => r.name)}
         tick={dialog?.kind === "new-project" ? dialog.tick : undefined}
         act={act}
-        onClose={close}
-      />
-      <TextDialog
-        error={error}
-        open={dialog?.kind === "rename"}
-        title="Rename project"
-        label="Name"
-        initial={dialog?.kind === "rename" ? dialog.project.name : ""}
-        submit="Rename"
-        onSubmit={(name) => dialog?.kind === "rename" && act("rename_project", { id: dialog.project.id, name }).then(close)}
         onClose={close}
       />
       <TextDialog
@@ -709,13 +774,31 @@ function Repositories({ newProject }: { newProject?: string[] }) {
 
 function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Project[]; act: Act; onLink: () => void }) {
   const quiet = (p: Promise<void>) => p.catch(() => {});
+  const copyPath = () => quiet(copyText(r.clone!));
+  const move = (project: number | null) => quiet(act("move_repo", { name: r.name, project }));
+  const untrack = () => quiet(act("untrack_repo", { name: r.name }));
+  const autoReview = (on: boolean) => quiet(act("set_repo_auto_review", { name: r.name, on }));
+  const cloneLabel = r.clone ? "Change clone folder" : "Link a local clone";
+  const places = [...projects.map((p) => ({ value: p.id as number | null, label: p.name })), { value: null, label: "No Project" }];
+  useCommands(() => {
+    const it = (label: string, run: () => void): Command => ({ group: "Repos", label, detail: r.name, find: true, run });
+    return [
+      it(`Turn ${r.auto_review ? "off" : "on"} Auto-review`, () => autoReview(!r.auto_review)),
+      ...(r.clone ? [it("Copy path", copyPath)] : []),
+      it(cloneLabel, onLink),
+      ...places.filter((p) => p.value !== r.project).map((p) => ({ ...it(`Move to ${p.label}`, () => move(p.value)), id: `${r.name} ${p.value}` })),
+      it("Untrack", untrack),
+    ];
+  });
   return (
     <li className="list-row">
-      <span className="repo">{r.name}</span>
+      <span className="repo" title={r.name}>
+        {r.name}
+      </span>
       {r.clone ? (
-        <span className="clone" title="Linked local clone">
+        <span className="clone" title={r.clone}>
           <i className="cdot ok" />
-          <code>{r.clone}</code>
+          Linked clone
         </span>
       ) : r.cached ? (
         <span className="clone muted" title="Cache clone in the app's cache folder">
@@ -729,31 +812,39 @@ function RepoRow({ repo: r, projects, act, onLink }: { repo: Repo; projects: Pro
         </span>
       )}
       <span className="grow" />
+      <span className="hover-acts">
+        {r.clone && (
+          <button className="icon" aria-label="Copy path" title="Copy path" onClick={copyPath}>
+            <Icon name="copy" />
+          </button>
+        )}
+        <button className="icon" aria-label={cloneLabel} title={cloneLabel} onClick={onLink}>
+          <Icon name="folder" />
+        </button>
+        <Choice
+          label="Move to project"
+          className="icon"
+          trigger={<Icon name="move" />}
+          value={r.project}
+          options={places}
+          onPick={move}
+        />
+        <button
+          className="icon danger-ink"
+          aria-label="Untrack"
+          title="Untrack: leaves its Project and the Inbox. Reviews are kept; add it again any time."
+          onClick={untrack}
+        >
+          <Icon name="x" />
+        </button>
+      </span>
       <Toggle
         label="Auto-review"
         name={`Auto-review ${r.name}`}
         title="Review new PRs that need my review or are mine as they appear"
         on={r.auto_review}
-        onChange={(on) => quiet(act("set_repo_auto_review", { name: r.name, on }))}
+        onChange={autoReview}
       />
-      <More label={`${r.name} actions`}>
-        <Item onClick={onLink}>{r.clone ? "Change clone folder…" : "Link a local clone…"}</Item>
-        <Sub
-          label="Move to project"
-          value={r.project}
-          options={[...projects.map((p) => ({ value: p.id as number | null, label: p.name })), { value: null, label: "No Project" }]}
-          onPick={(project) => quiet(act("move_repo", { name: r.name, project }))}
-        />
-        {r.project !== null && <Item onClick={() => quiet(act("move_repo", { name: r.name, project: null }))}>Remove from project</Item>}
-        <Sep />
-        <Item
-          danger
-          title="Stop tracking: leaves its Project and the Inbox. Reviews are kept; add it again any time."
-          onClick={() => quiet(act("untrack_repo", { name: r.name }))}
-        >
-          Untrack
-        </Item>
-      </More>
     </li>
   );
 }
@@ -857,13 +948,17 @@ function NewProjectDialog(props: {
         <label htmlFor="new-project-account" className="field-label">
           gh account
         </label>
-        <select id="new-project-account" value={account} onChange={(e) => setAccount(e.target.value)}>
-          {accounts.map((a) => (
-            <option key={a.login} value={a.login}>
-              {a.login}
-            </option>
-          ))}
-        </select>
+        <Select
+          id="new-project-account"
+          value={account}
+          onPick={setAccount}
+          options={accounts.map((a) => ({
+            value: a.login,
+            label: a.login,
+            icon: a.ok ? "person" : "alert",
+            about: !a.ok ? "gh couldn't confirm this login. Try later, or run gh auth login." : a.active ? "The active account in gh." : undefined,
+          }))}
+        />
         {ungrouped.length > 0 && (
           <div role="group" aria-labelledby="new-project-repos">
             <span id="new-project-repos" className="field-label">
@@ -931,6 +1026,7 @@ function AddRepoDialog(props: {
   open: boolean;
   tab: "folder" | "scan";
   onTab: (t: "folder" | "scan") => void;
+  onRoots: () => void;
   onClose: () => void;
   onAdded: (name: string) => void;
 }) {
@@ -996,7 +1092,13 @@ function AddRepoDialog(props: {
             "scan",
             "Scan for clones",
             <div className="stack-s">
-              <p className="muted small">Searched three levels deep under your Repos folders.</p>
+              <p className="muted small">
+                Searched three levels deep under your{" "}
+                <button className="linkbtn" onClick={props.onRoots}>
+                  Repos folders
+                </button>
+                .
+              </p>
               {proposals === null && !error && <p className="muted">Looking for clones…</p>}
               {proposals?.length === 0 && <p className="muted">No new clones found.</p>}
               {!!proposals?.length && (

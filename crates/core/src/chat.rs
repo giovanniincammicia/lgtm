@@ -92,6 +92,10 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Thread> {
     })
 }
 
+pub fn asked_about_lines(conn: &Connection) -> Result<bool, String> {
+    conn.query_row("SELECT EXISTS (SELECT 1 FROM threads WHERE item_kind = 'range')", [], |r| r.get(0)).map_err(err)
+}
+
 pub fn list(conn: &Connection, pr: &str) -> Result<Vec<Thread>, String> {
     let mut stmt = conn
         .prepare(&format!(

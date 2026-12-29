@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Modal, Toggle } from "./ui";
+import { Switch } from "@base-ui/react/switch";
+import { Modal, Select, Toggle } from "./ui";
+import { useCommands, type Command } from "./commands";
 
 type PendingRepo = { repo: string; clone: string | null; tracked: boolean };
 type Project = { id: number; name: string };
@@ -10,41 +12,63 @@ export function openSettings(category: string, newProject?: string[]) {
   window.dispatchEvent(new CustomEvent("lgtm-settings", { detail: { category, newProject } }));
 }
 
-export function RepoSetupNotice({ refresh, onDone }: { refresh?: unknown; onDone?: () => void }) {
-  const [pending, setPending] = useState<PendingRepo[]>([]);
+/** `children` show once no repo waits for its setup. */
+export function RepoSetupNotice({ refresh, onDone, children }: { refresh?: unknown; onDone?: () => void; children?: ReactNode }) {
+  const [pending, setPending] = useState<PendingRepo[] | null>(null);
   const [open, setOpen] = useState<PendingRepo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     invoke<PendingRepo[]>("pending_setups").then(setPending, (e) => setError(String(e)));
   }, []);
   useEffect(load, [load, refresh]);
+  const repos = pending ?? [];
   const done = () => {
-    setOpen(null);
+    setOpen((p) => (p && repos[repos.findIndex((r) => r.repo === p.repo) + 1]) ?? null);
     load();
     onDone?.();
   };
   const skip = (p: PendingRepo) =>
     invoke("skip_repo_setup", { name: p.repo }).then(done, (e) => setError(String(e)));
+  const skipAll = async () => {
+    setBusy(true);
+    try {
+      for (const p of repos) await invoke("skip_repo_setup", { name: p.repo });
+    } catch (e) {
+      setError(String(e));
+    }
+    setBusy(false);
+    done();
+  };
 
-  if (!pending.length && !error) return null;
+  useCommands(() =>
+    repos.flatMap((p): Command[] => [
+      { group: "This page", label: `Set up ${p.repo}`, words: "new repo", run: () => setOpen(p) },
+      { group: "This page", label: `Skip setup of ${p.repo}`, words: "new repo", find: true, run: () => skip(p) },
+    ]),
+  );
+
+  if (!pending && !error) return null;
+  if (!repos.length && !error) return children;
   return (
     <div className="setup-notice" role="region" aria-label="New repos">
       {error && <p role="alert">{error}</p>}
-      <ul>
-        {pending.map((p) => (
-          <li key={p.repo}>
-            <span className="grow">
-              New repo found: <span className="repo">{p.repo}</span>
+      {repos.length > 0 && (
+        <ul>
+          <li>
+            <span className="names" title={repos.map((p) => p.repo).join("\n")}>
+              {repos.length === 1 ? "New repo found: " : `${repos.length} new repos found: `}
+              <span className="repo">{repos.map((p) => p.repo).join(", ")}</span>
             </span>
-            <button className="primary" onClick={() => setOpen(p)}>
+            <button onClick={() => setOpen(repos[0])} disabled={busy}>
               Set up
             </button>
-            <button className="ghost" onClick={() => skip(p)} title="Keep the defaults and don't ask again">
-              Skip
+            <button className="ghost" onClick={skipAll} disabled={busy} title="Keep the defaults and don't ask again">
+              {repos.length === 1 ? "Skip" : "Skip all"}
             </button>
           </li>
-        ))}
-      </ul>
+        </ul>
+      )}
       <RepoSetupDialog repo={open} onClose={() => setOpen(null)} onDone={done} onSkip={() => open && skip(open)} />
     </div>
   );
@@ -111,19 +135,14 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
   return (
     <Modal open={!!repo} onClose={onClose} error={error} title={repo ? `Set up ${repo.repo}` : ""}>
       <form className="stack-s" onSubmit={submit}>
-        <label htmlFor="setup-project" className="field-label">
-          Project
-        </label>
-        <select id="setup-project" value={project} onChange={(e) => setProject(e.target.value)}>
-          <option value="">No Project</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
+        <p className="muted">New repo found. Which Project does it belong to? Its gh account and Issues Lanes come from the Project.</p>
+        <div className="pills" role="group" aria-label="Project">
+          {[...projects.map((p) => [String(p.id), p.name]), ["", "No Project"], ["new", "+ New Project"]].map(([v, label]) => (
+            <button key={v} type="button" className="pill" aria-pressed={project === v} onClick={() => setProject(v)}>
+              {label}
+            </button>
           ))}
-          <option value="new">New Project…</option>
-        </select>
-        <p className="muted small">Its gh account and Issues board Lanes come from the Project.</p>
+        </div>
         {creating && (
           <>
             <label htmlFor="setup-name" className="field-label">
@@ -136,11 +155,7 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
             {accounts === null ? (
               <p className="muted small">Checking which accounts can reach {repo?.repo}…</p>
             ) : accounts.length ? (
-              <select id="setup-account" value={account} onChange={(e) => setAccount(e.target.value)}>
-                {accounts.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
+              <Select id="setup-account" value={account} onPick={setAccount} options={accounts.map((a) => ({ value: a, label: a, icon: "person" }))} />
             ) : (
               <p className="muted small">No gh account can reach {repo?.repo}.</p>
             )}
@@ -151,31 +166,29 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
           </>
         )}
         {repo?.clone && (
-          <label className="row">
-            <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} />
-            <span>
-              Link the local clone <code>{repo.clone}</code>
-            </span>
-          </label>
+          <Option label="Link local clone" on={link} onChange={setLink}>
+            <code>{repo.clone}</code>
+          </Option>
         )}
-        <Toggle label="Auto-review" title="Review new PRs that need my review or are mine as they appear" on={autoReview} onChange={setAutoReview} />
-        {cost && (
-          <p className="muted small">
-            {cost.text}{" "}
-            {cost.guard_link && (
-              <button
-                type="button"
-                className="linkbtn link"
-                onClick={() => {
-                  onClose();
-                  openSettings("Review");
-                }}
-              >
-                Change the guard
-              </button>
-            )}
-          </p>
-        )}
+        <Option label="Auto-review" on={autoReview} onChange={setAutoReview}>
+          {cost && (
+            <>
+              {cost.text}{" "}
+              {cost.guard_link && (
+                <button
+                  type="button"
+                  className="linkbtn link"
+                  onClick={() => {
+                    onClose();
+                    openSettings("Review");
+                  }}
+                >
+                  Change the guard
+                </button>
+              )}
+            </>
+          )}
+        </Option>
         <footer className="row end">
           <button type="button" className="ghost" onClick={onSkip} disabled={busy}>
             Skip
@@ -186,5 +199,19 @@ function RepoSetupDialog({ repo, onClose, onDone, onSkip }: { repo: PendingRepo 
         </footer>
       </form>
     </Modal>
+  );
+}
+
+function Option({ label, on, onChange, children }: { label: string; on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <div className="setup-opt">
+      <Switch.Root className="switch" checked={on} onCheckedChange={onChange} aria-label={label}>
+        <Switch.Thumb className="thumb" />
+      </Switch.Root>
+      <div>
+        <strong>{label}</strong>
+        <p className="muted small">{children}</p>
+      </div>
+    </div>
   );
 }

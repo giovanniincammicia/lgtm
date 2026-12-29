@@ -7,7 +7,11 @@ use std::{
 };
 
 use lgtm_core::CloneProposal;
-use support::Harness;
+use serde_json::json;
+use support::{
+    Harness,
+    remote::{Remote, pr_node},
+};
 
 fn setup() -> (Harness, i64) {
     let h = Harness::new();
@@ -170,15 +174,15 @@ fn a_repo_with_no_linked_clone_gets_a_blobless_cache_clone() {
     app.link_clone("acme/web", &web).unwrap();
 
     let cache = h.cache_dir().join("clones/acme/api");
-    assert_eq!(app.repo_source("acme/api").unwrap(), cache);
+    assert_eq!(app.repo_source("acme/api", "alice").unwrap(), cache);
     assert_eq!(git_out(&cache, &["config", "remote.origin.partialclonefilter"]), "blob:none");
     assert_eq!(git_out(&cache, &["log", "--format=%s", "HEAD"]), "first");
     // Asking again reuses it; a linked repo uses the user's clone and gets no cache clone.
-    assert_eq!(app.repo_source("acme/api").unwrap(), cache);
-    assert_eq!(app.repo_source("acme/web").unwrap(), web);
+    assert_eq!(app.repo_source("acme/api", "alice").unwrap(), cache);
+    assert_eq!(app.repo_source("acme/web", "alice").unwrap(), web);
     assert!(!h.cache_dir().join("clones/acme/web").exists());
     assert_eq!(h.calls("git").iter().filter(|c| c.contains(" clone ")).count(), 1);
-    assert!(app.repo_source("acme/nope").is_err());
+    assert!(app.repo_source("acme/nope", "alice").is_err());
     assert_hooks_off(&h);
     assert!(h.gh_writes().is_empty());
 }
@@ -190,7 +194,7 @@ fn clear_cache_removes_every_cache_clone_and_the_next_use_clones_again() {
     let app = h.app();
     let cached = |app: &lgtm_core::App| app.repos().unwrap().into_iter().filter(|r| r.cached).map(|r| r.name).collect::<Vec<_>>();
     assert!(cached(&app).is_empty(), "nothing cloned yet");
-    let cache = app.repo_source("acme/web").unwrap();
+    let cache = app.repo_source("acme/web", "alice").unwrap();
     assert_eq!(cached(&app), ["acme/web"]);
 
     app.clear_cache().unwrap();
@@ -198,6 +202,40 @@ fn clear_cache_removes_every_cache_clone_and_the_next_use_clones_again() {
     assert!(cached(&app).is_empty());
     app.clear_cache().unwrap();
 
-    assert_eq!(app.repo_source("acme/web").unwrap(), cache);
+    assert_eq!(app.repo_source("acme/web", "alice").unwrap(), cache);
     assert!(cache.exists());
+}
+
+#[test]
+fn a_cache_clone_uses_the_projects_account_or_without_a_project_the_one_that_found_the_pr() {
+    for (project, token) in [(None, "gho_bob"), (Some("alice"), "gho_alice")] {
+        let h = Harness::new();
+        h.install_fake("git");
+        h.gh_accounts(&[("alice", true), ("bob", false)]);
+        let r = Remote::new(&h);
+        r.commit(&[("README.md", Some("hi\n"))]);
+        r.branch_from("feature", "main");
+        r.commit(&[("README.md", Some("hello\n"))]);
+        r.push_pr(7, "feature");
+        for (login, nodes) in [("alice", vec![]), ("bob", vec![pr_node(7, "main", "feature")])] {
+            let page = json!({ "data": { "search": {
+                "issueCount": nodes.len(), "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": nodes
+            } } });
+            h.gh_fixture(&format!("search-{login}"), &format!("GH_TOKEN=gho_{login} api graphql"), &page.to_string());
+        }
+        h.gh_fixture("reach", "api repos/acme/web ", "acme/web\n");
+        let app = h.app();
+        app.poll_inbox().unwrap();
+        if let Some(account) = project {
+            let work = app.create_project("Work", account).unwrap();
+            app.add_repo(work, "acme/web").unwrap();
+        }
+
+        app.pr_diff("PR_7").unwrap();
+
+        let tokens = fs::read_to_string(h.path("git.tokens")).unwrap();
+        let clones: Vec<_> =
+            h.calls("git").into_iter().zip(tokens.lines()).filter(|(c, _)| c.contains(" clone ")).map(|(_, t)| t.to_owned()).collect();
+        assert_eq!(clones, [token], "project account: {project:?}");
+    }
 }

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { matches, PrCard, type Pr } from "./PrRow";
+import { matches, PrCard, StackLines, type Pr } from "./PrRow";
 import { ago, startsRun } from "./verdict";
-import { CHIPS, LANES, step, type Status } from "./board";
-import { ProjectSwitch } from "./ui";
+import { CHIPS, LANES, stackLines, type Status } from "./board";
+import { ProjectSwitch, TopRefresh } from "./ui";
+import { due, FRESH, recall, remember } from "./cache";
 import { RepoSetupNotice } from "./RepoSetup";
 import { UpdateNotice } from "./Update";
-import { FirstProjectNotice, Hint } from "./Hints";
+import { useCommands, type Command } from "./commands";
+import { FirstProjectNotice } from "./Hints";
 import { useClaudeDown } from "./Doctor";
 
 type Row = {
@@ -22,7 +24,7 @@ type InboxProject = {
   needs_review: number;
   groups: Group[];
 };
-type Inbox = {
+export type Inbox = {
   polled_at: string | null;
   projects: InboxProject[];
   selected: number | null;
@@ -30,6 +32,15 @@ type Inbox = {
   poll_error: string | null;
 };
 
+
+export const INBOX_KEYS: [string, string][] = [
+  ["r", "Refresh"],
+  ["/", "Filter"],
+  ["[  ]", "Previous / next Project"],
+  ["Ctrl/⌘  K", "Command bar: actions, pages, PRs, Issues"],
+  ["F6", "Go to the messages in the corner"],
+  ["Esc", "Close"],
+];
 
 export function typing(target: EventTarget | null): boolean {
   return (
@@ -39,23 +50,28 @@ export function typing(target: EventTarget | null): boolean {
   );
 }
 
+export function pickProject(id: number | null) {
+  const cached = recall<Inbox>("inbox");
+  if (cached) remember("inbox", { ...cached.value, selected: id }, cached.at);
+  return invoke("select_project", { project: id });
+}
+
 export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
-  const [inbox, setInbox] = useState<Inbox | null>(null);
+  const [inbox, setInbox] = useState<Inbox | null>(() => recall<Inbox>("inbox")?.value ?? null);
   const [selected, setSelected] = useState<number | null | undefined>(
-    undefined,
+    () => recall<Inbox>("inbox")?.value.selected,
   );
   const [polling, setPolling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [filter, setFilter] = useState("");
-  const [focused, setFocused] = useState<string | null>(null);
-  const [palette, setPalette] = useState(false);
   const inFlight = useRef(false);
   const filterBox = useRef<HTMLInputElement>(null);
   const claudeDown = useClaudeDown();
 
   const show = useCallback((i: Inbox) => {
     setInbox(i);
+    remember("inbox", i);
     setSelected((s) => (s === undefined ? i.selected : s));
   }, []);
 
@@ -105,28 +121,43 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     };
   }, [reload]);
 
+  const refreshIfDue = useCallback(
+    (i: Inbox | null) => {
+      if (due(i?.polled_at ? Date.parse(i.polled_at) : undefined, FRESH.inbox)) refresh();
+    },
+    [refresh],
+  );
+
   useEffect(() => {
-    invoke<Inbox>("inbox")
-      .then(show, (e) => setError(String(e)))
-      .finally(refresh);
-  }, [show, refresh]);
+    invoke<Inbox>("inbox").then(
+      (i) => {
+        show(i);
+        refreshIfDue(i);
+      },
+      (e) => {
+        setError(String(e));
+        refresh();
+      },
+    );
+  }, [show, refresh, refreshIfDue]);
 
   const pollMinutes = inbox?.poll_minutes ?? 2;
   useEffect(() => {
     const poll = setInterval(refresh, pollMinutes * 60000);
     const tick = setInterval(() => setNow(Date.now()), 30000);
-    window.addEventListener("focus", refresh);
+    const onFocus = () => refreshIfDue(recall<Inbox>("inbox")?.value ?? null);
+    window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(poll);
       clearInterval(tick);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [refresh, pollMinutes]);
+  }, [refresh, refreshIfDue, pollMinutes]);
 
   const select = useCallback((id: number | null) => {
     setSelected(id);
     setFilter("");
-    invoke("select_project", { project: id }).catch((e) => setError(String(e)));
+    pickProject(id).catch((e) => setError(String(e)));
   }, []);
 
   const current =
@@ -144,79 +175,30 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     title: l.title,
     groups: l.statuses.flatMap((s) => groups.filter((g) => g.status === s)),
   }));
-  const ids = lanes.map((l) => l.groups.flatMap((g) => g.prs.map((pr) => pr.id)));
-  const focusedPr =
-    groups.flatMap((g) => g.prs).find((pr) => pr.id === focused) ?? null;
-
-  useEffect(() => {
-    if (focused)
-      document
-        .querySelector(`[data-pr="${CSS.escape(focused)}"]`)
-        ?.scrollIntoView({ block: "nearest" });
-  }, [focused, selected]);
-
-  const openOnGithub = useCallback(
-    (pr: Pr) =>
-      invoke("open_on_github", { pr: pr.id }).catch((e) => setError(String(e))),
-    [],
-  );
-
-  const keys = useRef({
-    ids,
-    focusedPr,
-    inbox,
-    current,
-    refresh,
-    select,
-    onOpen,
-    onReview,
-    openOnGithub,
-    palette,
-  });
-  keys.current = {
-    ids,
-    focusedPr,
-    inbox,
-    current,
-    refresh,
-    select,
-    onOpen,
-    onReview,
-    openOnGithub,
-    palette,
-  };
+  const stackedOn: Record<string, number> = {};
+  for (const g of current?.groups ?? []) {
+    const path: number[] = [];
+    for (const row of g.rows) {
+      path[row.depth] = row.ghost?.number ?? g.prs.find((p) => p.id === row.id)!.number;
+      if (row.depth) stackedOn[row.id] = path[row.depth - 1];
+    }
+  }
+  const keys = useRef({ inbox, current, refresh, select });
+  keys.current = { inbox, current, refresh, select };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = keys.current;
-      if (e.key === "k" && (e.metaKey || e.ctrlKey) && !e.altKey) {
-        e.preventDefault();
-        setPalette((p) => !p);
-        return;
-      }
-      if (k.palette || e.metaKey || e.ctrlKey || e.altKey || typing(e.target))
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target))
         return;
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el?.closest('[role="menu"], [role="dialog"]')) return;
-      if (e.key === "Enter" && el?.closest("button")) return;
-      const move = (key: "j" | "k" | "h" | "l") => {
-        const next = step(k.ids, k.focusedPr?.id ?? null, key);
-        if (next) setFocused(next);
-      };
       const projects = k.inbox?.projects ?? [];
       const switchProject = (by: number) => {
         const i = projects.findIndex((p) => p.id === k.current?.id);
         const next = projects[(i + by + projects.length) % projects.length];
         if (next) k.select(next.id);
       };
-      const pr = k.focusedPr;
       const actions: Record<string, () => void> = {
-        j: () => move("j"),
-        k: () => move("k"),
-        h: () => move("h"),
-        l: () => move("l"),
-        Enter: () => pr && k.onOpen?.(pr),
-        v: () => pr && k.onReview?.(pr),
-        o: () => pr && k.openOnGithub(pr),
         r: k.refresh,
         "/": () => filterBox.current?.focus(),
         "[": () => switchProject(-1),
@@ -232,12 +214,13 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const jump = (project: number | null, pr: Pr) => {
-    setPalette(false);
-    if (project !== current?.id) select(project);
-    setFilter("");
-    setFocused(pr.id);
-  };
+  useCommands(() => [
+    { group: "This page", label: "Refresh", keys: "r", run: refresh },
+    { group: "This page", label: "Filter", keys: "/", run: () => filterBox.current?.focus() },
+    ...(inbox?.projects ?? [])
+      .filter((p) => p.id !== current?.id)
+      .map((p): Command => ({ id: String(p.id), group: "Projects", label: `Switch to ${p.name}`, run: () => select(p.id) })),
+  ]);
 
   return (
     <div className="inbox">
@@ -247,27 +230,17 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
         onPick={select}
         options={(inbox?.projects ?? []).map((p) => ({ value: p.id, label: p.name, count: p.needs_review }))}
       />
-      <section aria-labelledby="inbox-title">
+      <section aria-label={current?.name ?? "Inbox"}>
         <UpdateNotice />
-        <RepoSetupNotice refresh={inbox?.polled_at} onDone={reload} />
-        <FirstProjectNotice refresh={inbox?.polled_at} />
-        <Hint name="inbox">
-          Your open PRs on every gh account. To review needs you, Mine are yours, Waiting on others you have already reviewed. Open one to see
-          its Review.
-        </Hint>
-        <header>
-          <h2 id="inbox-title">{current?.name ?? "Inbox"}</h2>
-          <span className="muted" role="status">
-            {polling
-              ? "Updating…"
-              : inbox?.polled_at
-                ? `updated ${ago(inbox.polled_at, now)}`
-                : "not polled yet"}
-          </span>
-          <button onClick={refresh} disabled={polling} title="Refresh (r)">
-            Refresh
-          </button>
-        </header>
+        <RepoSetupNotice refresh={inbox?.polled_at} onDone={reload}>
+          <FirstProjectNotice refresh={inbox?.polled_at} />
+        </RepoSetupNotice>
+        <TopRefresh busy={polling} onClick={refresh} title={`Refresh (r) · ${inbox?.polled_at ? `updated ${ago(inbox.polled_at, now)}` : "not polled yet"}`} />
+        {!current && (
+          <header>
+            <h2>Inbox</h2>
+          </header>
+        )}
         <input
           ref={filterBox}
           type="search"
@@ -282,9 +255,8 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
               e.currentTarget.blur();
             } else if (e.key === "Enter" || e.key === "ArrowDown") {
               e.preventDefault();
-              const first = step(ids, null, "j");
-              if (first) setFocused(first);
-              e.currentTarget.blur();
+              // focusVisible: without it WebKit draws no ring when the last focus came from a click.
+              document.querySelector<HTMLElement>(".board .pr-title")?.focus({ focusVisible: true } as FocusOptions);
             }
           }}
         />
@@ -299,11 +271,12 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
             {lanes.map((lane, i) => (
               <section key={lane.title} className="lane" aria-labelledby={`lane-${i}`}>
                 <h3 id={`lane-${i}`}>
-                  {lane.title} <span className="muted">{ids[i].length}</span>
+                  {lane.title} <span className="muted">{lane.groups.reduce((n, g) => n + g.prs.length, 0)}</span>
                 </h3>
                 <ul>
-                  {lane.groups.flatMap((g) =>
-                    g.rows.map((row) => {
+                  {lane.groups.flatMap((g) => {
+                    const lines = stackLines(g.rows.map((r) => r.depth));
+                    return g.rows.map((row, n) => {
                       if (row.ghost) {
                         const { number, url } = row.ghost;
                         const open = () =>
@@ -313,9 +286,10 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                         return (
                           <li
                             key={row.id}
-                            className="ghost"
+                            className={lines[n].joined ? "ghost child" : "ghost"}
                             style={{ marginLeft: `calc(${row.depth} * var(--s4))` }}
                           >
+                            <StackLines depth={row.depth} past={lines[n].past} />
                             <button
                               className="linkbtn"
                               title="Not in your Inbox: open on GitHub"
@@ -333,100 +307,23 @@ export function InboxPage({ onOpen }: { onOpen?: (pr: Pr) => void }) {
                           pr={pr}
                           chip={CHIPS[g.status]}
                           depth={row.depth}
+                          lines={lines[n]}
+                          stackedOn={stackedOn[row.id]}
                           now={now}
-                          focused={pr.id === focusedPr?.id}
-                          onFocus={() => setFocused(pr.id)}
                           onReview={onReview}
                           claudeDown={claudeDown}
                           onDeleted={reload}
                           onOpen={onOpen}
                         />
                       );
-                    }),
-                  )}
+                    });
+                  })}
                 </ul>
               </section>
             ))}
           </div>
         )}
       </section>
-      {palette && inbox && (
-        <Palette
-          inbox={inbox}
-          onPick={jump}
-          onClose={() => setPalette(false)}
-        />
-      )}
-    </div>
-  );
-}
-
-function Palette({
-  inbox,
-  onPick,
-  onClose,
-}: {
-  inbox: Inbox;
-  onPick: (project: number | null, pr: Pr) => void;
-  onClose: () => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [index, setIndex] = useState(0);
-  const all = inbox.projects.flatMap((p) =>
-    p.groups.flatMap((g) => g.prs.map((pr) => ({ project: p, pr }))),
-  );
-  const hits = all.filter((h) => matches(h.pr, query)).slice(0, 50);
-  const at = Math.min(index, Math.max(0, hits.length - 1));
-
-  return (
-    <div className="palette-bg" onClick={onClose}>
-      <div
-        className="palette"
-        role="dialog"
-        aria-label="Jump to a PR"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <input
-          autoFocus
-          type="search"
-          placeholder="Jump to a PR: title, repo, author or #number"
-          aria-label="Jump to a PR"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setIndex(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") onClose();
-            else if (e.key === "ArrowDown")
-              setIndex(Math.min(at + 1, hits.length - 1));
-            else if (e.key === "ArrowUp") setIndex(Math.max(at - 1, 0));
-            else if (e.key === "Enter" && hits[at])
-              onPick(hits[at].project.id, hits[at].pr);
-            else return;
-            e.preventDefault();
-          }}
-        />
-        <ul role="listbox">
-          {hits.map((h, i) => (
-            <li
-              key={h.pr.id}
-              role="option"
-              aria-selected={i === at}
-              onMouseEnter={() => setIndex(i)}
-              onClick={() => onPick(h.project.id, h.pr)}
-            >
-              <span className="pr-title">
-                {h.pr.title} <span className="muted">#{h.pr.number}</span>
-              </span>
-              <span className="muted">
-                {h.pr.repository.nameWithOwner} · {h.project.name}
-              </span>
-            </li>
-          ))}
-          {hits.length === 0 && <li className="muted">No PRs match.</li>}
-        </ul>
-      </div>
     </div>
   );
 }

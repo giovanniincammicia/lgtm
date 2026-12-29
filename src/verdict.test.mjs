@@ -1,14 +1,13 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { failedNotice, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
+import { attention, codeLines, failedNotice, impactTip, railCount, startsRun, verdict, verdictLine } from "./verdict.ts";
 
 const reviewed = (o = {}) => ({
   state: "reviewed",
   run: 1,
   impact: "red",
   impactReason: "Touches every request",
-  mergeConfidence: 3,
   mustFix: 0,
   incomplete: false,
   stale: false,
@@ -86,7 +85,7 @@ test("every chip has an accessible name and a tooltip that say what it is", () =
   const names = (review, o = {}) => verdictLine({ review, ciFailing: false, ...o }).map((c) => [c.name, c.title]);
   assert.deepEqual(names(reviewed({ mustFix: 1 }), { ghState: "Draft", ciFailing: true }), [
     ["On GitHub: Draft", "On GitHub: Draft"],
-    ["High impact", "High impact: Touches every request"],
+    ["High impact", impactTip("red", "Touches every request")],
     ["1 open must-fix Finding", "1 open must-fix Finding"],
     ["CI failing", "CI failing"],
   ]);
@@ -104,6 +103,12 @@ test("every chip has an accessible name and a tooltip that say what it is", () =
   assert.deepEqual(names(reviewed({ incomplete: true, impact: null }))[0], [
     "Review Incomplete",
     "The Review ended Incomplete: it stopped early, so some Findings may be missing",
+  ]);
+  assert.deepEqual(names(reviewed({ incomplete: true, stale: true, impact: null })), [
+    [
+      "Review Incomplete",
+      "The Review ended Incomplete: it stopped early, so some Findings may be missing. Stale — new pushes since this review",
+    ],
   ]);
 });
 
@@ -212,4 +217,37 @@ test("failed re-run notice: names how the latest Run ended and how old the shown
 test("a failed re-run has one notice, and no copy calls an Incomplete Run partial (#116)", () => {
   const workspace = readFileSync(new URL("./Workspace.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(workspace, /partial|didn't finish/i);
+});
+
+test("the Impact tip gives the level and the Review's reason, without a definition", () => {
+  assert.equal(impactTip("red", "Adds a migration"), "High impact\nWhy: Adds a migration");
+  assert.equal(impactTip("amber"), "Medium impact");
+  const chip = verdictLine({ review: reviewed(), ciFailing: false }).find((c) => c.kind === "impact");
+  assert.equal(chip.title, impactTip("red", "Touches every request"));
+});
+
+test("the Re-run dot says what needs attention, one short text per reason, and is off otherwise", () => {
+  const done = { state: "complete", error: null };
+  assert.equal(attention(reviewed(), done), "");
+  assert.equal(attention(null, undefined), "");
+  assert.equal(attention(reviewed({ stale: true }), done), "New commits since this review. Re-run to update it.");
+  assert.equal(attention(reviewed({ staleParent: 12 }), done), "Parent #12 has new commits. Re-run to update this review.");
+  assert.equal(
+    attention(reviewed(), { state: "incomplete", error: "The agent quit early." }),
+    "This Review is incomplete: The agent quit early. It shows what that update submitted.",
+  );
+  assert.equal(
+    attention(reviewed({ stale: true, staleParent: 12 }), { state: "interrupted", error: null }),
+    "New commits since this review. Parent #12 has new commits. Re-run to update it. This Review is interrupted. It shows what that update submitted.",
+  );
+});
+
+test("the Re-run dot is off while a review is queued or running", () => {
+  for (const state of ["queued", "running"]) assert.equal(attention(reviewed({ state, stale: true }), { state: "incomplete", error: null }), "");
+});
+
+test("a Finding's code is counted without its fences, prose or outer blank lines", () => {
+  assert.equal(codeLines("a();\n\nb();\n"), 3);
+  assert.equal(codeLines("Nobody reads it:\n\n```ts\na();\nb();\n```\n"), 2);
+  assert.equal(codeLines("```\na();\n```\nand\n```\nb();\n```"), 2);
 });

@@ -1,17 +1,25 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { RowReview } from "./PrRow";
-import { parsePatchFiles, type DiffLineAnnotation, type FileDiffMetadata } from "@pierre/diffs";
+import { FileDiff as DiffView, parsePatchFiles, type DiffLineAnnotation, type FileDiffMetadata } from "@pierre/diffs";
 import { FileDiff } from "@pierre/diffs/react";
 import { Annotation, ReviewTour, type Ann, type Review } from "./Tour";
 import { AskContext, type Asked } from "./Chat";
-import { ModelPicker, RunDetails, modelLabel, type ModelChoice } from "./RunPanel";
+import { ReviewMenu, downloadRunLog, type ModelChoice } from "./RunPanel";
+import { runLabel, runWhen } from "./runLog";
 import { IssueChips, StackNav, openUrl, repoUrl } from "./Linked";
-import { CommentButton, CopyMarkdownButton, PostButton } from "./Post";
-import { Notices, RunTimeline, runLabel, type Run } from "./Timeline";
-import { Hint } from "./Hints";
+import { ApproveButton, copyText } from "./Post";
+import { Icon, Modal, Tip } from "./ui";
+import { attention } from "./verdict";
+import { hintDone, OfferHint } from "./Hints";
 import { useClaudeDown } from "./Doctor";
+import { toast, toastError } from "./toast";
+import { useCommands, type Command, type More } from "./commands";
+
+// WebKit sends the scroll to the top when a diff redraws (bugs.webkit.org/show_bug.cgi?id=308027). The library
+// holds the diff's height against that, but only while editing.
+DiffView.prototype["shouldGuardRebuildScroll"] = () => !navigator.userAgent.includes("Chrome");
 
 export type OpenPr = {
   id: string;
@@ -35,57 +43,59 @@ type PrDiff = {
 
 type Style = "unified" | "split";
 
+const REVIEWING = "Reviewing this PR. This can take several minutes.";
+
 function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-export function DeleteReview({ prId, onDeleted }: { prId: string; onDeleted?: () => void }) {
-  const [asking, setAsking] = useState(false);
+function DeleteReview({ prId, open, onClose, onDeleted }: { prId: string; open: boolean; onClose: () => void; onDeleted: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  if (!asking)
-    return (
-      <button className="danger" onClick={() => setAsking(true)}>
-        Delete review…
-      </button>
-    );
+  const close = () => {
+    setError(null);
+    onClose();
+  };
   const confirm = () =>
     invoke("delete_review", { id: prId }).then(
       () => {
-        setAsking(false);
-        onDeleted?.();
+        close();
+        onDeleted();
       },
       (e) => setError(String(e)),
     );
   return (
-    <span className="confirm" role="group" aria-label="Confirm delete">
-      {error ? (
-        <span role="alert">{error}</span>
-      ) : (
-        <>
-          <span>Delete this Review? The PR goes back to Not reviewed and isn't auto-reviewed again.</span>
-          <button className="danger" autoFocus onClick={confirm}>
-            Delete
-          </button>
-        </>
-      )}
-      <button
-        onClick={() => {
-          setAsking(false);
-          setError(null);
-        }}
-      >
-        Cancel
-      </button>
-    </span>
+    <Modal open={open} onClose={close} error={error} title="Delete this Review?">
+      <p className="muted">The PR goes back to Not reviewed and isn't auto-reviewed again.</p>
+      <footer className="row end">
+        <button className="ghost" onClick={close}>
+          Cancel
+        </button>
+        <button className="danger" onClick={confirm}>
+          Delete
+        </button>
+      </footer>
+    </Modal>
   );
 }
 
-export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => void; onOpen: (pr: OpenPr) => void }) {
+/** Offers what the header of a file's diff does. */
+function FileCommands({ file, viewed, onEditor, onViewed }: { file: string; viewed: boolean; onEditor?: () => void; onViewed?: () => void }) {
+  useCommands(() => {
+    const command = (verb: string, run: () => void): Command => ({ group: "File actions", label: `${verb} · ${file}`, verb, run });
+    return [
+      ...(onEditor ? [command("Open in editor", onEditor)] : []),
+      ...(onViewed ? [command(viewed ? "Mark as not viewed" : "Mark as viewed", onViewed)] : []),
+    ];
+  });
+  return null;
+}
+
+export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => void }) {
   const [diff, setDiff] = useState<PrDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null | undefined>(undefined);
   const [queue, setQueue] = useState<RowReview | null>(null);
-  const [runs, setRuns] = useState<Run[]>([]);
+  const [runs, setRuns] = useState<Review["run"][]>([]);
   const [viewing, setViewing] = useState<number | null>(null);
   const [earlier, setEarlier] = useState<{ review: Review; diff: PrDiff | null } | null>(null);
   const claudeDown = useClaudeDown();
@@ -107,6 +117,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
   const [asked, setAsked] = useState<Asked | null>(null);
   const [range, setRange] = useState<string | null>(null);
   const [linked, setLinked] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -158,10 +169,10 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
         (e) => live && setError(String(e)),
       );
       invoke<Review | null>("review", { id: pr.id }).then((r) => live && setReview(r));
-      invoke<Run[]>("runs", { id: pr.id }).then((r) => live && setRuns(r));
+      invoke<Review["run"][]>("runs", { id: pr.id }).then((r) => live && setRuns(r));
     };
     invoke<RowReview | null>("review_state", { id: pr.id }).then((s) => live && setQueue(s));
-    invoke<Run[]>("runs", { id: pr.id }).then((r) => live && setRuns(r));
+    invoke<Review["run"][]>("runs", { id: pr.id }).then((r) => live && setRuns(r));
     const off = listen("runs-changed", load);
     return () => {
       live = false;
@@ -262,7 +273,14 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
   );
 
   const renderDiff = (f: FileDiffMetadata, annotations: DiffLineAnnotation<Ann>[] = []) => (
-    <div className="diffwrap" key={f.cacheKey ?? f.name}>
+    <div className="diffwrap" key={f.cacheKey ?? f.name} data-file={f.name}>
+      <FileCommands
+        file={f.name}
+        viewed={viewed.has(f.name)}
+        onEditor={linked ? () => openInEditor(f.name, firstLine(f.name)) : undefined}
+        onViewed={viewing === null ? () => markViewed(f.name, !viewed.has(f.name)) : undefined}
+      />
+      <OfferHint name="diff-lines" when={viewing === null && !!review && !claudeDown && !viewed.has(f.name)} />
       <FileDiff<Ann>
         fileDiff={f}
         lineAnnotations={annotations}
@@ -308,35 +326,66 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
     </div>
   );
 
-  const ask = (kind: string, item: string) =>
-    invoke<{ id: number }>("ask", { id: pr.id, kind, item }).then(
-      (t) => setAsked((a) => ({ id: t.id, n: (a?.n ?? 0) + 1 })),
+  const openThread = (thread: Promise<{ id: number }>, focus?: boolean) =>
+    thread.then(
+      (t) => setAsked((a) => ({ id: t.id, n: (a?.n ?? 0) + 1, focus })),
       (e) => setError(String(e)),
     );
+  const ask = (kind: string, item: string, focus?: boolean) => openThread(invoke<{ id: number }>("ask", { id: pr.id, kind, item }), focus);
+  // The PR's own Thread always exists and comes first.
+  const askPr = () => openThread(invoke<{ id: number }[]>("threads", { id: pr.id }).then(([t]) => t), true);
+  const askLines = (focus?: boolean) => {
+    ask("range", range!, focus);
+    hintDone("diff-lines");
+    setRange(null);
+  };
 
   const run = review?.run;
   const shown = viewing === null ? review : earlier?.review;
-  const metaRun = viewing === null ? run : runs.find((r) => r.id === viewing);
   const pickRun = (id: number) => setViewing(id === run?.id ? null : id);
   const lastRun = runs[runs.length - 1];
   const failedRun = run && lastRun && lastRun.id > run.id && lastRun.state !== "complete" ? lastRun.id : null;
-  const notices: ReactNode[] = [];
-  if (queue?.stale) notices.push(<>Stale — new pushes since this review.</>);
-  if (queue?.staleParent != null) notices.push(<>Stale — parent #{queue.staleParent} has new pushes.</>);
-  if (viewing !== null && shown) notices.push(<>Showing an earlier version: {runLabel(shown.run)}. It is read-only.</>);
-  if (shown && shown.run.state !== "complete")
-    notices.push(
-      <>
-        This Review is {shown.run.state}
-        {shown.run.error ? `: ${shown.run.error}` : ""}. It shows what that update submitted.
-      </>,
-    );
+  const needs = attention(queue, shown?.run);
+  const busy = queued || running;
+  const blocked = busy ? null : claudeDown;
+  const downloadLog = (id: number) =>
+    downloadRunLog(id, pr.repository.nameWithOwner, pr.number).then((path) => toast("Review log saved", { detail: path }), toastError);
+
+  useCommands(() => {
+    const it = (group: Command["group"], label: string, run: () => void, more?: More): Command => ({ group, label, run, ...more });
+    const action = queued ? "Cancel queued review" : running ? "Stop review" : review ? "Re-run review" : "Generate review";
+    return [
+      ...(review === undefined ? [] : [it("Review", action, generate, { off: blocked })]),
+      ...(viewing !== null ? [it("Review", "Back to latest", () => setViewing(null))] : []),
+      ...(shown && !running ? [it("Review", "Download review log", () => downloadLog(shown.run.id))] : []),
+      ...(review && !busy ? [it("Review", "Delete review…", () => setDeleting(true))] : []),
+      ...runs
+        .filter((r) => r.id !== (viewing ?? run?.id))
+        .reverse()
+        .map((r) =>
+          it("Review history", `Review of ${runWhen(r)}`, () => pickRun(r.id), {
+            id: String(r.id),
+            detail: r.state === "complete" ? r.head_sha?.slice(0, 7) : r.state,
+            words: "earlier version history",
+            find: true,
+          }),
+        ),
+      ...(review && viewing === null ? [it("This PR", "Ask about this PR", askPr, { words: "chat ai" })] : []),
+      ...(range && review && viewing === null ? [it("This PR", `Ask AI about ${range}`, () => askLines(true))] : []),
+      it("This PR", "Open on GitHub", () => openUrl(pr.url), { detail: `#${pr.number}` }),
+      it("This PR", "Copy PR link", () => copyText(pr.url).then(() => toast("Link copied"), toastError)),
+      it("This PR", "Open the repo on GitHub", () => openUrl(repoUrl(pr)), { detail: pr.repository.nameWithOwner }),
+      ...(shownDiff ? [style === "split" ? it("This page", "Unified diff", () => pick("unified")) : it("This page", "Split diff", () => pick("split"))] : []),
+      // With a Review its Files list offers them.
+      ...(shown || viewing !== null ? [] : files).map((f) =>
+        it("Files", f.name, () => document.querySelector(`[data-file="${CSS.escape(f.name)}"]`)?.scrollIntoView(), { words: "file", find: true }),
+      ),
+    ];
+  });
+
   return (
     <div className="workspace">
       <header className="ws-head">
-        <button className="linkbtn" onClick={onBack}>
-          ← Inbox
-        </button>
         <StackNav prId={pr.id} onOpen={onOpen} />
         <div className="titleline">
           <h2>
@@ -346,39 +395,34 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
             </button>
           </h2>
           <span className="actions">
-            <RunTimeline runs={runs} shown={shown?.run.id} onPick={pickRun} />
-            <Notices items={notices} />
-            {metaRun && (
-              <span className="muted run-meta">
-                {modelLabel(metaRun)}
-                {metaRun.cost_estimate_usd != null ? ` · $${metaRun.cost_estimate_usd.toFixed(2)} estimate` : ""}
+            {review !== undefined && (
+              <span className="split">
+                <Tip text={running ? REVIEWING : [blocked, needs].filter(Boolean).join(" ")} side="bottom">
+                  <button className={review || busy ? undefined : "primary"} onClick={() => !blocked && generate()} aria-disabled={!!blocked}>
+                    {review && !busy && <Icon name="refresh" />}
+                    {running && (
+                      <span className="spin" aria-hidden>
+                        <svg viewBox="0 0 16 16">
+                          <circle cx="8" cy="8" r="6" />
+                        </svg>
+                      </span>
+                    )}
+                    {queued ? "Cancel" : running ? "Stop" : review ? "Re-run" : "Generate review"}
+                    {needs && <span className="attn" />}
+                  </button>
+                </Tip>
+                <ReviewMenu
+                  model={choice}
+                  onModel={busy ? undefined : setChoice}
+                  runs={runs}
+                  shown={viewing ?? run?.id}
+                  onPick={pickRun}
+                  onDownload={shown && !running ? () => downloadLog(shown.run.id) : undefined}
+                  onDelete={review && !busy ? () => setDeleting(true) : undefined}
+                />
               </span>
             )}
-            {review !== undefined && !queued && !running && (
-              <ModelPicker value={choice} onChange={setChoice} label="Model and effort for this review" />
-            )}
-            {review !== undefined && (
-              <button onClick={generate} disabled={!!claudeDown && !queued && !running} title={claudeDown ?? undefined}>
-                {queued ? "Cancel" : running ? "Stop" : review ? "↻ Re-run" : "Generate review"}
-              </button>
-            )}
-            {review && viewing === null && !queued && !running && (
-              <PostButton
-                prId={pr.id}
-                onRerun={generate}
-                onPosted={() => invoke<Review | null>("review", { id: pr.id }).then(setReview, (e) => setError(String(e)))}
-              />
-            )}
-            {review && viewing === null && !queued && !running && (
-              <>
-                <CommentButton
-                  prId={pr.id}
-                  onPosted={() => invoke<Review | null>("review", { id: pr.id }).then(setReview, (e) => setError(String(e)))}
-                />
-                <CopyMarkdownButton prId={pr.id} />
-              </>
-            )}
-            {review && !queued && !running && <DeleteReview prId={pr.id} onDeleted={() => setReview(null)} />}
+            {viewing === null && <ApproveButton prId={pr.id} />}
           </span>
         </div>
         <div className="muted meta-line">
@@ -389,26 +433,30 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
           <IssueChips prId={pr.id} repo={pr.repository.nameWithOwner} />
         </div>
       </header>
+      <DeleteReview
+        prId={pr.id}
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        onDeleted={() => {
+          setReview(null);
+          setViewing(null);
+          setRuns([]);
+        }}
+      />
       {error && <p role="alert">{error}</p>}
       {claudeDown && (
         <p className="notice" role="status">
           {claudeDown}
         </p>
       )}
-      <Hint name="review">
-        A Review explains this PR a Section at a time, with a one-line note on each Change; the diff sits behind a toggle. Findings sit on the
-        right: ignore them, ask about them, or post them to GitHub from a preview.
-      </Hint>
       {choice?.warning && !queued && !running && (
         <p className="muted" role="status">
           {choice.warning}
         </p>
       )}
-      {(queued || running) && (
-        <p className="muted" role="status">
-          {running
-            ? "Reviewing this PR. This can take several minutes."
-            : "Queued: it starts when the reviews ahead of it finish."}
+      {busy && (
+        <p className={running ? "sr-only" : "muted"} role="status">
+          {running ? REVIEWING : "Queued: it starts when the reviews ahead of it finish."}
         </p>
       )}
       {viewing !== null && (
@@ -416,13 +464,6 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
           <span>Earlier version · {shown ? runLabel(shown.run) : "loading…"} · read-only</span>
           <button onClick={() => setViewing(null)}>Back to latest</button>
         </div>
-      )}
-      {running && <RunDetails runId={queue!.run} live />}
-      {shown && !running && (
-        <details className="run-panel">
-          <summary className="muted">Review details</summary>
-          <RunDetails runId={shown.run.id} live={false} />
-        </details>
       )}
       {shown ? (
         <AskContext.Provider value={{ ask: viewing === null ? ask : undefined, asked }}>
@@ -439,15 +480,12 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
             onChanged={() => invoke<Review | null>("review", { id: pr.id }).then(setReview, (e) => setError(String(e)))}
           />
           {range && viewing === null && (
-            <div className="askbar" role="dialog" aria-label="Ask about the selected lines">
+            <div className="askbar" role="dialog" aria-label="Ask AI about the selected lines">
               <button
                 className="primary"
-                onClick={() => {
-                  ask("range", range);
-                  setRange(null);
-                }}
+                onClick={() => askLines()}
               >
-                Ask about <code>{range}</code>
+                Ask AI about <code>{range}</code>
               </button>
               <button className="linkbtn" aria-label="Dismiss" onClick={() => setRange(null)}>
                 ×
@@ -463,7 +501,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
             </p>
           )}
           {diff && (
-            <>
+            <div className="ws-scroll">
               <div className="ws-bar">
                 <span>
                   {plural(diff.files.length, "file")} · <span className="add">+{diff.additions}</span>{" "}
@@ -471,8 +509,10 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
                   {diff.files.filter((f) => viewed.has(f.path)).length} of {diff.files.length} viewed
                 </span>
                 {diff.stripped.length > 0 && (
-                  <details className="stripped">
-                    <summary className="muted">{plural(diff.stripped.length, "file")} hidden</summary>
+                  <details className="stripped disc-box disc">
+                    <summary>
+                      Hidden files <span className="n">{diff.stripped.length}</span>
+                    </summary>
                     <ul>
                       {diff.stripped.map((s) => (
                         <li key={s.path}>
@@ -487,7 +527,7 @@ export function Workspace({ pr, onBack, onOpen }: { pr: OpenPr; onBack: () => vo
               {files.length === 0 && <p className="muted">No changes to show.</p>}
               {/* shortcut: every file renders at once; move to the library's Virtualizer if large diffs jank. */}
               {files.map((f) => renderDiff(f))}
-            </>
+            </div>
           )}
         </>
       )}

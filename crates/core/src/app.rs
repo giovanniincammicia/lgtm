@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     ffi::OsString,
     path::{Path, PathBuf},
     process::Stdio,
@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, Local, NaiveDate, SecondsFormat, Utc};
 use serde::Serialize;
 
 use crate::{
@@ -19,7 +19,7 @@ use crate::{
     diff::{self, PrDiff},
     doctor::Check,
     findings::{self, FindingEdit, NewFinding},
-    github::{self, Account, FailingCheck, IssuePeek},
+    github::{self, Account, IssuePeek},
     issue_drafts::{self, IssueDraft},
     inbox::{self, ClosingIssue, Inbox, InboxProject, Pr, StackLine, Status},
     launch,
@@ -37,7 +37,7 @@ use crate::{
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Launch {
-    /// "desktop", "terminal", or "copy" (nothing opened: the user runs `command`)
+    /// "desktop", "terminal", "orca", or "copy" (nothing opened: the user runs `command`)
     pub via: &'static str,
     pub command: String,
 }
@@ -136,6 +136,22 @@ pub struct PickerRepo {
     pub project: Option<i64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EndedAs {
+    Done,
+    /// It ended early; what it submitted is kept.
+    Incomplete,
+    /// It ended with nothing to show.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ReviewEnd {
+    pub pr: Pr,
+    pub outcome: EndedAs,
+}
+
 /// Everything the UI can do goes through here: Tauri commands stay thin wrappers so tests
 /// drive the same methods.
 pub struct App {
@@ -169,6 +185,9 @@ pub struct App {
 }
 
 type Clones = Vec<(String, PathBuf)>;
+
+/// In the order they are first shown.
+const HINTS: [&str; 3] = ["find-pr", "sections", "diff-lines"];
 
 const RESCAN: chrono::Duration = chrono::Duration::minutes(10);
 
@@ -397,6 +416,7 @@ impl App {
             // The PRs stay; the next poll asks again.
             self.log.write(&format!("closed-PR lookup: {e}"));
         }
+        self.refresh_repo_labels();
         Ok(Inbox { poll_error, ..self.inbox()? })
     }
 
@@ -465,7 +485,6 @@ impl App {
             .iter()
             .map(|json| {
                 let mut pr: Pr = serde_json::from_str(json).map_err(|e| format!("cached PR: {e}"))?;
-                pr.size = Some(inbox::Size::of(pr.additions + pr.deletions));
                 pr.review = runs::row(store.conn(), &pr.id, Some(&pr), paused)?;
                 Ok::<_, String>(pr)
             })
@@ -497,11 +516,6 @@ impl App {
             projects,
             poll_error: None,
         })
-    }
-
-    pub fn failing_checks(&self, pr: &str) -> Result<Vec<FailingCheck>, String> {
-        let pr = self.cached_pr(pr)?;
-        github::failing_checks(&self.spawner, &pr.account, &pr.id)
     }
 
     /// GitHub links closing Issues only for PRs into the default branch; for other bases the
@@ -543,8 +557,49 @@ impl App {
         let repos: Vec<Repo> = self.repos()?.into_iter().filter(|r| r.project == Some(project)).collect();
         let names: Vec<String> = repos.iter().map(|r| r.name.clone()).collect();
         let found = if names.is_empty() { vec![] } else { github::issue_search(&self.spawner, &account, &names)? };
-        let repos = repos.into_iter().map(|r| TriageRepo { name: r.name, clone: r.clone }).collect();
+        let repos = repos
+            .into_iter()
+            .map(|r| Ok(TriageRepo { labels: self.cached_labels(&r.name)?, name: r.name, clone: r.clone }))
+            .collect::<Result<_, String>>()?;
         Ok(IssuesView { repos, lanes: triage::group(found, &lanes) })
+    }
+
+    fn cached_labels(&self, repo: &str) -> Result<Option<Vec<String>>, String> {
+        let json = self.setting(&format!("repo_labels:{}", repo.to_lowercase()))?;
+        json.map(|j| serde_json::from_str(&j).map_err(|e| format!("stored labels: {e}"))).transpose()
+    }
+
+    fn refresh_repo_labels(&self) {
+        let Ok(repos) = self.repos() else { return };
+        let now = (self.clock)();
+        for repo in repos.into_iter().filter(|r| r.project.is_some()) {
+            let at_key = format!("repo_labels_at:{}", repo.name.to_lowercase());
+            let fresh = self.setting(&at_key).ok().flatten().and_then(|t| DateTime::parse_from_rfc3339(&t).ok());
+            if fresh.is_some_and(|t| now - t.with_timezone(&Utc) < chrono::Duration::days(1)) {
+                continue;
+            }
+            let account = self.store.lock().unwrap().project_account(repo.project.unwrap());
+            let fetched = account.and_then(|account| github::repo_labels(&self.spawner, &account, &repo.name));
+            let saved = fetched.and_then(|l| {
+                let json = serde_json::to_string(&l).map_err(|e| e.to_string())?;
+                self.set_setting(&format!("repo_labels:{}", repo.name.to_lowercase()), &json)?;
+                self.set_setting(&at_key, &now.to_rfc3339_opts(SecondsFormat::Secs, true))
+            });
+            if let Err(e) = saved {
+                self.log.write(&format!("labels of {}: {e}", repo.name));
+            }
+        }
+    }
+
+    /// The labels the repos of a Project (all tracked repos with None) have, from the last Inbox poll.
+    pub fn repo_labels(&self, project: Option<i64>) -> Result<Vec<String>, String> {
+        let mut all = Vec::new();
+        for repo in self.repos()?.into_iter().filter(|r| project.is_none() || r.project == project) {
+            all.extend(self.cached_labels(&repo.name)?.unwrap_or_default());
+        }
+        all.sort_by_key(|l| l.to_lowercase());
+        all.dedup_by_key(|l| l.to_lowercase());
+        Ok(all)
     }
 
     /// The labelled Lanes: with None, the global list (defaults when unset); with a Project, its
@@ -554,7 +609,7 @@ impl App {
             Some(id) => self.store.lock().unwrap().project_lanes(id)?,
             None => match self.setting("lanes")? {
                 Some(j) => Some(j),
-                None => return Ok(Some(triage::default_lanes())),
+                None => return Ok(Some(triage::lanes_from_labels(&self.repo_labels(None)?))),
             },
         };
         json.map(|j| serde_json::from_str(&j).map_err(|e| format!("stored Lanes: {e}"))).transpose()
@@ -577,6 +632,7 @@ impl App {
         };
         Ok(match own {
             Some(l) => l,
+            None if project.is_some() && self.setting("lanes")?.is_none() => triage::lanes_from_labels(&self.repo_labels(project)?),
             None => self.lanes(None)?.unwrap_or_default(),
         })
     }
@@ -607,7 +663,13 @@ impl App {
         let clone = self.triage_clone(repo)?;
         let prompt = self.triage_prompt(repo, issue)?;
         let command = launch::copy_command(&prompt, &clone);
-        if launch::DESKTOP_FOLDER_LINK && self.triage_target()? == "desktop" {
+        let target = self.triage_target()?;
+        if target == "orca" {
+            match self.open_checked(vec![launch::orca(&prompt, &clone)]) {
+                Ok(()) => return Ok(Launch { via: "orca", command }),
+                Err(e) => self.log.write(&format!("orca launch failed, using the terminal: {e}")),
+            }
+        } else if launch::DESKTOP_FOLDER_LINK && target == "desktop" {
             match self.open_checked(launch::desktop(&prompt, &clone)) {
                 Ok(()) => return Ok(Launch { via: "desktop", command }),
                 Err(e) => self.log.write(&format!("desktop link failed, using the terminal: {e}")),
@@ -641,7 +703,7 @@ impl App {
     }
 
     pub fn set_triage_target(&self, target: &str) -> Result<(), String> {
-        if !matches!(target, "desktop" | "terminal") {
+        if !matches!(target, "desktop" | "terminal" | "orca") {
             return Err(format!("unknown triage launch target \"{target}\""));
         }
         self.set_setting("triage_target", target)
@@ -667,10 +729,6 @@ impl App {
         }
         reap(child);
         Ok(())
-    }
-
-    pub fn open_on_github(&self, pr: &str) -> Result<(), String> {
-        self.open_url(&self.cached_pr(pr)?.url)
     }
 
     /// Only http(s): the URL may come from the page.
@@ -875,7 +933,52 @@ impl App {
         self.set_setting("launched", "1")
     }
 
-    pub fn dismissed_hints(&self) -> Result<Vec<String>, String> {
+    /// The hint to show now, if any. It counts as shown only once `hint_shown` is called.
+    pub fn next_hint(&self, relevant: &[String]) -> Result<Option<String>, String> {
+        let shown = self.hints_shown()?;
+        let done = self.dismissed_hints()?;
+        let today = self.today();
+        let open = |name: &str| relevant.iter().any(|r| r == name) && !done.iter().any(|d| d == name);
+        if let Some((name, _)) = shown.iter().find(|(_, day)| **day == today) {
+            return Ok(open(name).then(|| name.clone()));
+        }
+        Ok(HINTS
+            .into_iter()
+            .filter(|name| open(name))
+            // A day after today means the computer's clock moved back.
+            .filter(|name| shown.get(*name).is_none_or(|day| !(0..7).contains(&(today - *day).num_days())))
+            .min_by_key(|name| shown.get(*name))
+            .map(str::to_owned))
+    }
+
+    pub fn hint_shown(&self, name: &str) -> Result<(), String> {
+        // Still due? The page may report a hint it drew before midnight.
+        if self.next_hint(&[name.to_owned()])?.is_none() {
+            return Ok(());
+        }
+        let mut shown = self.hints_shown()?;
+        shown.insert(name.to_owned(), self.today());
+        self.set_setting("hints_shown", &serde_json::to_string(&shown).map_err(|e| e.to_string())?)
+    }
+
+    /// The day each hint last showed. The first read marks as done what the user did before hints had dates.
+    fn hints_shown(&self) -> Result<BTreeMap<String, NaiveDate>, String> {
+        if let Some(json) = self.setting("hints_shown")? {
+            return serde_json::from_str(&json).map_err(|e| format!("hints_shown setting: {e}"));
+        }
+        let asked = chat::asked_about_lines(self.store.lock().unwrap().conn())?;
+        if asked {
+            self.dismiss_hint("diff-lines")?;
+        }
+        self.set_setting("hints_shown", "{}")?;
+        Ok(BTreeMap::new())
+    }
+
+    fn today(&self) -> NaiveDate {
+        (self.clock)().with_timezone(&Local).date_naive()
+    }
+
+    fn dismissed_hints(&self) -> Result<Vec<String>, String> {
         match self.setting("hints_dismissed")? {
             Some(json) => serde_json::from_str(&json).map_err(|e| format!("hints_dismissed setting: {e}")),
             None => Ok(Vec::new()),
@@ -891,7 +994,8 @@ impl App {
     }
 
     pub fn reset_hints(&self) -> Result<(), String> {
-        self.set_setting("hints_dismissed", "[]")
+        self.set_setting("hints_dismissed", "[]")?;
+        self.set_setting("hints_shown", "{}")
     }
 
     pub fn first_project_notice(&self) -> Result<Vec<String>, String> {
@@ -1072,7 +1176,7 @@ impl App {
         self.store.lock().unwrap().untrack_repo(&repo.name)
     }
 
-    pub fn repo_source(&self, name: &str) -> Result<PathBuf, String> {
+    pub fn repo_source(&self, name: &str, account: &str) -> Result<PathBuf, String> {
         let repo = self.repo(name)?.ok_or_else(|| format!("no repo {}", name.trim()))?;
         if let Some(clone) = repo.clone.filter(|c| c.is_dir()) {
             return Ok(clone);
@@ -1080,12 +1184,9 @@ impl App {
         let path = self.clones_dir().join(&repo.name);
         let _held = self.cache.lock().unwrap();
         if !path.exists() {
-            let token = match repo.project {
-                Some(p) => Some(github::token(&self.spawner, &self.store.lock().unwrap().project_account(p)?)?),
-                None => None,
-            };
+            let token = github::token(&self.spawner, account)?;
             let url = format!("{}{}.git", self.github_git, repo.name);
-            repos::cache_clone(&self.spawner, &url, &path, token.as_deref())?;
+            repos::cache_clone(&self.spawner, &url, &path, &token)?;
         }
         Ok(path)
     }
@@ -1110,7 +1211,7 @@ impl App {
 
     fn pr_worktree(&self, pr: &Pr) -> Result<(PathBuf, String), String> {
         let name = &pr.repository.name_with_owner;
-        let source = self.repo_source(name)?;
+        let source = self.repo_source(name, &self.repo_account(pr)?)?;
         let token = github::token(&self.spawner, &pr.account)?;
         let worktree = self.worktree_dir(pr);
         let _held = self.checkout_lock(&pr.id);
@@ -1264,14 +1365,19 @@ impl App {
     }
 
     pub fn run_next(&self) -> Result<Option<i64>, String> {
-        self.take(None, &|| {})
+        Ok(self.take(None, &|| {})?.map(|(run, _)| run))
     }
 
-    pub fn work_queue(&self, on_change: &dyn Fn()) {
+    /// `on_end` hears of every Review this queue finishes, but not of one the user stopped or
+    /// one cut off by quitting.
+    pub fn work_queue(&self, on_change: &dyn Fn(), on_end: &dyn Fn(ReviewEnd)) {
         while !self.quitting.load(Ordering::SeqCst) {
             match self.take(None, on_change) {
-                Ok(Some(_)) => {
+                Ok(Some((_, end))) => {
                     on_change();
+                    if let Some(end) = end {
+                        on_end(end);
+                    }
                     continue;
                 }
                 Ok(None) => {}
@@ -1291,7 +1397,7 @@ impl App {
         Ok(run)
     }
 
-    fn take(&self, run: Option<i64>, on_start: &dyn Fn()) -> Result<Option<i64>, String> {
+    fn take(&self, run: Option<i64>, on_start: &dyn Fn()) -> Result<Option<(i64, Option<ReviewEnd>)>, String> {
         let _one = self.queue.lock().unwrap();
         if self.quitting.load(Ordering::SeqCst) {
             return Ok(None);
@@ -1315,8 +1421,9 @@ impl App {
         self.log.write(&format!("run {run} started"));
         let timeout = Duration::from_secs_f64(self.run_timeout_minutes().unwrap_or(20.0).max(0.0) * 60.0);
         let mut out = Outcome { timeout, ..Outcome::default() };
-        let driven = self.pr(&pr).and_then(|pr| {
-            self.drive_run(run, review, &pr, &model, effort, &halt, Instant::now() + timeout, &mut out)
+        let pr = self.pr(&pr);
+        let driven = pr.as_ref().map_err(String::clone).and_then(|pr| {
+            self.drive_run(run, review, pr, &model, effort, &halt, Instant::now() + timeout, &mut out)
         });
         if let Err(e) = driven {
             out.error = Some(e);
@@ -1325,7 +1432,16 @@ impl App {
         self.active.lock().unwrap().take();
         runs::finish(self.store.lock().unwrap().conn(), run, &out, &self.now())?;
         self.log.write(&format!("run {run} ended, finalized: {}, halted: {}", out.finalized, out.halted));
-        Ok(Some(run))
+        let end = match (pr, out.halted) {
+            (Err(_), _) | (_, runs::STOP | runs::EXIT) => None,
+            (Ok(pr), _) if out.finalized => Some(ReviewEnd { pr, outcome: EndedAs::Done }),
+            (Ok(pr), _) => {
+                let shown = self.review_at(&pr.id, run).ok().flatten();
+                let kept = shown.is_some_and(|r| !r.sections.is_empty() || r.run.impact.is_some());
+                Some(ReviewEnd { pr, outcome: if kept { EndedAs::Incomplete } else { EndedAs::Failed } })
+            }
+        };
+        Ok(Some((run, end)))
     }
 
     fn now(&self) -> String {
@@ -1476,7 +1592,7 @@ impl App {
         findings::add(self.store.lock().unwrap().conn(), id, finding)
     }
 
-    fn post_account(&self, pr: &Pr) -> Result<String, String> {
+    fn repo_account(&self, pr: &Pr) -> Result<String, String> {
         let store = self.store.lock().unwrap();
         let name = &pr.repository.name_with_owner;
         let project = store.repos()?.into_iter().find(|r| r.1.eq_ignore_ascii_case(name)).and_then(|r| r.2);
@@ -1486,7 +1602,7 @@ impl App {
 
     fn poster(&self, id: &str) -> Result<(Pr, String, bool), String> {
         let pr = self.pr(id)?;
-        let account = self.post_account(&pr)?;
+        let account = self.repo_account(&pr)?;
         let own = pr.author.as_ref().is_some_and(|a| a.login.eq_ignore_ascii_case(&account));
         Ok((pr, account, own))
     }
@@ -1560,7 +1676,7 @@ impl App {
             &self.spawner,
             &d.account,
             SUBMIT_REVIEW,
-            serde_json::json!({ "review": review, "event": d.verdict, "body": d.body }),
+            serde_json::json!({ "review": review, "event": d.verdict, "body": "" }),
         )?;
         let url = submit["submitPullRequestReview"]["pullRequestReview"]["url"]
             .as_str()
@@ -1584,6 +1700,41 @@ impl App {
         Ok(url)
     }
 
+    /// The account Approve would post as; None on my own PR, or when the poll saw that account's latest review approve.
+    pub fn approve_account(&self, id: &str) -> Result<Option<String>, String> {
+        let (_, account, refused) = self.approver(id)?;
+        Ok(refused.is_none().then_some(account))
+    }
+
+    /// The third value is why approving is refused.
+    fn approver(&self, id: &str) -> Result<(Pr, String, Option<String>), String> {
+        let (pr, account, own) = self.poster(id)?;
+        let seen_by_account = pr.account.eq_ignore_ascii_case(&account);
+        let refused = if own {
+            Some("This is your own PR; GitHub does not let its author approve it.".into())
+        } else if seen_by_account && pr.viewer_latest_review.as_ref().is_some_and(|r| r.state == "APPROVED") {
+            Some(format!("{account} already approved this PR."))
+        } else {
+            None
+        };
+        Ok((pr, account, refused))
+    }
+
+    /// Approves the head the last poll saw, so a later push is never approved unseen.
+    pub fn approve(&self, id: &str, body: Option<&str>) -> Result<String, String> {
+        let _one = self.posting.try_lock().map_err(|_| "A review is already being posted.")?;
+        let (pr, account, refused) = self.approver(id)?;
+        if let Some(why) = refused {
+            return Err(why);
+        }
+        let body = body.map(str::trim).filter(|b| !b.is_empty());
+        let vars = serde_json::json!({ "pr": id, "sha": pr.head_ref_oid, "event": "APPROVE", "body": body });
+        let add = github::mutate(&self.spawner, &account, APPROVE, vars)?;
+        let url = add["addPullRequestReview"]["pullRequestReview"]["url"].as_str().unwrap_or_default().to_owned();
+        self.log.write(&format!("approved {id} at {} as {account}", pr.head_ref_oid));
+        Ok(url)
+    }
+
     /// Refused for any review this app did not create.
     pub fn delete_pending_review(&self, draft: i64) -> Result<(), String> {
         let _one = self.posting.try_lock().map_err(|_| "A review is being posted.")?;
@@ -1594,11 +1745,6 @@ impl App {
         posting::set_pending(self.store.lock().unwrap().conn(), d.id, None)?;
         self.log.write(&format!("deleted pending review {review} on {pr_id}"));
         Ok(())
-    }
-
-    pub fn review_markdown(&self, id: &str, finding: Option<i64>) -> Result<String, String> {
-        let repo = self.pr(id)?.repository.name_with_owner;
-        posting::markdown(self.store.lock().unwrap().conn(), id, &repo, finding)
     }
 
     pub fn comment_draft(&self, id: &str, finding: Option<i64>) -> Result<CommentDraft, String> {
@@ -1682,15 +1828,6 @@ impl App {
         issue_drafts::created(self.store.lock().unwrap().conn_mut(), &d, &badge)?;
         self.log.write(&format!("created issue {} from finding {finding}", badge.id));
         Ok((badge, d.repo))
-    }
-
-    pub fn resolved_on_github(&self, pr: &str) -> Result<Vec<String>, String> {
-        let (pr, account, _) = self.poster(pr)?;
-        github::resolved_threads(&self.spawner, &account, &pr.id)
-    }
-
-    pub fn remove_posted_badge(&self, finding: i64) -> Result<(), String> {
-        posting::remove_badge(self.store.lock().unwrap().conn(), finding)
     }
 
     pub fn delete_review(&self, id: &str) -> Result<(), String> {
@@ -1784,25 +1921,6 @@ impl App {
 
     pub fn dismiss_default_changed(&self, name: &str) -> Result<(), String> {
         prompts::dismiss_default_changed(&self.prompts_dir(), name)
-    }
-
-    pub fn preview_prompt(&self, name: &str, template: &str, id: &str) -> Result<String, String> {
-        prompts::default(name)?;
-        if prompts::LAUNCH.contains(&name) {
-            return Err("Only the review and chat prompts preview against a PR.".into());
-        }
-        let pr = self.pr(id)?;
-        let (worktree, token) = self.pr_worktree(&pr)?;
-        let base_ref = format!("refs/lgtm/{}/base", pr.number);
-        let diff = diff::build(&self.spawner, &worktree, &base_ref, Some(&token))?;
-        let prior = review::prior(self.store.lock().unwrap().conn(), id)?;
-        let mut vars = self.review_vars(&pr, &worktree, &token, &base_ref, &diff, &prior)?;
-        if name == "chat" {
-            let summary = self.review(id)?.and_then(|r| r.run.summary).unwrap_or_default();
-            vars["pr_summary"] = summary.into();
-            vars["item_kind"] = "pr".into();
-        }
-        prompts::render(template, &vars)
     }
 
     pub fn chat_default(&self) -> Result<ModelChoice, String> {
@@ -2186,6 +2304,10 @@ const DELETE_REVIEW: &str = "mutation($review: ID!) { \
 
 const SUBMIT_REVIEW: &str = "mutation($review: ID!, $event: PullRequestReviewEvent!, $body: String) { \
     submitPullRequestReview(input: { pullRequestReviewId: $review, event: $event, body: $body }) { \
+    pullRequestReview { id url } } }";
+
+const APPROVE: &str = "mutation($pr: ID!, $sha: GitObjectID!, $event: PullRequestReviewEvent!, $body: String) { \
+    addPullRequestReview(input: { pullRequestId: $pr, commitOID: $sha, event: $event, body: $body }) { \
     pullRequestReview { id url } } }";
 
 const ADD_COMMENT: &str = "mutation($subject: ID!, $body: String!) { \

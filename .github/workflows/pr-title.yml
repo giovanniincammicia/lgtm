@@ -4,6 +4,7 @@ name: PR title
 # commits, so the title must be a conventional commit.
 on:
   pull_request:
+    branches: [main]
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}

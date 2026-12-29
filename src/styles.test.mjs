@@ -49,14 +49,23 @@ const decl = (selector, prop) => {
 
 test("text on an amber fill reads at 4.5:1, light and dark (#115)", () => {
   const chips = [
-    [".size.impact-amber", ".impact-amber"],
-    [".size.amber", ".size.amber"],
     [".sev.should_fix", ".sev"],
   ];
   for (const [fill, text] of chips) {
     for (const vars of [light, dark]) {
       const ratio = contrast(resolve(vars, decl(text, "color")), resolve(vars, decl(fill, "background")));
       assert.ok(ratio >= 4.5, `${fill}: ${ratio.toFixed(2)}`);
+    }
+  }
+});
+
+test("Lane colours stand out at 3:1 from the Lane and the page, light and dark", () => {
+  for (const vars of [light, dark]) {
+    for (const n of [1, 2, 3, 4, 5]) {
+      for (const surface of ["--pane", "--bg"]) {
+        const ratio = contrast(resolve(vars, `var(--lane-${n})`), resolve(vars, `var(${surface})`));
+        assert.ok(ratio >= 3, `--lane-${n} on ${surface}: ${ratio.toFixed(2)}`);
+      }
     }
   }
 });

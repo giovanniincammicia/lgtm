@@ -92,6 +92,8 @@ fn triage_new_runs_in_the_terminal_when_the_setting_says_so_never_through_xdg_op
     let h = Harness::new();
     let (app, clone) = linked(&h);
     app.set_triage_target("terminal").unwrap();
+    app.set_triage_target("orca").unwrap();
+    app.set_triage_target("terminal").unwrap();
     assert!(app.set_triage_target("browser").is_err());
     app.set_lanes(None, Some(vec!["needs-info".into()])).unwrap();
     app.save_prompt("triage_queue", "Queue {{labels}}").unwrap();

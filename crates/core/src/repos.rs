@@ -44,7 +44,7 @@ fn hooks_path(spawner: &Spawner) -> String {
     format!("core.hooksPath={}", spawner.git_hooks.display())
 }
 
-pub fn cache_clone(spawner: &Spawner, url: &str, path: &Path, token: Option<&str>) -> Result<(), String> {
+pub fn cache_clone(spawner: &Spawner, url: &str, path: &Path, token: &str) -> Result<(), String> {
     let parent = path.parent().ok_or("a cache clone needs a parent folder")?;
     let partial = PathBuf::from(format!("{}.partial", path.display()));
     let _ = fs::remove_dir_all(&partial);
@@ -53,7 +53,7 @@ pub fn cache_clone(spawner: &Spawner, url: &str, path: &Path, token: Option<&str
     // `clone -c` also keeps hooks off in the new repo's own config.
     let hooks = hooks_path(spawner);
     let args = ["clone", "--quiet", "--bare", "--filter=blob:none", "-c", &hooks, url, partial_arg];
-    if let Err(e) = git(spawner, parent, &args, token) {
+    if let Err(e) = git(spawner, parent, &args, Some(token)) {
         let _ = fs::remove_dir_all(&partial);
         return Err(format!("clone {url}: {e}"));
     }
