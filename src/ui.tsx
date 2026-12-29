@@ -433,6 +433,27 @@ export function Icon({ name }: { name: IconName }) {
 }
 
 /** `hotkey`: `?` toggles the list too, for pages that already had that key. */
+/** The large drawing in src-tauri/icons/icon.svg, without its tile. */
+export function Logo() {
+  return (
+    <svg className="logo" viewBox="63 147 386 218" width="35" height="20" aria-hidden="true" focusable="false">
+      <path
+        d="M182 166L82 256L182 346M330 166L430 256L330 346"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="38"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        className="logo-pupil"
+        fillRule="evenodd"
+        d="M256 198A58 58 0 0 1 256 314H208Q198 314 198 304V256A58 58 0 0 1 256 198ZM233 256a23 23 0 1 0 46 0a23 23 0 1 0 -46 0Z"
+      />
+    </svg>
+  );
+}
+
 export function KeysHelp({ keys, hotkey }: { keys: [string, string][]; hotkey?: boolean }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {

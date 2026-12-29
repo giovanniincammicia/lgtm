@@ -13,7 +13,7 @@ import { HintLine, HowItWorks } from "./Hints";
 import { Workspace, type OpenPr } from "./Workspace";
 import { REVIEW_KEYS } from "./Tour";
 import { toast, toastError } from "./toast";
-import { Icon, KeysHelp, Tip, TopSlot, TopTools } from "./ui";
+import { Icon, KeysHelp, Logo, Tip, TopSlot, TopTools } from "./ui";
 
 const gate: Promise<"setup" | "blocked" | "app"> = invoke<boolean>("first_launch")
   .catch(() => false)
@@ -155,7 +155,10 @@ export function App() {
     return (
       <>
         <nav className="topbar">
-          <h1>lgtm</h1>
+          <h1>
+            <Logo />
+            lgtm
+          </h1>
           <div className="topbar-slot" />
           <button title="How lgtm works" aria-label="How lgtm works" aria-current={help ? "page" : undefined} onClick={() => setHelp(true)}>
             ?
@@ -204,7 +207,10 @@ export function App() {
           </nav>
           <div className="shell-main">
             <header className="topbar">
-              <h1>lgtm</h1>
+              <h1>
+                <Logo />
+                lgtm
+              </h1>
               <div ref={setSlot} className="topbar-slot" />
               <HintLine />
               <div ref={setTools} className="topbar-tools" />
