@@ -98,11 +98,14 @@ fn on_path(os: &str) -> &'static str {
     }
 }
 
+const GH_LINUX: &str = " from GitHub's own packages, since your distribution's can be too old \
+     (https://github.com/cli/cli/blob/trunk/docs/install_linux.md)";
+
 fn install_gh(os: &str) -> String {
     let how = match os {
         "windows" => " (`winget install --id GitHub.cli --source winget`)",
         "macos" => " (`brew install gh`)",
-        _ => " from your package manager",
+        _ => GH_LINUX,
     };
     format!("Install GitHub CLI (gh){how}{}", on_path(os))
 }
@@ -111,7 +114,7 @@ fn upgrade_gh(os: &str) -> String {
     let how = match os {
         "windows" => " (`winget upgrade --id GitHub.cli`)",
         "macos" => " (`brew upgrade gh`)",
-        _ => " from your package manager",
+        _ => GH_LINUX,
     };
     format!("Upgrade GitHub CLI (gh) to 2.81 or newer{how}, then Check again.")
 }
@@ -314,7 +317,8 @@ mod tests {
         assert!(install_claude("linux").contains("login shell's PATH"));
         assert!(install_gh("macos").contains("brew"));
         assert!(install_gh("windows").contains("winget"));
-        assert!(install_gh("linux").contains("package manager"));
+        assert!(install_gh("linux").contains("install_linux.md"));
+        assert!(upgrade_gh("linux").contains("install_linux.md"));
     }
 
     #[test]
