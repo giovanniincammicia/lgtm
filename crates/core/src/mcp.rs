@@ -72,6 +72,16 @@ pub fn hang_up(stream: &Stream) {
     }
 }
 
+/// Ends a server thread that may still wait in `accept`: each connection is dropped at once, so
+/// the server sees its end. Repeated, as Windows discards one dropped before `accept` starts.
+pub fn join_server(server: std::thread::ScopedJoinHandle<()>, path: &Path) {
+    while !server.is_finished() {
+        let _ = connect(path);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let _ = server.join();
+}
+
 pub fn unlisten(path: &Path) {
     if cfg!(unix) {
         let _ = std::fs::remove_file(path);
@@ -165,6 +175,20 @@ mod tests {
     fn a_socket_in_the_default_data_folder_fits_the_macos_limit() {
         let path = dirs::data_local_dir().unwrap().join("lgtm/sockets/thread-9999999.sock");
         assert!(path.as_os_str().len() < 104, "{} is too long", path.display());
+    }
+
+    #[test]
+    fn a_server_that_starts_to_accept_late_still_ends() {
+        let dir = tempfile::tempdir().unwrap();
+        let (listener, path) = super::listen(dir.path(), "late").unwrap();
+        std::thread::scope(|s| {
+            let server = s.spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                drop(listener.accept());
+            });
+            super::join_server(server, &path);
+        });
+        super::unlisten(&path);
     }
 
     #[test]

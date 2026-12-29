@@ -384,9 +384,7 @@ pub fn drive(
         if let Some(c) = client.lock().unwrap().take() {
             mcp::hang_up(&c);
         }
-        // Wakes an accept still waiting; dropped at once, so the server sees the end.
-        let _ = mcp::connect(socket);
-        let _ = server.join();
+        mcp::join_server(server, socket);
     });
     out.finalized = finalized.lock().unwrap().is_some();
     mcp::unlisten(socket);
