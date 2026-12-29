@@ -116,6 +116,7 @@ fn gh(root: &Path, args: &[String]) -> i32 {
 /// The real git is the first one on PATH after the fakes' own dir.
 fn git(root: &Path, args: &[String]) -> i32 {
     append(root, "git.calls", &args.join(" "));
+    append(root, "git.tokens", &env::var("GH_TOKEN").unwrap_or_default());
     if let Some(v) = read(&root.join("fixtures/git.version")) {
         println!("git version {}", v.trim_end());
         return 0;

@@ -1176,7 +1176,7 @@ impl App {
         self.store.lock().unwrap().untrack_repo(&repo.name)
     }
 
-    pub fn repo_source(&self, name: &str) -> Result<PathBuf, String> {
+    pub fn repo_source(&self, name: &str, account: &str) -> Result<PathBuf, String> {
         let repo = self.repo(name)?.ok_or_else(|| format!("no repo {}", name.trim()))?;
         if let Some(clone) = repo.clone.filter(|c| c.is_dir()) {
             return Ok(clone);
@@ -1184,12 +1184,9 @@ impl App {
         let path = self.clones_dir().join(&repo.name);
         let _held = self.cache.lock().unwrap();
         if !path.exists() {
-            let token = match repo.project {
-                Some(p) => Some(github::token(&self.spawner, &self.store.lock().unwrap().project_account(p)?)?),
-                None => None,
-            };
+            let token = github::token(&self.spawner, account)?;
             let url = format!("{}{}.git", self.github_git, repo.name);
-            repos::cache_clone(&self.spawner, &url, &path, token.as_deref())?;
+            repos::cache_clone(&self.spawner, &url, &path, &token)?;
         }
         Ok(path)
     }
@@ -1214,7 +1211,7 @@ impl App {
 
     fn pr_worktree(&self, pr: &Pr) -> Result<(PathBuf, String), String> {
         let name = &pr.repository.name_with_owner;
-        let source = self.repo_source(name)?;
+        let source = self.repo_source(name, &self.repo_account(pr)?)?;
         let token = github::token(&self.spawner, &pr.account)?;
         let worktree = self.worktree_dir(pr);
         let _held = self.checkout_lock(&pr.id);
@@ -1595,7 +1592,7 @@ impl App {
         findings::add(self.store.lock().unwrap().conn(), id, finding)
     }
 
-    fn post_account(&self, pr: &Pr) -> Result<String, String> {
+    fn repo_account(&self, pr: &Pr) -> Result<String, String> {
         let store = self.store.lock().unwrap();
         let name = &pr.repository.name_with_owner;
         let project = store.repos()?.into_iter().find(|r| r.1.eq_ignore_ascii_case(name)).and_then(|r| r.2);
@@ -1605,7 +1602,7 @@ impl App {
 
     fn poster(&self, id: &str) -> Result<(Pr, String, bool), String> {
         let pr = self.pr(id)?;
-        let account = self.post_account(&pr)?;
+        let account = self.repo_account(&pr)?;
         let own = pr.author.as_ref().is_some_and(|a| a.login.eq_ignore_ascii_case(&account));
         Ok((pr, account, own))
     }
