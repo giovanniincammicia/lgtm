@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-14T00:00:00Z",
+  "generatedAt": "2026-12-29T00:00:00Z",
   "title": "Design System: lgtm",
   "extensions": {
     "colorMeta": {
@@ -15,11 +15,14 @@
       "accent": { "role": "primary", "displayName": "Review Blue", "tonalRamp": ["oklch(25% 0.08 260)", "oklch(35% 0.12 260)", "oklch(45% 0.16 260)", "oklch(55% 0.17 260)", "oklch(65% 0.15 260)", "oklch(75% 0.11 260)", "oklch(85% 0.06 260)", "oklch(95% 0.02 260)"] },
       "accent-soft": { "role": "primary", "displayName": "Blue Wash" },
       "on-accent": { "role": "neutral", "displayName": "On Accent" },
-      "improvement": { "role": "secondary", "displayName": "Improvement Violet", "tonalRamp": ["oklch(25% 0.09 285)", "oklch(35% 0.13 285)", "oklch(45% 0.17 285)", "oklch(53% 0.19 285)", "oklch(63% 0.16 285)", "oklch(74% 0.11 285)", "oklch(85% 0.06 285)", "oklch(95% 0.02 285)"] },
       "red": { "role": "status", "displayName": "Signal Red" },
       "amber": { "role": "status", "displayName": "Caution Amber" },
       "amber-soft": { "role": "status", "displayName": "Amber Wash" },
-      "green": { "role": "status", "displayName": "Pass Green" }
+      "amber-ink": { "role": "status", "displayName": "Amber Ink" },
+      "green": { "role": "status", "displayName": "Pass Green" },
+      "lane-teal": { "role": "secondary", "displayName": "Lane Teal", "tonalRamp": ["oklch(25% 0.046 227)", "oklch(35% 0.064 227)", "oklch(45% 0.082 227)", "oklch(55% 0.091 227)", "oklch(65% 0.077 227)", "oklch(75% 0.055 227)", "oklch(85% 0.03 227)", "oklch(95% 0.011 227)"] },
+      "lane-violet": { "role": "secondary", "displayName": "Lane Violet", "tonalRamp": ["oklch(25% 0.09 285)", "oklch(35% 0.13 285)", "oklch(45% 0.17 285)", "oklch(53% 0.19 285)", "oklch(63% 0.16 285)", "oklch(74% 0.11 285)", "oklch(85% 0.06 285)", "oklch(95% 0.02 285)"] },
+      "lane-plum": { "role": "secondary", "displayName": "Lane Plum", "tonalRamp": ["oklch(25% 0.067 336)", "oklch(35% 0.094 336)", "oklch(45% 0.121 336)", "oklch(55% 0.135 336)", "oklch(65% 0.115 336)", "oklch(75% 0.081 336)", "oklch(85% 0.044 336)", "oklch(95% 0.016 336)"] }
     },
     "typographyMeta": {
       "headline": { "displayName": "Headline", "purpose": "PR workspace, chat and Settings page titles." },
@@ -31,12 +34,12 @@
       "mono": { "displayName": "Mono", "purpose": "Code, repo names, refs, paths, keys." }
     },
     "shadows": [
-      { "name": "float", "value": "0 8px 24px rgb(20 25 35 / 0.12), 0 1px 3px rgb(20 25 35 / 0.08)", "purpose": "Menus, popovers, dialogs. Dark: 0 8px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3)." },
-      { "name": "segment-lift", "value": "0 1px 2px rgb(0 0 0 / 0.12)", "purpose": "Active segment of a segmented tab control." },
-      { "name": "focus-ring", "value": "0 0 0 1px var(--accent)", "purpose": "Keyboard-focused card, with an accent border." }
+      { "name": "float", "value": "0 8px 24px rgb(20 25 35 / 0.12), 0 1px 3px rgb(20 25 35 / 0.08)", "purpose": "Menus, popovers, dialogs, tooltips, toasts. Dark: 0 8px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3)." },
+      { "name": "segment-lift", "value": "0 1px 2px rgb(0 0 0 / 0.12)", "purpose": "Active segment of a segmented tab control." }
     ],
     "motion": [
-      { "name": "fade", "value": "120ms ease-out", "purpose": "Opacity transitions on menus, popovers and toasts; 0ms under prefers-reduced-motion." }
+      { "name": "fade", "value": "120ms ease-out", "purpose": "Opacity transitions on menus, popovers and toasts; 0ms under prefers-reduced-motion." },
+      { "name": "reviewing-ring", "value": "0.9s linear infinite", "purpose": "The turning ring on an Inbox card while a Run works; 3s per turn under prefers-reduced-motion, never still." }
     ],
     "breakpoints": [
       { "name": "narrow", "value": "40rem" },
@@ -70,6 +73,13 @@
       "css": ".ds-btn-danger { height: 32px; padding: 0 12px; border: 0; border-radius: var(--r1); background: var(--red); color: #fff; font: 500 var(--t-m)/1.5 var(--font); cursor: pointer; } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }"
     },
     {
+      "name": "Split Button",
+      "kind": "button",
+      "description": "The review header's Re-run and its arrow menu; the amber dot means the Review needs attention.",
+      "html": "<span class=\"ds-split\"><button class=\"ds-split-btn\"><i class=\"ds-attn\"></i>Re-run</button><button class=\"ds-split-btn ds-split-more\" aria-label=\"More review actions\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 6l4 4 4-4\"/></svg></button></span>",
+      "css": ".ds-split { display: inline-flex; } .ds-split-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r1) 0 0 var(--r1); background: var(--raise); color: var(--fg); font: var(--t-m)/1.5 var(--font); cursor: pointer; } .ds-split-btn:hover { background: var(--hover); } .ds-split-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } .ds-split-more { margin-left: -1px; padding: 3px 6px; border-radius: 0 var(--r1) var(--r1) 0; } .ds-split-more svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .ds-attn { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }"
+    },
+    {
       "name": "Input",
       "kind": "input",
       "refersTo": "input",
@@ -92,25 +102,33 @@
       "css": ".ds-chip { max-width: 28rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--raise); color: var(--fg); font: var(--t-s)/1.5 var(--font); cursor: pointer; } .ds-chip:hover { background: var(--hover); } .ds-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }"
     },
     {
+      "name": "Verdict Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "A card's verdict: must-fix count, Impact, failing CI and GitHub's state of the PR.",
+      "html": "<span class=\"ds-verdict\"><span class=\"ds-vchip ds-mfx\">3 must-fix</span><span class=\"ds-vchip ds-impact\"><i class=\"ds-mark\"></i>High impact</span><span class=\"ds-vchip ds-cifail\" role=\"img\" aria-label=\"CI failing\" tabindex=\"0\"><svg class=\"ds-gh\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z\"/></svg><svg class=\"ds-x\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\"/></svg></span><span class=\"ds-vchip\"><svg class=\"ds-gh\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z\"/></svg>Waiting</span></span>",
+      "css": ".ds-verdict { display: inline-flex; align-items: center; gap: 4px; } .ds-vchip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--raise); color: var(--muted); font: 500 var(--t-xs)/1.5 var(--font); white-space: nowrap; } .ds-mfx { border-radius: var(--r1); background: var(--red); color: var(--on-chip); font-weight: 700; } .ds-impact { gap: 6px; color: var(--fg); font-weight: 600; } .ds-mark { width: 12px; height: 12px; border-radius: 2px; background: var(--red); } .ds-cifail { background: none; box-shadow: inset 0 0 0 1.5px var(--red); color: var(--fg); } .ds-cifail:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } .ds-gh { width: 13px; height: 13px; fill: currentColor; } .ds-x { width: 10px; height: 10px; fill: none; stroke: var(--red); stroke-width: 2.5; stroke-linecap: round; }"
+    },
+    {
       "name": "PR Card",
       "kind": "card",
       "refersTo": "card",
-      "description": "A PR or Issue on a board lane.",
-      "html": "<div class=\"ds-lane\"><h3 class=\"ds-lane-h\">To review</h3><div class=\"ds-card\" tabindex=\"0\"><div class=\"ds-card-title\">Record manual lane moves as out of scope</div><div class=\"ds-card-meta\">lgtm · #50 · 2h ago</div></div></div>",
-      "css": ".ds-lane { background: var(--pane); border-radius: var(--r2); padding: 12px; width: 18rem; } .ds-lane-h { margin: 0 0 12px; font: 600 var(--t-s)/1.5 var(--font); color: var(--fg); } .ds-card { display: grid; gap: 4px; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r2); font: var(--t-m)/1.5 var(--font); color: var(--fg); } .ds-card:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .ds-card-title { font-weight: 500; } .ds-card-meta { color: var(--muted); font-size: var(--t-s); }"
+      "description": "A PR or Issue on a board lane; the title opens it, the card itself is never selected.",
+      "html": "<div class=\"ds-lane\"><h3 class=\"ds-lane-h\">To review</h3><div class=\"ds-card\"><button class=\"ds-card-title\">Record manual lane moves as out of scope</button><div class=\"ds-card-meta\"><button class=\"ds-card-num\">#50</button> · <span class=\"ds-card-repo\">lgtm</span> · 2h ago</div></div></div>",
+      "css": ".ds-lane { background: var(--pane); border-radius: var(--r2); padding: 12px; width: 18rem; } .ds-lane-h { margin: 0 0 12px; font: 600 var(--t-s)/1.5 var(--font); color: var(--fg); } .ds-card { display: grid; gap: 4px; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r2); font: var(--t-m)/1.5 var(--font); color: var(--fg); } .ds-card-title, .ds-card-num { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .ds-card-title { font-weight: 500; } .ds-card-title:hover, .ds-card-num:hover { text-decoration: underline; } .ds-card-title:focus-visible, .ds-card-num:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } .ds-card-meta { color: var(--muted); font-size: var(--t-s); } .ds-card-repo { font-family: var(--mono); }"
     },
     {
       "name": "Finding Card",
       "kind": "custom",
       "refersTo": "finding-card",
-      "description": "Signature unit of a Review; left stripe encodes kind (amber problem, violet improvement).",
-      "html": "<div class=\"ds-fcard ds-problem\" tabindex=\"0\"><div class=\"ds-fhead\"><span class=\"ds-ftitle\">Lane order ignores label case</span><span class=\"ds-sev ds-must\">must fix</span></div><div class=\"ds-fmeta\">src/board.ts · correctness</div></div>",
-      "css": ".ds-fcard { padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--imp); border-radius: var(--r1); background: var(--raise); color: var(--fg); font: var(--t-m)/1.5 var(--font); } .ds-fcard.ds-problem { border-left-color: var(--amber); } .ds-fcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } .ds-fhead { display: flex; align-items: baseline; gap: 8px; } .ds-ftitle { font-weight: 600; } .ds-sev { padding: 1px 5px; border-radius: var(--r1); font-size: var(--t-xs); font-weight: 700; white-space: nowrap; color: var(--on-chip); } .ds-must { background: var(--red); } .ds-fmeta { color: var(--muted); font-size: var(--t-s); font-family: var(--mono); }"
+      "description": "Signature unit of a Review: a grey title row with the severity badge, then actions, file, explanation and closed rows.",
+      "html": "<div class=\"ds-fcard\" tabindex=\"0\"><div class=\"ds-fhead\"><span class=\"ds-sev\">Must fix</span><span class=\"ds-ftitle\">Lane order ignores label case</span></div><div class=\"ds-factions\"><button class=\"ds-fbtn\">Ask</button><button class=\"ds-fbtn\">Ignore</button><button class=\"ds-fbtn\">Create issue</button></div><div class=\"ds-fbody\"><code class=\"ds-ffile\">src/board.ts:42</code><p class=\"ds-ftext\">Labels that differ only in case land in separate Lanes.</p></div><details class=\"ds-fold\"><summary>Evidence</summary><div class=\"ds-fold-body\">The Lane lookup compares the raw label.</div></details></div>",
+      "css": ".ds-fcard { border: 1px solid var(--line); border-radius: var(--r1); background: var(--bg); color: var(--fg); font: var(--t-m)/1.5 var(--font); overflow-wrap: anywhere; } .ds-fcard:focus-visible, .ds-fbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } .ds-fhead { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; background: var(--raise); } .ds-ftitle { font-weight: 600; } .ds-sev { padding: 1px 5px; border-radius: var(--r1); background: var(--red); color: var(--on-chip); font-size: var(--t-xs); font-weight: 700; white-space: nowrap; } .ds-factions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; } .ds-fbtn { padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r1); background: var(--raise); color: var(--fg); font: inherit; cursor: pointer; } .ds-fbtn:hover { background: var(--hover); } .ds-fbody { display: grid; gap: 8px; padding: 10px 12px 12px; } .ds-ffile { font: var(--t-s)/1.5 var(--mono); } .ds-ftext { margin: 0; } .ds-fold { border-top: 1px solid var(--line); font-size: var(--t-s); } .ds-fold summary { display: flex; align-items: center; min-height: 36px; padding: 0 12px; font-weight: 600; cursor: pointer; } .ds-fold summary:hover { background: var(--hover); } .ds-fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } .ds-fold-body { padding: 0 12px 12px; }"
     }
   ],
   "narrative": {
     "northStar": "The Reviewer's Desk",
-    "overview": "A calm, well-lit workbench. The surfaces are quiet cool greys stepped in small tonal moves, everything the reviewer needs sits within reach, and colour appears only where it carries meaning: one blue for action and focus, and a small set of status hues for severity, CI and Impact. The desk recedes so the PR, its Review and its Findings read clearly.\n\nDensity is moderate and even: 4px spacing steps, 32px controls, 14.5px body text in a high-legibility face. Light and dark themes follow the OS and are tuned as equals, not one derived from the other. Motion is a 120ms fade at most and drops to zero under reduced motion.\n\nlgtm rejects three looks outright: a GitHub clone (it is a companion to GitHub, not a copy of it), flashy AI-product styling (no gradients, glows, sparkles or \"magic\" cues for AI output), and the heavy dashboard (no KPI card grids, decorative stats or big charts).",
+    "overview": "A calm, well-lit workbench. The surfaces are quiet cool greys stepped in small tonal moves, everything the reviewer needs sits within reach, and colour appears only where it carries meaning: one blue for action and focus, and a small set of status hues for severity, CI and Impact. The desk recedes so the PR, its Review and its Findings read clearly.\n\nDensity is moderate and even: 4px spacing steps, 32px controls, 14.5px body text in a high-legibility face. Light and dark themes follow the OS and are tuned as equals, not one derived from the other. Motion is a 120ms fade at most and drops to zero under reduced motion; the one exception is the Reviewing ring (see Do's and Don'ts).\n\nlgtm rejects three looks outright: a GitHub clone (it is a companion to GitHub, not a copy of it), flashy AI-product styling (no gradients, glows, sparkles or \"magic\" cues for AI output), and the heavy dashboard (no KPI card grids, decorative stats or big charts).",
     "keyCharacteristics": [
       "Tonal layering over shadows; shadows only for things that float.",
       "One accent colour; status colours mean status and nothing else.",
@@ -119,7 +137,7 @@
       "Light and dark as first-class equals."
     ],
     "rules": [
-      { "name": "The One Accent Rule", "body": "Blue is the only colour that means \"act here\" or \"you are here\". Never introduce a second action colour.", "section": "colors" },
+      { "name": "The One Accent Rule", "body": "Blue is the only colour that means \"act here\" or \"you are here\". Never introduce a second action colour. The one exception is the first Lane of the Issues board, where blue is only a Lane colour.", "section": "colors" },
       { "name": "The Status Means Status Rule", "body": "Red, amber and green are reserved for severity, CI, Impact and Stale. Never use them for decoration, category coding or emphasis.", "section": "colors" },
       { "name": "The Legibility Floor Rule", "body": "Never set reading text below 12px or swap the Atkinson faces for a display or condensed face. Readability is a product requirement, not a style.", "section": "typography" },
       { "name": "The Mono Means Machine Rule", "body": "Monospace is for things a machine reads back: code, repo names, refs, paths, commands, keys.", "section": "typography" },
@@ -128,9 +146,9 @@
     "dos": [
       "Do use the CSS custom properties (`--bg`, `--pane`, `--raise`, `--accent`, `--s1`…`--s7`, `--r1`, `--r2`) rather than literal values.",
       "Do design every new surface in light and dark together.",
-      "Do give every interactive element the 2px accent focus outline; the app is driven by keyboard.",
+      "Do give every interactive element the 2px accent focus outline; every action must be reachable by keyboard. A global `:focus-visible` rule in `src/styles.css` gives it to every focusable element (links, buttons, summaries, inputs); an element may replace it only with a focus style at least as visible.",
       "Do separate planes with tonal steps and 1px hairlines.",
-      "Do keep motion to the `--fade` (120ms ease-out) opacity transition, honouring reduced motion."
+      "Do keep motion to the `--fade` (120ms ease-out) opacity transition, honouring reduced motion. The one exception is the Reviewing ring on an Inbox card: it turns while a Run works, and under reduced motion slows to 3s per turn but never stops, since a still ring would read as stuck."
     ],
     "donts": [
       "Don't imitate GitHub's own interface; lgtm sits beside GitHub, it isn't a copy of it.",
@@ -140,5 +158,10 @@
       "Don't put shadows on resting cards, lanes or panes.",
       "Don't set reading text below 12px or replace the Atkinson faces."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "1f88b9e0c1123bbc7a6b748f486078527f2eb2e86d39a65611b216984ebd255d"
   }
 }
