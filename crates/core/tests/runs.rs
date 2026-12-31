@@ -49,7 +49,7 @@ fn until_running(app: &App, pr: &str) {
     let start = Instant::now();
     // The row says Running a moment before `stop_run` and `shutdown` can reach the Run; `busy` closes the gap.
     while row(app, pr) != Some(RowState::Running) || !app.busy() {
-        assert!(start.elapsed() < Duration::from_secs(20), "never started");
+        assert!(start.elapsed() < Duration::from_secs(20), "never started: {:?}", row(app, pr));
         std::thread::sleep(Duration::from_millis(50));
     }
 }
@@ -362,6 +362,8 @@ fn a_review_an_earlier_launch_left_running_is_not_reported() {
     std::thread::scope(|s| {
         s.spawn(|| app.run_next().unwrap());
         until_running(&app, "PR_7");
+        // A launch clears git's lock files, which breaks a worktree the first App is still making.
+        wait_for(|| (agent_starts(&h) == ["7"]).then_some(()));
         let next = h.app();
         next.queue_review("PR_8", None, None).unwrap();
         let seen = ends(&next, |_| until_running(&next, "PR_8"));
