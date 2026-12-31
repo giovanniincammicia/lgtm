@@ -140,6 +140,7 @@ export function Radios<V>({ value, options, onPick }: { value: V; options: { val
 // The page shortcuts skip a native select but not this one, so the keys that are both a shortcut
 // and a way to use the menu stop here. Escape must pass: Base UI listens for it on the document.
 const keepKeys = (e: KeyboardEvent) => {
+  if (e.ctrlKey || e.metaKey) return;
   if (e.key.length === 1 || e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
 };
 
