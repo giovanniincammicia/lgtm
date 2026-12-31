@@ -386,14 +386,16 @@ export function Workspace({ pr, onOpen }: { pr: OpenPr; onOpen: (pr: OpenPr) => 
   return (
     <div className="workspace">
       <header className="ws-head">
-        <StackNav prId={pr.id} onOpen={onOpen} />
         <div className="titleline">
-          <h2>
-            {pr.title}{" "}
-            <button className="linkbtn ghlink" onClick={() => openUrl(pr.url)} title="Open on GitHub">
-              #{pr.number}
-            </button>
-          </h2>
+          <div className="title">
+            <StackNav prId={pr.id} onOpen={onOpen} />
+            <h2>
+              {pr.title}{" "}
+              <button className="linkbtn ghlink" onClick={() => openUrl(pr.url)} title="Open on GitHub">
+                #{pr.number}
+              </button>
+            </h2>
+          </div>
           <span className="actions">
             {review !== undefined && (
               <span className="split">
