@@ -406,7 +406,7 @@ function ModelSetting(props: {
 
 const TRIAGE_TARGETS: Parameters<typeof Select>[0]["options"] = [
   { value: "desktop", label: "Claude desktop app", icon: "desktop", about: "New session in the app, in the repo's linked clone." },
-  { value: "orca", label: "Orca", icon: "panes", about: "The linked clone must be one of its workspaces." },
+  { value: "orca", label: "Orca", icon: "orca", about: "The linked clone must be one of its workspaces." },
   { value: "terminal", label: "Terminal", icon: "terminal", about: "New session in a terminal window, in the linked clone." },
 ];
 
@@ -679,9 +679,6 @@ function Repositories({ newProject }: { newProject?: string[] }) {
               <span className="grow" />
               {p && (
                 <>
-                  <button className="ghost" onClick={() => open({ kind: "pick", project: p })} disabled={!p.account_available}>
-                    <Icon name="plus" /> Add from GitHub
-                  </button>
                   <span className="hover-acts">
                     <button className="icon" aria-label="Issues board Lanes" title="Issues board Lanes" onClick={() => open({ kind: "lanes", project: p })}>
                       <Icon name="lanes" />
@@ -690,6 +687,9 @@ function Repositories({ newProject }: { newProject?: string[] }) {
                       <Icon name="trash" />
                     </button>
                   </span>
+                  <button className="ghost" onClick={() => open({ kind: "pick", project: p })} disabled={!p.account_available}>
+                    <Icon name="github" /> Add from GitHub
+                  </button>
                 </>
               )}
             </header>

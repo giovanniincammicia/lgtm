@@ -48,3 +48,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The GitHub mark (primer/octicons) and the Orca mark (stablyai/orca) in
+`src/ui.tsx` are used under the MIT licence, with the same terms as above:
+
+Copyright (c) 2026 GitHub Inc.
+Copyright (c) 2026 Lovecast Inc.
+
+The GitHub and Orca names and logos are trademarks of their owners.
