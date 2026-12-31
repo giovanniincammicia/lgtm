@@ -3118,6 +3118,7 @@ li.list-row:hover {
 }
 
 .switch {
+  flex: none;
   display: inline-flex;
   width: 34px;
   height: 20px;
