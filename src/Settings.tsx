@@ -405,7 +405,7 @@ function ModelSetting(props: {
 }
 
 const TRIAGE_TARGETS: Parameters<typeof Select>[0]["options"] = [
-  { value: "desktop", label: "Claude desktop app", icon: "claude", about: "New session in the app, in the repo's linked clone." },
+  { value: "desktop", label: "Claude desktop app", icon: "desktop", about: "New session in the app, in the repo's linked clone." },
   { value: "orca", label: "Orca", icon: "orca", about: "The linked clone must be one of its workspaces." },
   { value: "terminal", label: "Terminal", icon: "terminal", about: "New session in a terminal window, in the linked clone." },
 ];
