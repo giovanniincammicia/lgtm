@@ -85,7 +85,7 @@ function Bar({ onClose }: { onClose: () => void }) {
       aria-label="Command bar"
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && dialog.current!.close()}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.ctrlKey || e.metaKey || e.stopPropagation()}
     >
       <input
         type="text"
