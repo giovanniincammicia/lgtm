@@ -12,7 +12,7 @@
 <meta property="og:description" content="A free, open source desktop app that explains GitHub pull requests with your own Claude Code.">
 <meta property="og:image" content="https://lgtm.giovanniincammicia.com/images/social-1280x640.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="images/favicon-512.png" type="image/png" sizes="512x512">
 <link rel="preload" href="fonts/atkinson-hyperlegible-next-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -92,37 +92,44 @@
   </section>
 
   <section class="statement">
-    <p>AI writes our code now. We read it, and only because it looks familiar we pretend to understand it.</p>
+    <div class="pin">
+      <div class="layer raw dark" aria-hidden="true"><div class="code"></div><p>AI writes our code now. We read it, and only because it looks familiar we pretend to understand it.</p></div>
+      <div class="layer read"><svg aria-hidden="true"><path/></svg><p>AI writes our code now. We read it, and only because it looks familiar we pretend to understand it.</p></div>
+      <div class="beam"></div>
+    </div>
   </section>
 
   <section class="app">
-    <h2>The same PR, in the app</h2>
-    <picture>
-      <source media="(max-width: 700px)" srcset="images/review-small.webp" width="993" height="788">
-      <img class="shot" src="images/review.webp" width="1920" height="1044" loading="lazy" alt="A Review in lgtm. On the left, the PR's Sections. In the middle, one Section explained in words and with a diagram. On the right, its Findings.">
-    </picture>
+    <div class="pin">
+      <div class="says">
+        <h2>The same PR, in the app</h2>
+        <p>On the left, the PR's Sections.</p>
+        <p>In the middle, one Section explained.</p>
+        <p>On the right, its Findings.</p>
+      </div>
+      <div class="frame">
+        <picture>
+          <source media="(max-width: 700px)" srcset="images/review-small.webp" width="993" height="788">
+          <img class="shot" src="images/review.webp" width="1920" height="1044" loading="lazy" alt="A Review in lgtm. On the left, the PR's Sections. In the middle, one Section explained in words and with a diagram. On the right, its Findings.">
+        </picture>
+      </div>
+    </div>
   </section>
-
-  <div class="body">
-    <nav class="rail" aria-label="On this page">
-      <a href="#compare">Before and after</a>
-      <a href="#inbox">What is waiting for you</a>
-      <a href="#post">You choose what to post</a>
-      <a href="#local">On your computer</a>
-      <a href="#install">Install</a>
-      <a href="#questions">Questions</a>
-    </nav>
 
     <div class="sections">
       <section id="compare">
         <h2>See what the PR changes</h2>
         <p>When a PR changes a process or a design, lgtm draws it before and after. Drag to compare how an order ships today, and with this PR.</p>
-        <div class="sides" aria-hidden="true"><span>Before</span><span>With this PR</span></div>
-        <div class="wipe">
-          <img src="images/before.webp" width="860" height="410" alt="Before: the API contacts the shop server during the request. If the server does not answer, the event is lost.">
-          <img class="after" src="images/after.webp" width="860" height="410" alt="After: the API only queues the event, and the worker contacts the shop server later.">
-          <input type="range" min="0" max="100" value="62" aria-label="Compare before and after">
-          <span class="handle" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 7L4 12L9 17M15 7L20 12L15 17"/></svg></span>
+        <div class="hold">
+          <div class="drag">
+            <div class="sides" aria-hidden="true"><span>Before</span><span>With this PR</span></div>
+            <div class="wipe">
+              <img src="images/before.webp" width="860" height="410" alt="Before: the API contacts the shop server during the request. If the server does not answer, the event is lost.">
+              <img class="after" src="images/after.webp" width="860" height="410" alt="After: the API only queues the event, and the worker contacts the shop server later.">
+              <input type="range" min="0" max="100" value="62" aria-label="Compare before and after">
+              <span class="handle" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 7L4 12L9 17M15 7L20 12L15 17"/></svg></span>
+            </div>
+          </div>
         </div>
         <p>The diff is one click away. You can ask about a Finding, a Section or a few lines of it, and get an answer in the app.</p>
       </section>
@@ -154,7 +161,7 @@
         </dl>
       </section>
 
-      <section id="install">
+      <section id="install" class="plain">
         <h2>Install</h2>
         <p>First you need <a href="https://code.claude.com/docs/en/setup">Claude Code</a> and the <a href="https://cli.github.com/">GitHub CLI</a> 2.81 or newer, both logged in, and <a href="https://git-scm.com/downloads">git</a>. On first launch lgtm checks all three and tells you how to fix anything missing.</p>
         <div class="os" id="macos">
@@ -185,7 +192,7 @@
         <p>lgtm checks for a new version when it starts. It never updates without asking, and you can turn the check off.</p>
       </section>
 
-      <section id="questions">
+      <section id="questions" class="plain">
         <h2>Questions</h2>
         <h3>Where does my code go?</h3>
         <p>Only where your own tools send it: GitHub, and the AI provider your Claude Code uses.</p>
@@ -197,7 +204,6 @@
         <p>Not unless you ask it to. You start each Review, or turn on Auto-review.</p>
       </section>
     </div>
-  </div>
   <section class="close dark">
     <svg class="eye" viewBox="47 131 418 250" role="img" aria-label="The lgtm logo, an eye made of code brackets">
       <path d="M182 166L82 256L182 346M330 166L430 256L330 346"/>
