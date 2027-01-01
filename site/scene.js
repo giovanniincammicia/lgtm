@@ -226,43 +226,165 @@ let last = "";
 function rebuild() {
   // Phone browsers resize the height whenever their toolbar hides.
   const key = `${innerWidth} ${calm.matches} ${innerWidth > 700 ? innerHeight : ""}`;
-  if (key !== last) build();
+  if (key !== last) {
+    build();
+    lay();
+    shown.length = 0;
+    wake();
+  }
   last = key;
 }
 addEventListener("resize", rebuild);
 calm.addEventListener("change", rebuild);
 document.fonts.ready.then(rebuild);
 
-const links = new Map([...document.querySelectorAll(".rail a")].map((a) => [a.hash.slice(1), a]));
-const rail = document.querySelector(".rail");
-const seen = new IntersectionObserver((entries) => {
-  for (const e of entries) if (e.isIntersecting) {
-    for (const a of links.values()) a.removeAttribute("aria-current");
-    const a = links.get(e.target.id);
-    a.setAttribute("aria-current", "true");
-    rail.style.setProperty("--at", `${a.offsetTop}px`);
-  }
-}, { rootMargin: "-25% 0px -70%" });
-for (const id of links.keys()) seen.observe(document.getElementById(id));
-
-// Smooth only from the rail: an Install link would play the whole scene on its way down.
-addEventListener("click", (e) => document.documentElement.classList.toggle("glide", !!e.target.closest(".rail")));
-
-const wipe = document.querySelector(".wipe");
+const html = document.documentElement;
+const find = (q) => document.querySelector(q);
+const statement = find(".statement");
+const app = find(".app");
+const appShot = app.querySelector("img");
+const says = [...app.querySelectorAll(".says > *")];
+const hold = find(".hold");
+const drag = find(".drag");
+const wipe = find(".wipe");
 const range = wipe.querySelector("input");
-const setWipe = () => wipe.style.setProperty("--x", `${range.value}%`);
-range.addEventListener("input", () => { wipe.classList.remove("opening"); setWipe(); });
-if (!calm.matches) {
-  range.value = 100;
-  setWipe();
-  new IntersectionObserver(([e], o) => {
-    if (!e.isIntersecting) return;
-    o.disconnect();
-    wipe.classList.add("opening");
-    range.value = 62;
-    setWipe();
-  }, { threshold: 0.6 }).observe(wipe);
+const inbox = find("#inbox .shot");
+const post = find("#post .tile img");
+const clamp = (v) => Math.min(Math.max(v, 0), 1);
+const ease = (v) => v < 0.5 ? 4 * v ** 3 : 1 - (-2 * v + 2) ** 3 / 2;
+let moving = false;
+
+function lay() {
+  moving = !calm.matches && innerHeight >= 600;
+  html.classList.toggle("moving", moving);
+  hold.style.setProperty("--tall", `${drag.offsetHeight}px`);
+  if (!moving) {
+    for (const el of [appShot, inbox, post, ...says]) el.removeAttribute("style");
+    setWipe(62);
+    return;
+  }
+
+  const { width, height } = statement.querySelector(".pin").getBoundingClientRect();
+  const columns = width > 1100 ? 3 : width > 700 ? 2 : 1;
+  const rows = Math.ceil(DIFF.length / columns);
+  const pitch = Math.max(columns === 1 ? 17 : 15, height / rows);
+  const size = Math.min(pitch * 0.62, 16);
+  const column = width / columns;
+  const code = statement.querySelector(".code");
+  code.style.fontSize = `${size}px`;
+  code.style.lineHeight = `${pitch}px`;
+  const ruler = document.createElement("span");
+  ruler.textContent = "0".repeat(100);
+  code.replaceChildren(ruler);
+  const letter = ruler.getBoundingClientRect().width / 100;
+  let bars = "";
+  code.replaceChildren(...DIFF.map((raw, i) => {
+    const x = Math.floor(i / rows) * column + 6;
+    const y = (i % rows) * pitch;
+    const el = document.createElement("span");
+    el.className = raw[1] === "+" ? "add" : "del";
+    el.textContent = raw.slice(1);
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${column - 12}px` });
+    for (const word of raw.slice(2).matchAll(/\S+/g)) {
+      const from = (word.index + 1) * letter;
+      const long = Math.min(word[0].length * letter - 2, column - 14 - from);
+      if (long > 2) bars += `M${x + from} ${y + pitch * 0.3}h${long}v${pitch * 0.4}h${-long}z`;
+    }
+    return el;
+  }));
+  statement.querySelector("path").setAttribute("d", bars);
 }
+
+const through = (el, pinned) => {
+  const r = el.getBoundingClientRect();
+  const top = parseFloat(getComputedStyle(pinned).top) || 0;
+  return clamp((top - r.top) / (r.height - pinned.offsetHeight));
+};
+const rising = (el, over) => clamp((innerHeight - el.closest("section").getBoundingClientRect().top) / (innerHeight * over));
+const aim = () => [
+  through(statement, statement.querySelector(".pin")),
+  through(app, app.querySelector(".pin")),
+  innerWidth > 760 ? through(hold, drag) : clamp((0.65 - drag.getBoundingClientRect().top / innerHeight) / 0.5),
+  rising(inbox, 0.7),
+  rising(post, 0.9),
+];
+
+function setWipe(x) {
+  range.value = x;
+  wipe.style.setProperty("--x", `${x}%`);
+  drag.classList.toggle("after", x >= 50);
+}
+
+// Scroll moves the comparison on from wherever a hand left it, so it never jumps.
+let held = { at: 0, x: 0 };
+let wiped = 0;
+function compare(p) {
+  wiped = p;
+  if (p < 0.01) held = { at: 0, x: 0 };
+  if (p <= held.at) setWipe(held.at ? held.x * p / held.at : 0);
+  else setWipe(held.x + (100 - held.x) * (p - held.at) / (1 - held.at));
+}
+range.addEventListener("input", () => {
+  held = { at: wiped, x: +range.value };
+  setWipe(held.x);
+});
+
+const VIEWS = [[1, 0, 0], [1.75, 0, 0.12], [1.6, 0.17, 0.12], [1.9, 1, 0.14]];
+function zoom(p) {
+  const at = p * 4;
+  const i = Math.min(Math.floor(at), 3);
+  const mix = i < 3 ? ease(clamp((at - i - 0.55) / 0.45)) : 0;
+  const a = VIEWS[i];
+  const b = VIEWS[Math.min(i + 1, 3)];
+  const scale = a[0] + (b[0] - a[0]) * mix;
+  const shift = (k) => {
+    const from = a[k] * (a[0] - 1);
+    return -100 * (from + (b[k] * (b[0] - 1) - from) * mix);
+  };
+  appShot.style.transform = `translate(${shift(1)}%, ${shift(2)}%) scale(${scale})`;
+  const shown = mix > 0.5 ? i + 1 : i;
+  says.forEach((el, k) => {
+    el.style.visibility = k === shown ? "visible" : "hidden";
+    el.style.clipPath = k === shown && k > i ? `inset(0 ${(2 - mix * 2) * 100}% 0 0)` : "";
+  });
+}
+
+const shown = [];
+function draw([turn, tour, wipeAt, inboxAt, postAt], changed) {
+  if (changed[0]) {
+    const at = clamp((turn - 0.2) / 0.6);
+    statement.style.setProperty("--line-at", `${at * 100}%`);
+    const beam = statement.querySelector(".beam");
+    beam.style.transform = `translateY(${at * 100}vh)`;
+    beam.style.opacity = at > 0 && at < 1 ? 1 : 0;
+  }
+  if (changed[1]) innerWidth > 760 ? zoom(tour) : appShot.style.transform = "";
+  if (changed[2]) compare(wipeAt);
+  if (changed[3]) inbox.style.transform = `perspective(1600px) rotateX(${(1 - inboxAt) * 14}deg) scale(${0.9 + inboxAt * 0.1})`;
+  if (changed[4]) post.style.transform = `translateY(${(1 - postAt) * 45}%)`;
+}
+
+let tickId = 0;
+let ticked = 0;
+function tick(time) {
+  tickId = 0;
+  if (!moving) return;
+  const pull = 1 - Math.exp(-Math.min(time - ticked, 50) / 84);
+  ticked = time;
+  const changed = aim().map((goal, k) => {
+    if (shown[k] === goal) return false;
+    const gap = goal - (shown[k] ?? goal);
+    shown[k] = Math.abs(gap) < 0.0005 ? goal : shown[k] + gap * pull;
+    return true;
+  });
+  draw(shown, changed);
+  if (changed.some(Boolean)) wake();
+}
+function wake() {
+  if (!tickId) tickId = requestAnimationFrame(tick);
+}
+addEventListener("scroll", wake, { passive: true });
+drag.querySelector("img").addEventListener("load", () => hold.style.setProperty("--tall", `${drag.offsetHeight}px`));
 
 const eye = document.querySelector(".eye");
 const pupil = eye.querySelector(".pupil");
