@@ -260,8 +260,7 @@ function lay() {
   hold.style.setProperty("--tall", `${drag.offsetHeight}px`);
   if (!moving) {
     for (const el of [appShot, inbox, post, ...says]) el.removeAttribute("style");
-    range.value = 62;
-    wipe.style.setProperty("--x", "62%");
+    setWipe(62);
     return;
   }
 
@@ -305,24 +304,29 @@ const rising = (el, over) => clamp((innerHeight - el.closest("section").getBound
 const aim = () => [
   through(statement, statement.querySelector(".pin")),
   through(app, app.querySelector(".pin")),
-  through(hold, drag),
+  innerWidth > 760 ? through(hold, drag) : clamp((0.65 - drag.getBoundingClientRect().top / innerHeight) / 0.5),
   rising(inbox, 0.7),
   rising(post, 0.9),
 ];
 
+function setWipe(x) {
+  range.value = x;
+  wipe.style.setProperty("--x", `${x}%`);
+  drag.classList.toggle("after", x >= 50);
+}
+
 // Scroll moves the comparison on from wherever a hand left it, so it never jumps.
-let held = { at: 0, x: 100 };
+let held = { at: 0, x: 0 };
 let wiped = 0;
 function compare(p) {
   wiped = p;
-  if (p < 0.01) held = { at: 0, x: 100 };
-  const x = p >= held.at ? (held.at === 1 ? held.x : held.x * (1 - p) / (1 - held.at)) : held.x + (100 - held.x) * (held.at - p) / held.at;
-  range.value = x;
-  wipe.style.setProperty("--x", `${x}%`);
+  if (p < 0.01) held = { at: 0, x: 0 };
+  if (p <= held.at) setWipe(held.at ? held.x * p / held.at : 0);
+  else setWipe(held.x + (100 - held.x) * (p - held.at) / (1 - held.at));
 }
 range.addEventListener("input", () => {
   held = { at: wiped, x: +range.value };
-  wipe.style.setProperty("--x", `${range.value}%`);
+  setWipe(held.x);
 });
 
 const VIEWS = [[1, 0, 0], [1.75, 0, 0.12], [1.6, 0.17, 0.12], [1.9, 1, 0.14]];

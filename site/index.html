@@ -120,9 +120,10 @@
       <section id="compare">
         <h2>See what the PR changes</h2>
         <p>When a PR changes a process or a design, lgtm draws it before and after. Drag to compare how an order ships today, and with this PR.</p>
+        <p>The diff is one click away. You can ask about a Finding, a Section or a few lines of it, and get an answer in the app.</p>
         <div class="hold">
-          <div class="drag">
-            <div class="sides" aria-hidden="true"><span>Before</span><span>With this PR</span></div>
+          <div class="drag after">
+            <div class="sides" aria-hidden="true"><span class="from">Before</span><span class="to">With this PR</span></div>
             <div class="wipe">
               <img src="images/before.webp" width="860" height="410" alt="Before: the API contacts the shop server during the request. If the server does not answer, the event is lost.">
               <img class="after" src="images/after.webp" width="860" height="410" alt="After: the API only queues the event, and the worker contacts the shop server later.">
@@ -131,7 +132,6 @@
             </div>
           </div>
         </div>
-        <p>The diff is one click away. You can ask about a Finding, a Section or a few lines of it, and get an answer in the app.</p>
       </section>
 
       <section id="inbox">
