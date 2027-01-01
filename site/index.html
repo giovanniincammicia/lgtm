@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lgtm: understand the PR before you say lgtm</title>
+<meta name="description" content="A free, open source desktop app that explains GitHub pull requests with your own Claude Code. For macOS, Windows and Linux.">
+<link rel="canonical" href="https://lgtm.giovanniincammicia.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lgtm.giovanniincammicia.com/">
+<meta property="og:title" content="Understand the PR before you say lgtm.">
+<meta property="og:description" content="A free, open source desktop app that explains GitHub pull requests with your own Claude Code.">
+<meta property="og:image" content="https://lgtm.giovanniincammicia.com/images/social-1280x640.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="images/favicon-512.png" type="image/png" sizes="512x512">
+<link rel="preload" href="fonts/atkinson-hyperlegible-next-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a href="#main" aria-label="lgtm, top of the page">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="images/wordmark-dark.svg">
+      <img src="images/wordmark-light.svg" alt="lgtm" width="90" height="28">
+    </picture>
+  </a>
+  <nav aria-label="Main">
+    <a href="#install">Install</a>
+    <a href="https://github.com/giovanniincammicia/lgtm">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1>Understand the PR before you say lgtm.</h1>
+    <div class="pitch">
+      <p class="lead">Review PRs with your own Claude Code. lgtm is a desktop app for developers who review a lot of GitHub pull requests, on one account or several.</p>
+      <p class="actions">
+        <a class="button primary" id="download" href="#install">Install lgtm</a>
+        <a class="button" href="https://github.com/giovanniincammicia/lgtm">View on GitHub</a>
+      </p>
+      <p class="note" id="download-note"><span data-version>Latest version</span> for macOS, Windows and Linux. Free and open source.</p>
+    </div>
+    <picture>
+      <source media="(max-width: 700px)" srcset="images/review-small.webp" width="993" height="788">
+      <img class="shot" src="images/review.webp" width="1920" height="1044" alt="A Review in lgtm. On the left, the PR's Sections. In the middle, one Section explained in words and with a diagram. On the right, its Findings.">
+    </picture>
+  </section>
+
+  <div class="body">
+    <nav class="rail" aria-label="On this page">
+      <a href="#why">Why lgtm</a>
+      <a href="#explained">The PR, explained</a>
+      <a href="#inbox">What is waiting for you</a>
+      <a href="#post">You choose what to post</a>
+      <a href="#local">On your computer</a>
+      <a href="#install">Install</a>
+      <a href="#questions">Questions</a>
+    </nav>
+
+    <div class="sections">
+      <section id="why">
+        <h2>AI writes our code now</h2>
+        <p class="large">We read it, and only because it looks familiar we pretend to understand it.</p>
+        <p>lgtm starts from what the PR is trying to do. It groups the related changes and explains each group at a high level, in words and diagrams.</p>
+      </section>
+
+      <section id="explained">
+        <h2>The PR, explained before the diff</h2>
+        <p>Each Section of a Review says what changed and why, in words you can follow without reading the code. The diff is one click away. When a PR changes a process or a design, you can compare the two diagrams, before and after.</p>
+        <picture>
+          <source media="(max-width: 700px)" srcset="images/compare-small.webp" width="960" height="1050">
+          <img class="shot" src="images/compare.webp" width="1920" height="525" loading="lazy" alt="Two diagrams side by side: how an order ships today, and how it ships with this PR.">
+        </picture>
+        <p>You can ask about a Finding, a Section or a few lines of the diff, and get an answer in the app.</p>
+      </section>
+
+      <section id="inbox">
+        <h2>See what is waiting for you</h2>
+        <p>The Inbox shows the open PRs you wrote or are asked to review, from every GitHub account you use. A reviewed PR shows how much it could break and how many Findings must be fixed.</p>
+        <picture>
+          <source media="(max-width: 700px)" srcset="images/inbox-small.webp" width="590" height="612">
+          <img class="shot" src="images/inbox.webp" width="1920" height="740" loading="lazy" alt="The Inbox, with PRs in three lanes: To review, Mine, and Waiting on others.">
+        </picture>
+      </section>
+
+      <section id="post" class="split">
+        <div>
+          <h2>You choose what to post</h2>
+          <p>Pick the Findings worth posting and edit the text. Nothing from a Review is posted to GitHub until you read the preview and confirm.</p>
+        </div>
+        <img class="shot" src="images/post.webp" width="796" height="885" loading="lazy" alt="The Post a review window: a list of comments to keep or remove, and a button to request changes.">
+      </section>
+
+      <section id="local">
+        <h2>It runs on your computer</h2>
+        <dl>
+          <div><dt>Your own <code>claude</code> and <code>gh</code></dt><dd>lgtm uses the logins you already have. There is no lgtm account and no API key to paste.</dd></div>
+          <div><dt>Local and private</dt><dd>Reviews and chats are saved on your computer. lgtm has no server and collects no data.</dd></div>
+          <div><dt>The reviewer only reads</dt><dd>The AI that reviews a PR can read files but not change them or run commands, and the PR can't change the rules it is reviewed with.</dd></div>
+          <div><dt>Prompts you can change</dt><dd>The <a href="https://github.com/giovanniincammicia/lgtm/tree/main/crates/core/prompts">review prompts</a> are public, and you can edit them in Settings.</dd></div>
+        </dl>
+      </section>
+
+      <section id="install">
+        <h2>Install</h2>
+        <p>First you need <a href="https://code.claude.com/docs/en/setup">Claude Code</a> and the <a href="https://cli.github.com/">GitHub CLI</a> 2.81 or newer, both logged in, and <a href="https://git-scm.com/downloads">git</a>. On first launch lgtm checks all three and tells you how to fix anything missing.</p>
+        <div class="os" id="macos">
+          <h3>macOS</h3>
+          <div>
+            <p><a class="button" data-asset="_universal.dmg" href="https://github.com/giovanniincammicia/lgtm/releases/latest">Download .dmg</a></p>
+            <p>For Apple Silicon and Intel. Apple has not checked this app, so macOS blocks it the first time you open it. <a href="https://github.com/giovanniincammicia/lgtm#macos">How to open it on macOS</a></p>
+          </div>
+        </div>
+        <div class="os" id="windows">
+          <h3>Windows</h3>
+          <div>
+            <p><a class="button" data-asset="_x64-setup.exe" href="https://github.com/giovanniincammicia/lgtm/releases/latest">Download .exe</a></p>
+            <p>The installer is not signed yet, so Windows warns you before running it. <a href="https://github.com/giovanniincammicia/lgtm#windows">How to install it on Windows</a></p>
+          </div>
+        </div>
+        <div class="os" id="linux">
+          <h3>Linux</h3>
+          <div>
+            <p class="actions">
+              <a class="button" data-asset="_amd64.deb" href="https://github.com/giovanniincammicia/lgtm/releases/latest">Download .deb</a>
+              <a class="button" data-asset=".x86_64.rpm" href="https://github.com/giovanniincammicia/lgtm/releases/latest">Download .rpm</a>
+              <a class="button" data-asset="_amd64.AppImage" href="https://github.com/giovanniincammicia/lgtm/releases/latest">Download .AppImage</a>
+            </p>
+            <p>x86_64 only: .deb for Debian and Ubuntu, .rpm for Fedora and openSUSE, .AppImage for the others. <a href="https://github.com/giovanniincammicia/lgtm#linux">How to install it on Linux</a></p>
+          </div>
+        </div>
+        <p>lgtm checks for a new version when it starts. It never updates without asking, and you can turn the check off.</p>
+      </section>
+
+      <section id="questions">
+        <h2>Questions</h2>
+        <h3>Where does my code go?</h3>
+        <p>Only where your own tools send it: GitHub, and the AI provider your Claude Code uses.</p>
+        <h3>What does it cost?</h3>
+        <p>lgtm is free. Reviews use your Claude Code, so they count towards your plan's limits or your API bill.</p>
+        <h3>Which Claude Code logins work?</h3>
+        <p>The one you already use: a subscription, an API key, Amazon Bedrock or Google Vertex AI.</p>
+        <h3>Does it review every PR by itself?</h3>
+        <p>Not unless you ask it to. You start each Review, or turn on Auto-review.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <p>Made by <a href="https://giovanniincammicia.com">Giovanni Incammicia</a>. <a href="https://github.com/giovanniincammicia/lgtm/blob/main/LICENSE">Apache License 2.0</a>.</p>
+  <nav aria-label="Project">
+    <a href="https://github.com/giovanniincammicia/lgtm/releases">Release notes</a>
+    <a href="https://github.com/giovanniincammicia/lgtm/issues/new/choose">Report a bug</a>
+    <a href="https://github.com/giovanniincammicia/lgtm/blob/main/SECURITY.md">Security</a>
+  </nav>
+</footer>
+
+<script>
+  const ua = navigator.userAgent;
+  const os = /Android|iPhone|iPad/.test(ua) || navigator.maxTouchPoints > 1 && /Mac/.test(ua) ? null
+    : /Mac/.test(ua) ? ["macOS", "macos"] : /Windows/.test(ua) ? ["Windows", "windows"] : /Linux/.test(ua) ? ["Linux", "linux"] : null;
+  if (os) {
+    const button = document.getElementById("download");
+    button.textContent = `Install on ${os[0]}`;
+    button.href = `#${os[1]}`;
+  }
+
+  const links = new Map([...document.querySelectorAll(".rail a")].map((a) => [a.hash.slice(1), a]));
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) {
+      for (const a of links.values()) a.removeAttribute("aria-current");
+      links.get(e.target.id).setAttribute("aria-current", "true");
+    }
+  }, { rootMargin: "-25% 0px -70%" });
+  for (const id of links.keys()) seen.observe(document.getElementById(id));
+</script>
+</body>
+</html>
