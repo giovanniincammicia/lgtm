@@ -1,0 +1,42 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", scripts/site-links.mjs, .github/workflows/site.yml]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # A release event checks out its tag, which can hold an older page.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Link the files of the latest Release
+        run: |
+          set -o pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" | node scripts/site-links.mjs site/index.html
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deploy
