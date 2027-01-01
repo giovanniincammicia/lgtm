@@ -21,40 +21,91 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top">
-  <a href="#main" aria-label="lgtm, top of the page">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="images/wordmark-dark.svg">
-      <img src="images/wordmark-light.svg" alt="lgtm" width="90" height="28">
-    </picture>
-  </a>
-  <nav aria-label="Main">
-    <a href="#install">Install</a>
-    <a href="https://github.com/giovanniincammicia/lgtm">GitHub</a>
-  </nav>
-</header>
-
 <main id="main">
-  <section class="hero">
-    <h1>Understand the PR before you say lgtm.</h1>
-    <div class="pitch">
-      <p class="lead">Review PRs with your own Claude Code. lgtm is a desktop app for developers who review a lot of GitHub pull requests, on one account or several.</p>
-      <p class="actions">
-        <a class="button primary" id="download" href="#install">Install lgtm</a>
-        <a class="button" href="https://github.com/giovanniincammicia/lgtm">View on GitHub</a>
-      </p>
-      <p class="note" id="download-note"><span data-version>Latest version</span> for macOS, Windows and Linux. Free and open source.</p>
+  <section id="scene" class="dark" aria-label="What lgtm does">
+    <div class="stage">
+      <div class="wall" aria-hidden="true"></div>
+
+      <header class="top">
+        <img src="images/wordmark-dark.svg" alt="lgtm" width="103" height="32">
+        <nav aria-label="Main">
+          <a href="#install">Install</a>
+          <a href="https://github.com/giovanniincammicia/lgtm">GitHub</a>
+        </nav>
+      </header>
+
+      <div class="hero">
+        <h1>Understand the PR before you say lgtm.</h1>
+        <div class="pitch">
+          <p class="lead">Review PRs with your own Claude Code. lgtm is a desktop app for developers who review a lot of GitHub pull requests, on one account or several.</p>
+          <p class="actions">
+            <a class="button primary install" href="#install">Install lgtm</a>
+            <a class="button" href="https://github.com/giovanniincammicia/lgtm">View on GitHub</a>
+          </p>
+          <p class="note"><span data-version>Latest version</span> for macOS, Windows and Linux. Free and open source.</p>
+        </div>
+      </div>
+
+      <div class="explain">
+        <ol class="captions">
+          <li><strong>This is a pull request.</strong> Retry failed webhook deliveries: 6 files, 102 lines added, 15 removed.</li>
+          <li><strong>lgtm groups the changes that belong together.</strong> Four Sections, in the order that makes sense to read.</li>
+          <li><strong>It explains each group.</strong> In plain words, and with a diagram when that helps.</li>
+          <li><strong>Then it shows you what to fix.</strong> This PR has 13 Findings. This is the first.</li>
+        </ol>
+        <ol class="parts">
+          <li><span class="pile"></span><div class="words"><h2><i class="red"></i>Delivery records</h2><p>Every webhook event is now stored as its own record for each receiving webhook.</p></div></li>
+          <li><span class="pile"></span><div class="words"><h2><i class="red"></i>Background sending and retries</h2><p>A separate background process now looks for due events, sends them to the shops and records the outcome.</p></div></li>
+          <li><span class="pile"></span><div class="words"><h2><i class="amber"></i>Shipping an order queues its event</h2><p>Marking an order as shipped now only stores the event to be sent.</p></div></li>
+          <li><span class="pile"></span><div class="words"><h2><i class="green"></i>Tests</h2><p>The tests now check that a successful event is sent once, and that a refused one waits before it is tried again.</p></div></li>
+        </ol>
+        <div class="panel">
+          <svg viewBox="150 66 770 488" role="img" aria-label="One pass of the worker. It reads the due events from the database, sends each one to the shop server and saves the result. With no reply, it crashes before saving.">
+            <defs>
+              <marker id="tip" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="context-stroke"/></marker>
+            </defs>
+            <g class="lifelines"><path d="M280 136V548M540 136V548M800 136V548"/></g>
+            <rect class="loop" x="166" y="252" width="738" height="224" rx="4"/>
+            <text class="small" x="180" y="272" text-anchor="start">for each</text>
+            <g class="actors">
+              <rect class="new" x="190" y="80" width="180" height="56" rx="6"/><text x="280" y="106">Worker</text><text class="small" x="280" y="125">new process</text>
+              <rect x="450" y="80" width="180" height="56" rx="6"/><text x="540" y="106">Database</text><text class="small" x="540" y="125">delivery records</text>
+              <rect x="710" y="80" width="180" height="56" rx="6"/><text x="800" y="106">Shop server</text><text class="small" x="800" y="125">external</text>
+            </g>
+            <g class="calls">
+              <g data-draw="right"><path d="M282 190H536"/><text x="410" y="180">read due events</text></g>
+              <g data-draw="left"><path d="M538 230H284" stroke-dasharray="5 4"/><text x="410" y="220">events</text></g>
+              <g data-draw="right"><path d="M282 322H796"/><text x="410" y="312">send event</text></g>
+              <g data-draw="left"><path d="M798 368H284" stroke-dasharray="5 4"/><text x="410" y="358">status</text></g>
+              <g class="new" data-draw="right"><path d="M282 414H536"/><text x="410" y="404">save result</text></g>
+              <g data-draw="right"><path d="M282 504H324Q332 504 332 512V524Q332 532 324 532H284"/><text x="346" y="523" text-anchor="start">idle: wait 5 s</text></g>
+            </g>
+            <g class="crash"><path d="M296 344L312 360M312 344L296 360"/><rect x="280" y="436" width="420" height="30" rx="6"/><text x="490" y="456">With no reply, the worker crashes here</text></g>
+          </svg>
+        </div>
+        <div class="finding">
+          <p><b>Must fix</b> <code>parcel/webhooks.py:51–53</code></p>
+          <p><strong>An unreachable shop server crashes the worker instead of being retried</strong></p>
+        </div>
+      </div>
     </div>
+  </section>
+
+  <section class="statement">
+    <p>AI writes our code now. We read it, and only because it looks familiar we pretend to understand it.</p>
+  </section>
+
+  <section class="app">
+    <h2>The same PR, in the app</h2>
     <picture>
       <source media="(max-width: 700px)" srcset="images/review-small.webp" width="993" height="788">
-      <img class="shot" src="images/review.webp" width="1920" height="1044" alt="A Review in lgtm. On the left, the PR's Sections. In the middle, one Section explained in words and with a diagram. On the right, its Findings.">
+      <img class="shot" src="images/review.webp" width="1920" height="1044" loading="lazy" alt="A Review in lgtm. On the left, the PR's Sections. In the middle, one Section explained in words and with a diagram. On the right, its Findings.">
     </picture>
   </section>
 
   <div class="body">
     <nav class="rail" aria-label="On this page">
-      <a href="#why">Why lgtm</a>
-      <a href="#explained">The PR, explained</a>
+      <a href="#compare">Before and after</a>
       <a href="#inbox">What is waiting for you</a>
       <a href="#post">You choose what to post</a>
       <a href="#local">On your computer</a>
@@ -63,20 +114,17 @@
     </nav>
 
     <div class="sections">
-      <section id="why">
-        <h2>AI writes our code now</h2>
-        <p class="large">We read it, and only because it looks familiar we pretend to understand it.</p>
-        <p>lgtm starts from what the PR is trying to do. It groups the related changes and explains each group at a high level, in words and diagrams.</p>
-      </section>
-
-      <section id="explained">
-        <h2>The PR, explained before the diff</h2>
-        <p>Each Section of a Review says what changed and why, in words you can follow without reading the code. The diff is one click away. When a PR changes a process or a design, you can compare the two diagrams, before and after.</p>
-        <picture>
-          <source media="(max-width: 700px)" srcset="images/compare-small.webp" width="960" height="1050">
-          <img class="shot" src="images/compare.webp" width="1920" height="525" loading="lazy" alt="Two diagrams side by side: how an order ships today, and how it ships with this PR.">
-        </picture>
-        <p>You can ask about a Finding, a Section or a few lines of the diff, and get an answer in the app.</p>
+      <section id="compare">
+        <h2>See what the PR changes</h2>
+        <p>When a PR changes a process or a design, lgtm draws it before and after. Drag to compare how an order ships today, and with this PR.</p>
+        <div class="sides" aria-hidden="true"><span>Before</span><span>With this PR</span></div>
+        <div class="wipe">
+          <img src="images/before.webp" width="860" height="410" alt="Before: the API contacts the shop server during the request. If the server does not answer, the event is lost.">
+          <img class="after" src="images/after.webp" width="860" height="410" alt="After: the API only queues the event, and the worker contacts the shop server later.">
+          <input type="range" min="0" max="100" value="62" aria-label="Compare before and after">
+          <span class="handle" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 7L4 12L9 17M15 7L20 12L15 17"/></svg></span>
+        </div>
+        <p>The diff is one click away. You can ask about a Finding, a Section or a few lines of it, and get an answer in the app.</p>
       </section>
 
       <section id="inbox">
@@ -93,7 +141,7 @@
           <h2>You choose what to post</h2>
           <p>Pick the Findings worth posting and edit the text. Nothing from a Review is posted to GitHub until you read the preview and confirm.</p>
         </div>
-        <img class="shot" src="images/post.webp" width="796" height="885" loading="lazy" alt="The Post a review window: a list of comments to keep or remove, and a button to request changes.">
+        <div class="tile"><img src="images/post.webp" width="796" height="885" loading="lazy" alt="The Post a review window: a list of comments to keep or remove, and a button to request changes."></div>
       </section>
 
       <section id="local">
@@ -150,9 +198,17 @@
       </section>
     </div>
   </div>
+  <section class="close dark">
+    <svg class="eye" viewBox="47 131 418 250" role="img" aria-label="The lgtm logo, an eye made of code brackets">
+      <path d="M182 166L82 256L182 346M330 166L430 256L330 346"/>
+      <path class="pupil" fill-rule="evenodd" d="M256 198A58 58 0 0 1 256 314H208Q198 314 198 304V256A58 58 0 0 1 256 198ZM233 256a23 23 0 1 0 46 0a23 23 0 1 0 -46 0Z"/>
+    </svg>
+    <h2>Before you say lgtm.</h2>
+    <p><a class="button primary install" href="#install">Install lgtm</a></p>
+  </section>
 </main>
 
-<footer>
+<footer class="dark">
   <p>Made by <a href="https://giovanniincammicia.com">Giovanni Incammicia</a>. <a href="https://github.com/giovanniincammicia/lgtm/blob/main/LICENSE">Apache License 2.0</a>.</p>
   <nav aria-label="Project">
     <a href="https://github.com/giovanniincammicia/lgtm/releases">Release notes</a>
@@ -161,24 +217,6 @@
   </nav>
 </footer>
 
-<script>
-  const ua = navigator.userAgent;
-  const os = /Android|iPhone|iPad/.test(ua) || navigator.maxTouchPoints > 1 && /Mac/.test(ua) ? null
-    : /Mac/.test(ua) ? ["macOS", "macos"] : /Windows/.test(ua) ? ["Windows", "windows"] : /Linux/.test(ua) ? ["Linux", "linux"] : null;
-  if (os) {
-    const button = document.getElementById("download");
-    button.textContent = `Install on ${os[0]}`;
-    button.href = `#${os[1]}`;
-  }
-
-  const links = new Map([...document.querySelectorAll(".rail a")].map((a) => [a.hash.slice(1), a]));
-  const seen = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) {
-      for (const a of links.values()) a.removeAttribute("aria-current");
-      links.get(e.target.id).setAttribute("aria-current", "true");
-    }
-  }, { rootMargin: "-25% 0px -70%" });
-  for (const id of links.keys()) seen.observe(document.getElementById(id));
-</script>
+<script src="scene.js"></script>
 </body>
 </html>
