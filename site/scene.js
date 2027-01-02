@@ -105,7 +105,7 @@ const wall = scene.querySelector(".wall");
 const $ = (q) => scene.querySelector(q);
 const $$ = (q) => [...scene.querySelectorAll(q)];
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const END = 1000;
+const END = 1150;
 const OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
 const INOUT = "cubic-bezier(0.65, 0, 0.35, 1)";
 
@@ -159,7 +159,7 @@ function build() {
     const step = Math.min((pile.height - 8) / sizes[section], 7);
     const scale = Math.min((pile.width - 8) / column, 1);
     const end = `translate(${pile.left - box.left + 4}px, ${pile.top - box.top + 4 + n * step}px) scale(${scale}, ${(step * 0.8) / pitch})`;
-    const at = 265 + section * 55 + (n / sizes[section]) * 60;
+    const at = 415 + section * 55 + (n / sizes[section]) * 60;
     play(el, [{ transform: start }, { transform: end }], at, at + 130, INOUT);
   });
   if (!live) return;
@@ -170,7 +170,7 @@ function build() {
   for (const el of [$(".top"), $(".hero")]) play(el, [{ ...here, transform: "none" }, { ...gone, transform: "translateY(-60px)" }], 25, 90, "ease-in");
 
   const captions = $$(".captions li");
-  const cues = [140, 265, 660, 850, END + 1];
+  const cues = [140, 415, 810, 1000, END + 1];
   captions.forEach((el, i) => {
     play(el, [{ visibility: "hidden", clipPath: "inset(0 100% 0 0)" }, { visibility: "visible", clipPath: "inset(0 0% 0 0)" }], cues[i], cues[i] + 45);
     if (i < captions.length - 1) {
@@ -181,20 +181,20 @@ function build() {
   });
 
   $$(".parts li").forEach((el, i) => {
-    const at = 440 + i * 55;
+    const at = 590 + i * 55;
     play(el.querySelector(".pile"), [{ borderColor: "transparent" }, {}], at - 130, at - 50);
     play(el.querySelector(".words"), [{ opacity: 0, transform: "translateX(-32px)" }, { opacity: 1, transform: "none" }], at, at + 50);
-    if (i !== 1) play(el.querySelector(".words"), [{ color: "var(--fg)" }, { color: "var(--muted)" }], 670, 710);
+    if (i !== 1) play(el.querySelector(".words"), [{ color: "var(--fg)" }, { color: "var(--muted)" }], 820, 860);
   });
-  play($(".parts"), [{ "--pick": 0 }, { "--pick": 1 }], 670, 710);
+  play($(".parts"), [{ "--pick": 0 }, { "--pick": 1 }], 820, 860);
 
-  play($(".panel"), [{ ...gone, clipPath: "inset(0 100% 0 0 round 10px)" }, { ...here, clipPath: "inset(0 0% 0 0 round 10px)" }], 670, 720);
+  play($(".panel"), [{ ...gone, clipPath: "inset(0 100% 0 0 round 10px)" }, { ...here, clipPath: "inset(0 0% 0 0 round 10px)" }], 820, 870);
   $$(".panel [data-draw]").forEach((el, i) => {
     const shut = el.dataset.draw === "left" ? "inset(-12px -12px -12px 100%)" : "inset(-12px 100% -12px -12px)";
-    play(el, [{ clipPath: shut }, { clipPath: "inset(-12px -12px -12px -12px)" }], 710 + i * 20, 738 + i * 20, "ease-out");
+    play(el, [{ clipPath: shut }, { clipPath: "inset(-12px -12px -12px -12px)" }], 860 + i * 20, 888 + i * 20, "ease-out");
   });
-  play($(".crash"), [{ opacity: 0 }, { opacity: 1 }], 855, 880);
-  play($(".finding"), [{ ...gone, transform: "translateY(48px)" }, { ...here, transform: "none" }], 865, 920);
+  play($(".crash"), [{ opacity: 0 }, { opacity: 1 }], 1005, 1030);
+  play($(".finding"), [{ ...gone, transform: "translateY(48px)" }, { ...here, transform: "none" }], 1015, 1070);
   seek(target());
 }
 
@@ -243,6 +243,7 @@ const find = (q) => document.querySelector(q);
 const statement = find(".statement");
 const app = find(".app");
 const appShot = app.querySelector("img");
+const box = app.querySelector(".box");
 const says = [...app.querySelectorAll(".says > *")];
 const hold = find(".hold");
 const drag = find(".drag");
@@ -329,7 +330,9 @@ range.addEventListener("input", () => {
   setWipe(held.x);
 });
 
-const VIEWS = [[1, 0, 0], [1.75, 0, 0.12], [1.6, 0.17, 0.12], [1.9, 1, 0.14]];
+const VIEWS = [[1, 0, 0], [1.75, 0, 0.12], [1.6, 0.34, 0.12], [1.9, 1, 0.14]];
+// The left, top, right and bottom edges of what each view describes, as parts of the screenshot.
+const COLUMNS = [[0, 0, 1, 1], [0.0305, 0.178, 0.1805, 1], [0.1805, 0.178, 0.7, 1], [0.7, 0.178, 1, 1]];
 function zoom(p) {
   const at = p * 4;
   const i = Math.min(Math.floor(at), 3);
@@ -342,6 +345,12 @@ function zoom(p) {
     return -100 * (from + (b[k] * (b[0] - 1) - from) * mix);
   };
   appShot.style.transform = `translate(${shift(1)}%, ${shift(2)}%) scale(${scale})`;
+  const [left, top, right, bottom] = COLUMNS[i].map((v, k) => {
+    const edge = v + (COLUMNS[Math.min(i + 1, 3)][k] - v) * mix;
+    return edge * scale * 100 + shift(k % 2 ? 2 : 1);
+  });
+  box.style.inset = [top, 100 - right, 100 - bottom, left].map((v) => `max(8px, ${v}%)`).join(" ");
+  box.style.opacity = i ? 1 : mix;
   const shown = mix > 0.5 ? i + 1 : i;
   says.forEach((el, k) => {
     el.style.visibility = k === shown ? "visible" : "hidden";
@@ -403,7 +412,8 @@ const phone = /Android|iPhone|iPad/.test(ua) || (navigator.maxTouchPoints > 1 &&
 const os = phone ? null : /Mac/.test(ua) ? ["macOS", "macos"] : /Windows/.test(ua) ? ["Windows", "windows"] : /Linux/.test(ua) ? ["Linux", "linux"] : null;
 if (os) {
   for (const button of document.querySelectorAll(".install")) {
-    button.textContent = `Install on ${os[0]}`;
+    button.querySelector("span").textContent = `Install on ${os[0]}`;
+    button.querySelector("use").setAttribute("href", `#i-${os[1]}`);
     button.href = `#${os[1]}`;
   }
 }
